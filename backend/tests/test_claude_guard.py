@@ -46,6 +46,8 @@ def run(command: str, tool: str = "Bash", path: str = "") -> subprocess.Complete
         "git commit --all -m x",
         "git commit -m x backend/app/main.py",
         "git commit -m x -- backend/app/main.py",
+        "git commit -m x 2> err.log backend/app/main.py",  # redirect target, then a file
+        "git commit -m x ':(exclude)a>b'",  # a quoted pathspec with > is still a pathspec
         "echo `git commit --no-verify -m x`",
         "bash -c 'git commit -n -m x'",
         "eval git commit --no-verify -m x",
@@ -193,6 +195,8 @@ def test_harmless_commands_pass(cmd: str) -> None:
     [
         'git commit -m "feat: support -n flag and SKIP= vars"',
         "git commit -F msg.txt",
+        "git commit -q -m x 2>&1 | tail -15",  # a redirect is not a pathspec
+        "git commit -m x > commit.log",  # a spaced redirect target is not a pathspec
         "env -i git commit -m x",  # wrappers are unwrapped: gated like any commit
         "sudo -u me git commit -m x",
         'git commit --author "A <a@b.c>" -m "fix: x"',

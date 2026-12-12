@@ -11,5 +11,6 @@ class LinkedInEmailScraper(BaseScraper):
     name = "linkedin_email"
 
     def parse(self, raw: str, params: dict[str, Any]) -> list[VacancyDTO]:
-        # TODO: IMAP fetch + alert-email parser. Needs an email fixture first.
+        # TODO(linkedin-imap): IMAP fetch + alert-email parser. Needs an email fixture first.
+        # Not the next task: planned after the core pipeline (docs/SOURCES.md).
         raise NotImplementedError

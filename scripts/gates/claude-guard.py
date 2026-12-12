@@ -331,6 +331,10 @@ def _pathspec(args: list[str]) -> bool:
         a = args[i]
         if a == "--":
             return i + 1 < len(args)
+        redir = re.match(r"^(\d*|&)?(>>?|<)(.*)$", a)  # `2>`, `>out`, `<in`, `>&2`
+        if redir:  # a redirect, not a file: a bare operator also consumes its target word
+            i += 1 if redir.group(3) else 2
+            continue
         if a in COMMIT_OPTS_WITH_VALUE or (re.match(r"^-[a-zA-Z]+$", a) and a[-1] in "mFCct"):
             i += 2
             continue

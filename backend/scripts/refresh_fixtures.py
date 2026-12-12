@@ -9,6 +9,7 @@ Then re-run the parser tests and review the diff of expected.json by hand (never
 import argparse
 import re
 import sys
+import time
 import urllib.robotparser
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -42,15 +43,32 @@ def sanitize_rss(xml: str, max_items: int = RSS_MAX_ITEMS) -> str:
     return head + "".join(items[:max_items]) + "</channel></rss>\n"
 
 
-def fetch(url: str, user_agent: str) -> str:
+def robots_allows(robots_txt: str | None, url: str, user_agent: str) -> bool:
+    """None = robots.txt is absent (404): everything is allowed, as urllib's parser does."""
+    if robots_txt is None:
+        return True
+    robots = urllib.robotparser.RobotFileParser()
+    robots.parse(robots_txt.splitlines())
+    return robots.can_fetch(user_agent, url)
+
+
+def fetch(url: str, user_agent: str, client: httpx.Client | None = None, delay: float = 2) -> str:
+    # robots.txt is fetched with our User-Agent and a timeout (urllib's reader uses neither).
     parts = urlsplit(url)
-    robots = urllib.robotparser.RobotFileParser(f"{parts.scheme}://{parts.netloc}/robots.txt")
-    robots.read()
-    if not robots.can_fetch(user_agent, url):
-        sys.exit(f"robots.txt disallows {url}")
-    r = httpx.get(url, headers={"User-Agent": user_agent}, timeout=30, follow_redirects=True)
-    r.raise_for_status()
-    return r.text
+    c = client or httpx.Client(timeout=30, follow_redirects=True)
+    with c:
+        c.headers["User-Agent"] = user_agent
+        rr = c.get(f"{parts.scheme}://{parts.netloc}/robots.txt")
+        if rr.status_code not in (200, 404):
+            sys.exit(f"robots.txt returned {rr.status_code}: not fetching {url}")
+        if not robots_allows(rr.text if rr.status_code == 200 else None, url, user_agent):
+            sys.exit(f"robots.txt disallows {url}")
+        time.sleep(delay)  # politeness: >= 2 s between requests (CLAUDE.md)
+        r = c.get(url)
+        if r.url.host != parts.hostname:  # its robots.txt was never checked
+            sys.exit(f"{url} redirected to another host: {r.url.host}")
+        r.raise_for_status()
+        return r.text
 
 
 def main() -> None:

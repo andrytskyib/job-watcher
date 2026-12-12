@@ -474,22 +474,6 @@ cases:
     expected_result: kept
     expected_reasons: { english: MATCH }
 
-  - id: score-unknown-salary-weighs-10
-    note: 'Decisions #5: unknown salary costs 10 (50 - 10 + ~9 freshness); -5 would give ~54.'
-    profile: { salary: { min: 3000 } }
-    vacancy: {}
-    expected_result: kept
-    expected_reasons: { salary: UNKNOWN }
-    max_score: 50
-
-  - id: score-unknown-english-weighs-2
-    note: 'Decisions #5: unknown English costs 2 (50 - 2 + ~9 freshness); -5 would give ~54.'
-    profile: { english_level: C1 }
-    vacancy: {}
-    expected_result: kept
-    expected_reasons: { english: UNKNOWN }
-    min_score: 55
-
   - id: en-required-higher
     profile: { english_level: B2 }
     vacancy: { english_level: C1 }
@@ -618,6 +602,23 @@ cases:
     vacancy: { industry: saas }
     expected_result: kept
     expected_reasons: { domain: MATCH }
+
+  # ---------------------------------------------------------------- score
+  - id: score-unknown-salary-weighs-10
+    note: 'Decisions #5: unknown salary costs 10 (50 - 10 + ~9 freshness); -5 would give ~54.'
+    profile: { salary: { min: 3000 } }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { salary: UNKNOWN }
+    max_score: 50
+
+  - id: score-unknown-english-weighs-2
+    note: 'Decisions #5: unknown English costs 2 (50 - 2 + ~9 freshness); -5 would give ~54.'
+    profile: { english_level: C1 }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { english: UNKNOWN }
+    min_score: 55
 
   # ---------------------------------------------------------------- combined
   - id: mix-many-unknowns-kept
