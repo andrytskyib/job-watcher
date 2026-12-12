@@ -1,0 +1,96 @@
+# Sources
+
+Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` subclass
+(`app/scrapers/`), registered automatically by class name (`app/scrapers/registry.py`).
+
+## General rules
+
+- Respect robots.txt; only fetch allowed paths.
+- User-Agent: `JobWatcher/0.1 (personal, non-commercial job monitor)`.
+- ≥2 s between requests to one host (`rate_limit.min_delay_seconds`), `max_concurrency: 1`.
+- Random jitter `0..jitter_minutes` on every scheduled run.
+- Responses cached by the polite `Fetcher`; scrapers never create their own HTTP client.
+- Source-side `params` narrow by **broad category only**. All real filtering is ours
+  ([FILTERS.md](FILTERS.md)).
+- `parse` extracts only facts the source states; `None` = source didn't say. Text-derived
+  values belong to the enricher.
+
+## Adding a source
+
+1. Entry in `config/sources.yaml` (`name`, `scraper`, `base_url`, `params`, `fixture`).
+2. `BaseScraper` subclass in `backend/app/scrapers/` with a unique `name` and a pure `parse`.
+3. Fixture in `backend/tests/fixtures/<scraper name>/` (see refresh procedure below).
+4. Golden `expected.json` next to the fixture, reviewed by hand.
+5. Parser test `backend/tests/scrapers/test_<name>.py`.
+6. A section in this file.
+
+## Refreshing fixtures
+
+`/refresh-fixtures <source>` slash command, or from `backend/`:
+
+```sh
+uv run python -m scripts.refresh_fixtures <source-name>
+```
+
+It checks robots.txt, fetches once with the polite UA, sanitizes (strips non-JSON-LD
+`<script>`, `<style>`, `<svg>`, `<noscript>`, `<iframe>`, `<link>`, `<meta>`, hidden inputs,
+comments; RSS keeps the first 12 items) and saves to the fixture path. Then re-run the parser
+tests and review the diff of `expected.json` by hand. Never auto-accept.
+
+## dou
+
+- Scraper: `DouScraper` (`name = "dou"`). RSS feed:
+  `https://jobs.dou.ua/vacancies/feeds/?category=Front%20End`.
+- Param `category`: DOU category names, e.g. `Front End`, `JavaScript`, `Node.js`.
+- robots.txt allows `/vacancies/feeds/`.
+- Feed gives ~25 latest items, each with `<title>`, `<link>`, `<description>`, `<pubDate>`, `<guid>`.
+  - `<description>` is the full vacancy HTML → `description_is_full = true`.
+  - `<pubDate>` is RFC 822 with `+0200` offset → convert to naive UTC.
+- No structured salary/location/company fields. `<title>` packs
+  `Title в Company, city1, city2, salary, віддалено`.
+- Title parsing: company names can contain commas (`Svitla Systems, Inc.`,
+  `Азов, 12-та бригада спеціального призначення НГУ`), so peel tail tokens from the right:
+  - salary: `$1700–2300`, `від $3000` (USD/month);
+  - `віддалено` = remote option; `за кордоном` = abroad;
+  - known city names; `City (Country)` like `Варшава (Польща)`.
+  The rest after the first ` в ` is the company.
+- Work format: `віддалено` (with or without cities) → `remote`; cities only → `None`
+  (unknown), **not** `office`.
+- `external_id`: numeric id in `/vacancies/<id>/`. Canonical `url` drops `?utm_source=jobsrss`.
+- `category` = the feed's `category` param.
+- Rate limit: one request per run per category.
+
+## djinni
+
+- Scraper: `DjinniScraper` (`name = "djinni"`). Page:
+  `https://djinni.co/jobs/?primary_keyword=JavaScript`.
+- Param `primary_keyword`.
+- robots.txt allows `/jobs/` (disallows `/jobs2`, `/q`, `/developers`).
+- Page embeds one `<script type="application/ld+json">` with a list of schema.org
+  `JobPosting` objects, one per card:
+  - `identifier`, `url`, `title`, `hiringOrganization.name`;
+  - `datePosted`: ISO, no timezone, treated as UTC (open question: may be Kyiv time);
+  - `baseSalary {currency, value {minValue, maxValue, unitText: MONTH}}` or absent;
+  - `employmentType` (`FULL_TIME`…), `experienceRequirements.monthsOfExperience`;
+  - `jobLocationType` (`TELECOMMUTE` or absent), `category`, `industry` (slug, e.g. `saas`);
+  - `description`: full plain text → `description_is_full = true`;
+  - `applicantLocationRequirements`.
+- Each card (`div#job-item-<id>`) adds metadata missing from JSON-LD:
+  - work format: `Full Remote` → `remote`, `Hybrid Remote` → `hybrid`,
+    `Office Work` → `office`, absent → unknown;
+  - location text: `Countries of Europe or Ukraine`, `Worldwide`, `Romania`;
+  - `N years of experience`;
+  - `English - B2`; `English - None` = explicitly not required (`english_level = "none"`);
+  - domain label: `Gambling`, `Blockchain / Crypto`.
+- Salary shown as `$$$` when hidden → no salary.
+- Parse JSON-LD first, join card metadata by id.
+- Pagination `?page=N` exists; MVP reads page 1 only (~11 jobs per page).
+
+## linkedin_email
+
+- Never scraped ([ADR 0003](decisions/0003-no-linkedin-scraping.md)).
+- Plan: parse LinkedIn job-alert emails via IMAP. Settings in `.env`: `IMAP_HOST`,
+  `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_FOLDER`.
+- Disabled by default in `sources.yaml` (`linkedin-alerts`).
+- Stub class `LinkedInEmailScraper` (`name = "linkedin_email"`).
+- Needs a sanitized email fixture before implementation.

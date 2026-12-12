@@ -1,0 +1,91 @@
+# Architecture
+
+## Core principle
+
+**Only drop a vacancy on an explicit mismatch. Missing or unknown data is NEVER a reason to drop.**
+
+Each filter returns `MATCH`, `UNKNOWN` or `MISMATCH`; a vacancy is hidden only if at least one
+hard filter returns `MISMATCH`; `UNKNOWN` stays visible with an `unverified: <field>` badge.
+See [FILTERS.md](FILTERS.md) and [ADR 0001](decisions/0001-unknown-means-keep.md).
+
+## Stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | Angular 22 (standalone components, signals), Angular Material, Vitest |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite |
+| Scheduling | APScheduler, in-process |
+| Scraping | httpx, selectolax (HTML), feedparser (RSS) |
+| Tooling | uv, ruff, mypy, pytest |
+
+## Data flow
+
+```mermaid
+flowchart LR
+  S[Scheduler] --> SC[Scrapers]
+  SC --> N[Normalizer]
+  N --> E[Enricher]
+  E --> D[Dedupe]
+  D --> ST[(Store: SQLite)]
+  ST --> F[Filter engine]
+  F --> ST
+  ST --> API[FastAPI]
+  API --> UI[Angular UI]
+```
+
+One run is `app/pipeline.py:run_once(db, sources, fetcher) -> RunSummary`, used by the
+scheduler, `make run-once` and the e2e test.
+
+### Stages
+
+- **Scheduler**: interval from `config/sources.yaml` (`defaults.interval_minutes`, default 60)
+  plus random jitter `0..jitter_minutes`; per-source `interval_minutes` overrides the default.
+- **Scrapers** (`app/scrapers/`): `BaseScraper.parse(raw, params)` is pure (page text in,
+  `VacancyDTO` list out). `fetch` goes through an injected `Fetcher`, the polite client:
+  robots.txt, clear User-Agent, ≥2 s between requests, response cache. Scrapers never create
+  their own HTTP client. One failing source never stops others; errors go to `ScrapeRun.error`.
+  Details: [SOURCES.md](SOURCES.md).
+- **Normalizer**: strip HTML, normalize currency codes, location names (Kyiv/Kiev/Київ) and
+  dates (to naive UTC).
+- **Enricher**: extracts work format, seniority, salary, technologies, English level and
+  employment type from title/description/tags. Each value carries confidence and provenance:
+  `explicit` (structured source field) / `parsed` (from text) / `unknown`.
+- **Dedupe** (`app/services/dedupe.py`): `dedupe_key` = normalized company + title; legal
+  suffixes (LLC, LTD, Inc, GmbH, Corp, ТОВ, ФОП) dropped. Duplicates across sources are
+  grouped into one card with all source links. A repost (same content, new id) keeps the
+  original `first_seen_at`.
+- **Store**: upsert by `(source, external_id)`; update `last_seen_at`.
+- **Filter engine** (`app/filters/engine.py`): pure function
+  `evaluate(profile, vacancy, *, rates, now) -> Decision`. No DB, no network; `rates` and `now`
+  injected. The result is stored as a `FilterDecision` trace ([DATA_MODEL.md](DATA_MODEL.md)).
+- **API** (`app/api/`): FastAPI routers under `/api`.
+- **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard.
+
+## Config split: YAML vs DB
+
+- `config/sources.yaml` is the **declarative** source list: what exists, which scraper class,
+  `base_url`, `params`, rate limits, interval, fixture path. Loaded by `app/sources_config.py`.
+- DB table `sources` holds **runtime state**: `enabled` toggle from the UI, `last_run_at`,
+  `last_status`, `last_error`. Synced from YAML on startup (planned).
+
+## Filter split: profile vs view
+
+- **Profile filters** (filter engine): evaluated per vacancy against a `FilterProfile`,
+  stored as decisions, decide visibility. Follow the core principle.
+- **View filters**: ad-hoc query params on `GET /api/vacancies` (text search, status, sort,
+  page). They only narrow what the user is looking at right now.
+
+Caveat: the current `GET /api/vacancies` filters (`app/api/vacancies.py`) predate the engine.
+Some of them drop unknowns, e.g. `salary_min` excludes vacancies with no salary and `remote`
+compares against `is_remote`, which defaults to `False` for unknown. This conflicts with the
+core principle and will be reworked: profile-like criteria move to the engine, the endpoint
+keeps only view filters.
+
+## Testing strategy
+
+- **Fixtures**: real, sanitized pages per source in `backend/tests/fixtures/<scraper name>/`.
+- **Golden parse JSON**: `expected.json` next to each fixture; parser output must equal it.
+- **Golden filter table**: `tests/filters/golden_cases.yaml`; every filter rule change adds or
+  updates a row.
+- **E2E on fixtures**: `run_once` with a fixture `Fetcher` → DB → API.
+- **No network in tests**, enforced by a socket guard in `backend/tests/conftest.py`.
