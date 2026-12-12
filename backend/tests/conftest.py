@@ -1,4 +1,6 @@
+import socket
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +11,19 @@ from app.db import get_db, make_engine
 from app.main import app
 from app.models import Base, SourceKind, Vacancy
 from app.services.dedupe import dedupe_key
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never hit the network: use fixtures (CLAUDE.md rule)."""
+
+    def guard(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("Network access in tests is forbidden; use tests/fixtures/")
+
+    monkeypatch.setattr(socket.socket, "connect", guard)
+    monkeypatch.setattr(socket, "create_connection", guard)
 
 
 @pytest.fixture
