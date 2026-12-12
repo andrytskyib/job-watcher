@@ -1,0 +1,164 @@
+# Filters
+
+> **Only drop a vacancy on an explicit mismatch. Missing or unknown data is NEVER a reason to drop.**
+
+Every filter returns `MATCH`, `UNKNOWN` or `MISMATCH` plus a human-readable reason.
+A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UNKNOWN` keeps
+the vacancy visible with an `unverified: <field>` badge.
+
+- Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
+- Executable spec: `backend/tests/filters/golden_cases.yaml` (84 cases). **Every rule change
+  adds or updates a row there first.** Case ids are cited below in `[brackets]`.
+- Changing these semantics needs the user's approval.
+
+## Pipeline per vacancy
+
+1. **Normalize**: plain text (no HTML), currency codes, location aliases, naive-UTC dates.
+2. **Enrich**: extract work format, seniority, salary, technologies, English level and
+   employment type from title, description and tags. Each value records its provenance:
+   `explicit` (a source field) > `parsed` (from text) > `unknown`. Explicit always wins.
+3. **Evaluate** each *configured* filter → `FilterResult(filter, verdict, hard, reason)`.
+   Unconfigured filters (empty list / `None` in the profile) record nothing (`SKIPPED`).
+4. **Decide**: `visible = not any(r.hard and r.verdict == MISMATCH)`; compute the score.
+5. **Store** the `Decision` as a `FilterDecision` trace (see `/explain-vacancy`).
+
+`evaluate(profile, vacancy, *, rates, now)` is pure: no DB, no network, rates and clock injected.
+
+## Two kinds of filters
+
+| Kind | Filters | No data / nothing found |
+|---|---|---|
+| **Requirement** (does the vacancy fit me?) | category, must_have, work_format, seniority, salary, employment_type, english | `UNKNOWN` |
+| **Exclusion** (does the vacancy contain something I reject?) | exclude_keywords, company, relocation, timezone, agency, domain, age | `MATCH` |
+
+Exclusion filters look for positive evidence; absence of evidence is a pass, not an unknown
+[ex-nothing-found, tz-not-stated, dom-none-detected]. This keeps "unverified" badges meaningful.
+
+## FilterProfile
+
+One object holds all settings (`FilterProfile` in `profile.py`); a future CV parser fills it.
+Several named profiles can exist (e.g. "Angular remote", "Fullstack Kyiv hybrid"), each with
+`notify`. When a profile changes, stored vacancies are re-evaluated without re-scraping.
+
+## Hard filters
+
+### 1. Category: `categories: [javascript|typescript|frontend|backend|fullstack]`
+- Source side: only as a broad category parameter (`config/sources.yaml`), never stricter.
+- `MATCH` if the vacancy category, title or tech stack fits a selected category; source
+  aliases map onto ours (DOU "Front End" → frontend) [cat-dou-front-end-alias].
+- `UNKNOWN` if there is no category and title/stack don't decide it [cat-missing].
+- `MISMATCH` only if the category is explicitly something else (QA, Design, Java…) **and** no
+  selected tech keyword appears anywhere [cat-qa-no-tech, cat-design, cat-java-vs-javascript];
+  a selected keyword rescues it [cat-qa-with-selected-tech].
+
+### 2. Technology keywords: `must_have {keywords, mode: any|all}` (hard), `nice_to_have` (soft)
+- Searched in title, tags and description, matching **whole tokens** via a synonyms map:
+  `Angular` = Angular 2+, Angular17, `NgRx` context [mh-angular-version-and-ngrx,
+  mh-angular-2-plus]; `JavaScript` = JS [mh-js-synonym]. `AngularJS` is a separate technology
+  [mh-angularjs-is-not-angular]. `Java` never matches `JavaScript` [mh-java-is-not-javascript].
+- `any`: one hit is enough. `all`: every keyword must appear [mh-all-mode-*]. Tags count
+  [mh-found-in-tags].
+- `MISMATCH` only when `description_is_full` and nothing matches; snippet only → `UNKNOWN`
+  [mh-angularjs-snippet-only].
+- `nice_to_have` hits raise the score; misses return a soft `MISMATCH` that never drops
+  [nh-hits-raise-score, nh-miss-is-soft].
+
+### 3. Work format: `work_format {remote_ok, hybrid_ok, office_ok, my_locations, my_country}`
+Classify the vacancy as `remote | hybrid | office | unknown` (explicit field first, then text:
+"remote", "віддалено", "hybrid", "office"…).
+
+| Vacancy | Result |
+|---|---|
+| remote, no restriction | `MATCH` if remote_ok [wf-remote-plain, wf-remote-worldwide] |
+| remote, restricted ("US only") | `MISMATCH` if my_country is excluded [wf-remote-us-only]; `MATCH` if included [wf-remote-europe-or-ukraine] |
+| hybrid | `MATCH` only if hybrid_ok and location ∈ my_locations, else `MISMATCH` [wf-hybrid-kyiv-ok, wf-hybrid-wrong-city] |
+| office | `MATCH` only if office_ok and location ∈ my_locations, else `MISMATCH` [wf-office-*] |
+| unknown (e.g. only "Kyiv") | `UNKNOWN`: no remote mention is **not** a drop [wf-city-only-remote-profile] |
+
+Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv = Львів, …
+[wf-office-alias-kiev]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
+
+### 4. Seniority: `seniority: [intern|junior|middle|senior|lead|principal]`
+- Precedence: explicit field > title > "N+ years" [sen-title-beats-years].
+- Ranges overlap: "Middle/Senior" matches senior [sen-range-overlaps]; "Strong Middle" /
+  "Middle Strong" = middle [sen-strong-middle]; "Senior II" = senior.
+- "N+ years" is a **lower bound**: map N → minimum level, then the vacancy fits that level and
+  above. `MISMATCH` only if every selected level is below it [sen-years-*]:
+
+  | years | 0 | 1–2 | 3–4 | 5–7 | 8+ |
+  |---|---|---|---|---|---|
+  | minimum level | intern | junior | middle | senior | lead |
+
+  So "5+ years" → senior [sen-5-years-is-senior]; "3+ years" still fits a senior.
+- Nothing found → `UNKNOWN` [sen-unknown].
+
+### 5. Salary: `salary {min, max?, currency=USD, period=month}` (hard when set)
+- Convert to `profile.currency` with the configurable `rates` table (1 unit = N USD) and to
+  monthly: hour × 160, year ÷ 12 [sal-uah-*, sal-eur-*, sal-hourly-*, sal-yearly-match].
+- Parse from text if no explicit field ("4000–5000 USD gross") [sal-parsed-from-text]; record
+  gross/net when stated.
+- `UNKNOWN` if no salary [sal-missing].
+- `MISMATCH` only if the vacancy's maximum (or its single value) < my min [sal-below-min,
+  sal-up-to-only-below]. A "from X" value with no max is open-ended upward: compare X
+  [sal-from-only-equals-min]. Any overlap → `MATCH` [sal-overlaps-min].
+
+### Exclude keywords: `exclude_keywords` (hard)
+Whole-token match in title or description → `MISMATCH`; the reason names the keyword
+[ex-in-description, ex-in-title].
+
+### Company: `company_blacklist` (hard) / `company_whitelist` (soft)
+Compare normalized names (legal suffixes LLC/LTD/Inc/ТОВ/ФОП dropped; entry tokens contained
+in company tokens): blacklisted → `MISMATCH` [co-blacklisted, co-blacklist-ignores-legal-suffix];
+whitelisted → `MATCH` + score boost [co-whitelisted-boost].
+
+### Employment type: `employment_types: [full-time|part-time|contract|b2b|freelance]`
+Explicit field or text ("PARTTIME", "ФОП" = b2b) [emp-fop-is-b2b, emp-parttime-in-title].
+Unknown → `UNKNOWN` [emp-unknown].
+
+### English: `english_level` (mine)
+Required > mine → `MISMATCH` [en-required-higher]. Parsed from text with CEFR mapping
+(Intermediate = B1, Upper-Intermediate = B2, Advanced = C1) [en-parsed-from-text].
+Djinni "English - None" = not required → `MATCH` [en-explicitly-not-required]. Unknown →
+`UNKNOWN` [en-unknown].
+
+### Age: `max_age_days`
+Age from `published_at`, falling back to `first_seen_at`; older → `MISMATCH` [age-*].
+
+### Relocation: `accept_relocation`
+`False` + relocation **required** → `MISMATCH`. An offered relocation package is not a
+requirement [rel-offered-not-required].
+
+### Time zone: `timezone {tz, work_hours, min_overlap_hours}`
+If the vacancy states hours or a time zone, compute the overlap with my hours; below the
+minimum → `MISMATCH` [tz-pst-no-overlap, tz-cet-overlap].
+
+### Agency: `agency_mode: show|penalize|hide`
+Detect agency postings (company names like "… HR", "our client is…"). `penalize`: soft
+`MISMATCH` (score only); `hide`: hard [agency-*].
+
+### Domain: `excluded_domains` (e.g. gambling, crypto, defense, adult)
+From the source industry field or text, including Ukrainian terms (оборонн-, військов-) [dom-*].
+
+## Score (0–100), only for visible vacancies
+Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary
+above my min, +5 seniority fit, +10 whitelisted company, +0..10 freshness (linear over
+`max_age_days` or 14 days), −5 per `UNKNOWN`, −10 agency in `penalize` mode. Clamp to 0–100.
+Weights are tunable; tests only pin `min_score`/`max_score` where a case is about score.
+
+## Display
+- Cards: score, "match reasons" chips (MATCH reasons), `unverified: <field>` badges (UNKNOWN).
+- A **Filtered out** view (hidden by default) lists dropped vacancies with their MISMATCH
+  reasons, for spotting bad rules.
+
+## Related behaviour (not filters; specified in `tests/e2e/test_pipeline.py`)
+Dedupe by normalized company + title across sources → one card with all links; repost (same
+content, new id) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
+health warns when a run finds 0 items or parse errors spike.
+
+## Open questions
+1. Exclusion filters return `MATCH` when nothing is detected (see table). Confirm, or should
+   time zone / domain / relocation be `UNKNOWN` instead (more badges)?
+2. "N+ years" as a lower bound means a senior profile keeps "1+ years" vacancies. OK?
+3. Must "lead" be a separate level, or should `senior` also accept lead roles?
+4. Djinni `datePosted` has no time zone: treated as UTC (could be Kyiv time).
+5. `UNKNOWN` penalty −5 each: should unknown salary weigh more than unknown English?

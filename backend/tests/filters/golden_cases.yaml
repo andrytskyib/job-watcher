@@ -1,0 +1,616 @@
+# Golden filter table: the executable spec of docs/FILTERS.md.
+# Every filter change adds or updates a row here BEFORE the code changes.
+#
+# Each case deep-merges `profile` into defaults.profile and `vacancy` into defaults.vacancy
+# (dicts merge, lists and scalars replace). Expectations:
+#   expected_result:   kept | dropped
+#   expected_reasons:  {filter: MATCH | UNKNOWN | MISMATCH | SKIPPED}; only listed filters
+#                      are checked. SKIPPED = filter not configured, no result recorded.
+#   expected_unverified (optional): exact list of filters with UNKNOWN, any order.
+#   reason_contains (optional): {filter: substring of that filter's reason}.
+#   min_score / max_score (optional).
+
+now: 2026-12-12T12:00:00
+rates: { USD: 1.0, EUR: 1.10, UAH: 0.024, PLN: 0.25 } # 1 unit = N USD
+
+defaults:
+  profile: {} # every filter unconfigured
+  vacancy:
+    source: dou
+    external_id: "1"
+    url: https://example.com/jobs/1
+    title: Frontend Developer
+    company: Acme
+    description: We build web apps.
+    description_is_full: true
+    published_at: 2026-12-11T12:00:00
+
+cases:
+  # ---------------------------------------------------------------- work format
+  - id: wf-city-only-remote-profile
+    note: Only "Kyiv", no format info, remote-only profile. Missing remote mention is not a drop.
+    profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
+    vacancy: { location: Kyiv }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
+  - id: wf-office-lviv-vs-kyiv
+    note: Office-only in Lviv; profile accepts remote, or office in Kyiv.
+    profile:
+      work_format: { remote_ok: true, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] }
+    vacancy: { location: Lviv, work_format: office }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-hybrid-kyiv-ok
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: true, office_ok: false, my_locations: [Kyiv] }
+    vacancy: { location: Kyiv, work_format: hybrid }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-remote-us-only
+    note: Remote with a geographic restriction that excludes my country.
+    profile: { work_format: { remote_ok: true, my_country: Ukraine } }
+    vacancy:
+      title: Senior Frontend Engineer (Remote, US only)
+      work_format: remote
+      description: Fully remote role. Candidates must be located in the US.
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-remote-plain
+    profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
+    vacancy: { work_format: remote }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-office-alias-kiev
+    note: Location aliases Kyiv / Kiev / Київ.
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: false, office_ok: true, my_locations: [Київ] }
+    vacancy: { location: Kiev, work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-hybrid-wrong-city
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: true, office_ok: false, my_locations: [Kyiv] }
+    vacancy: { location: Lviv, work_format: hybrid }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-office-not-accepted
+    profile:
+      work_format: { remote_ok: true, hybrid_ok: false, office_ok: false, my_locations: [Kyiv] }
+    vacancy: { location: Київ, work_format: office }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-remote-europe-or-ukraine
+    note: Djinni-style restriction that includes my country.
+    profile: { work_format: { remote_ok: true, my_country: Ukraine } }
+    vacancy: { work_format: remote, location: Countries of Europe or Ukraine }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-remote-worldwide
+    profile: { work_format: { remote_ok: true, my_country: Ukraine } }
+    vacancy: { work_format: remote, location: Worldwide }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-office-abroad
+    note: Real Djinni case (Globberry), office in Saudi Arabia.
+    profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
+    vacancy: { work_format: office, location: Saudi Arabia }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-remote-parsed-from-text
+    note: No explicit field; "віддалено" in the text is enough to classify as remote.
+    profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
+    vacancy: { location: Київ, description: Можна працювати віддалено або в офісі в Києві. }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  # ---------------------------------------------------------------- salary
+  - id: sal-missing
+    profile: { salary: { min: 3000 } }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { salary: UNKNOWN }
+    expected_unverified: [salary]
+
+  - id: sal-below-min
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 1500, salary_max: 2500, salary_currency: USD, salary_period: month }
+    expected_result: dropped
+    expected_reasons: { salary: MISMATCH }
+
+  - id: sal-overlaps-min
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 2500, salary_max: 3500, salary_currency: USD, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-uah-converted-match
+    note: 150000 UAH * 0.024 = 3600 USD.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 150000, salary_currency: UAH, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-uah-converted-mismatch
+    note: 100000 UAH * 0.024 = 2400 USD.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 100000, salary_max: 100000, salary_currency: UAH, salary_period: month }
+    expected_result: dropped
+    expected_reasons: { salary: MISMATCH }
+
+  - id: sal-eur-range-match
+    note: 2600-3000 EUR = 2860-3300 USD; max 3300 >= 3000.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 2600, salary_max: 3000, salary_currency: EUR, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-eur-single-mismatch
+    note: 2500 EUR = 2750 USD.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 2500, salary_max: 2500, salary_currency: EUR, salary_period: month }
+    expected_result: dropped
+    expected_reasons: { salary: MISMATCH }
+
+  - id: sal-hourly-match
+    note: 25 USD/h * 160 h = 4000 USD/month.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 25, salary_max: 25, salary_currency: USD, salary_period: hour }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-hourly-mismatch
+    note: 15 USD/h * 160 h = 2400 USD/month.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 15, salary_max: 15, salary_currency: USD, salary_period: hour }
+    expected_result: dropped
+    expected_reasons: { salary: MISMATCH }
+
+  - id: sal-yearly-match
+    note: 48000 USD/year / 12 = 4000 USD/month.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 48000, salary_max: 48000, salary_currency: USD, salary_period: year }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-from-only-equals-min
+    note: DOU "від $3000" = salary_min only; open-ended upward.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 3000, salary_currency: USD, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-up-to-only-below
+    note: Djinni "to $2000" = salary_max only.
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_max: 2000, salary_currency: USD, salary_period: month }
+    expected_result: dropped
+    expected_reasons: { salary: MISMATCH }
+
+  - id: sal-parsed-from-text
+    profile: { salary: { min: 3000 } }
+    vacancy: { description: "Salary: 4000-5000 USD gross per month." }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-not-configured
+    vacancy: { salary_min: 500, salary_max: 500, salary_currency: USD, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: SKIPPED }
+
+  # ---------------------------------------------------------------- seniority
+  - id: sen-range-overlaps
+    profile: { seniority: [senior] }
+    vacancy: { title: Middle/Senior Angular Developer }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-5-years-is-senior
+    profile: { seniority: [senior] }
+    vacancy: { title: Frontend Developer, description: You have 5+ years of commercial experience. }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-junior-title
+    profile: { seniority: [senior] }
+    vacancy: { title: Junior Frontend Developer }
+    expected_result: dropped
+    expected_reasons: { seniority: MISMATCH }
+
+  - id: sen-unknown
+    profile: { seniority: [senior] }
+    vacancy: { title: Frontend Developer }
+    expected_result: kept
+    expected_reasons: { seniority: UNKNOWN }
+
+  - id: sen-title-beats-years
+    note: Real Djinni case (Phoenixgame) - "Senior" title, 2 years required. Title wins.
+    profile: { seniority: [senior] }
+    vacancy: { title: Senior Front-end Developer (React), experience_years: 2 }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-lead-not-selected
+    profile: { seniority: [senior] }
+    vacancy: { title: Lead Frontend Engineer }
+    expected_result: dropped
+    expected_reasons: { seniority: MISMATCH }
+
+  - id: sen-strong-middle
+    note: Real DOU title.
+    profile: { seniority: [middle] }
+    vacancy: { title: Middle Strong Angular Developer }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-years-lower-bound-match
+    note: '"3+ years" is a lower bound (middle and up), so a senior qualifies.'
+    profile: { seniority: [senior] }
+    vacancy: { description: Requirements - 3+ years with Angular. }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-years-too-high-for-junior
+    profile: { seniority: [junior] }
+    vacancy: { description: Requirements - 5+ years with Angular. }
+    expected_result: dropped
+    expected_reasons: { seniority: MISMATCH }
+
+  # ---------------------------------------------------------------- must-have / nice-to-have
+  - id: mh-angularjs-is-not-angular
+    profile: { must_have: { keywords: [Angular] } }
+    vacancy: { title: Frontend Developer, description: Maintain a legacy AngularJS 1.x app. }
+    expected_result: dropped
+    expected_reasons: { must_have: MISMATCH }
+
+  - id: mh-angularjs-snippet-only
+    profile: { must_have: { keywords: [Angular] } }
+    vacancy:
+      { title: Frontend Developer, description: Maintain a legacy AngularJS 1.x app., description_is_full: false }
+    expected_result: kept
+    expected_reasons: { must_have: UNKNOWN }
+
+  - id: mh-angular-version-and-ngrx
+    profile: { must_have: { keywords: [Angular] } }
+    vacancy: { description: "Stack: Angular17, NgRx, RxJS." }
+    expected_result: kept
+    expected_reasons: { must_have: MATCH }
+
+  - id: mh-angular-2-plus
+    profile: { must_have: { keywords: [Angular] } }
+    vacancy: { description: Experience with Angular 2+ is required. }
+    expected_result: kept
+    expected_reasons: { must_have: MATCH }
+
+  - id: mh-java-is-not-javascript
+    profile: { must_have: { keywords: [JavaScript] } }
+    vacancy: { title: Java Developer, description: "Java 21, Spring Boot, Hibernate." }
+    expected_result: dropped
+    expected_reasons: { must_have: MISMATCH }
+
+  - id: mh-js-synonym
+    profile: { must_have: { keywords: [JavaScript] } }
+    vacancy: { description: Strong JS and Node skills. }
+    expected_result: kept
+    expected_reasons: { must_have: MATCH }
+
+  - id: mh-all-mode-missing-one
+    profile: { must_have: { keywords: [Angular, TypeScript], mode: all } }
+    vacancy: { description: We use Angular with plain JavaScript. }
+    expected_result: dropped
+    expected_reasons: { must_have: MISMATCH }
+
+  - id: mh-all-mode-has-both
+    profile: { must_have: { keywords: [Angular, TypeScript], mode: all } }
+    vacancy: { description: Angular and TypeScript every day. }
+    expected_result: kept
+    expected_reasons: { must_have: MATCH }
+
+  - id: mh-found-in-tags
+    profile: { must_have: { keywords: [Angular] } }
+    vacancy: { description: Join our product team., tags: [angular, rxjs] }
+    expected_result: kept
+    expected_reasons: { must_have: MATCH }
+
+  - id: nh-hits-raise-score
+    profile: { nice_to_have: [NgRx, RxJS] }
+    vacancy: { description: We use NgRx and RxJS. }
+    expected_result: kept
+    expected_reasons: { nice_to_have: MATCH }
+
+  - id: nh-miss-is-soft
+    note: Soft filter - a MISMATCH never drops.
+    profile: { nice_to_have: [NgRx] }
+    vacancy: { description: We use Redux. }
+    expected_result: kept
+    expected_reasons: { nice_to_have: MISMATCH }
+
+  # ---------------------------------------------------------------- category
+  - id: cat-qa-no-tech
+    profile: { categories: [frontend, typescript] }
+    vacancy: { title: Manual QA Engineer, category: QA, description: Test cases and bug reports. }
+    expected_result: dropped
+    expected_reasons: { category: MISMATCH }
+
+  - id: cat-qa-with-selected-tech
+    profile: { categories: [frontend, typescript] }
+    vacancy:
+      { title: QA Automation Engineer, category: QA, description: Playwright tests written in TypeScript. }
+    expected_result: kept
+    expected_reasons: { category: MATCH }
+
+  - id: cat-missing
+    profile: { categories: [frontend] }
+    vacancy: { title: Software Engineer, description: Build internal tools. }
+    expected_result: kept
+    expected_reasons: { category: UNKNOWN }
+
+  - id: cat-dou-front-end-alias
+    profile: { categories: [frontend] }
+    vacancy: { category: Front End }
+    expected_result: kept
+    expected_reasons: { category: MATCH }
+
+  - id: cat-design
+    profile: { categories: [frontend] }
+    vacancy: { title: Product Designer, category: Design, description: "Figma, user research." }
+    expected_result: dropped
+    expected_reasons: { category: MISMATCH }
+
+  - id: cat-java-vs-javascript
+    profile: { categories: [javascript] }
+    vacancy: { title: Java Developer, category: Java, description: Spring and Kafka. }
+    expected_result: dropped
+    expected_reasons: { category: MISMATCH }
+
+  # ---------------------------------------------------------------- exclude keywords
+  - id: ex-in-description
+    profile: { exclude_keywords: [gambling, betting] }
+    vacancy: { description: We build a sports betting platform. }
+    expected_result: dropped
+    expected_reasons: { exclude_keywords: MISMATCH }
+    reason_contains: { exclude_keywords: betting }
+
+  - id: ex-in-title
+    note: Real Djinni title.
+    profile: { exclude_keywords: [gambling] }
+    vacancy: { title: Senior Frontend Developer (Gambling Platform) }
+    expected_result: dropped
+    expected_reasons: { exclude_keywords: MISMATCH }
+    reason_contains: { exclude_keywords: gambling }
+
+  - id: ex-nothing-found
+    note: Exclusion-type filter - nothing detected means MATCH, not UNKNOWN.
+    profile: { exclude_keywords: [gambling] }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { exclude_keywords: MATCH }
+
+  # ---------------------------------------------------------------- company
+  - id: co-blacklisted
+    profile: { company_blacklist: [EPAM] }
+    vacancy: { company: EPAM Systems }
+    expected_result: dropped
+    expected_reasons: { company: MISMATCH }
+
+  - id: co-blacklist-ignores-legal-suffix
+    profile: { company_blacklist: [Agroplace] }
+    vacancy: { company: Agroplace LTD }
+    expected_result: dropped
+    expected_reasons: { company: MISMATCH }
+
+  - id: co-whitelisted-boost
+    profile: { company_whitelist: [Grammarly] }
+    vacancy: { company: Grammarly }
+    expected_result: kept
+    expected_reasons: { company: MATCH }
+    min_score: 50
+
+  # ---------------------------------------------------------------- employment type
+  - id: emp-part-time
+    profile: { employment_types: [full-time, b2b] }
+    vacancy: { employment_type: part-time }
+    expected_result: dropped
+    expected_reasons: { employment_type: MISMATCH }
+
+  - id: emp-unknown
+    profile: { employment_types: [full-time] }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-fop-is-b2b
+    profile: { employment_types: [b2b] }
+    vacancy: { description: "Співпраця через ФОП, 3 група." }
+    expected_result: kept
+    expected_reasons: { employment_type: MATCH }
+
+  - id: emp-parttime-in-title
+    note: Real DOU title "PARTTIME Shopify Developer".
+    profile: { employment_types: [full-time] }
+    vacancy: { title: PARTTIME Shopify Developer }
+    expected_result: dropped
+    expected_reasons: { employment_type: MISMATCH }
+
+  # ---------------------------------------------------------------- english
+  - id: en-required-higher
+    profile: { english_level: B2 }
+    vacancy: { english_level: C1 }
+    expected_result: dropped
+    expected_reasons: { english: MISMATCH }
+
+  - id: en-required-lower
+    profile: { english_level: B2 }
+    vacancy: { english_level: B1 }
+    expected_result: kept
+    expected_reasons: { english: MATCH }
+
+  - id: en-unknown
+    profile: { english_level: B2 }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { english: UNKNOWN }
+
+  - id: en-explicitly-not-required
+    note: Djinni "English - None".
+    profile: { english_level: A2 }
+    vacancy: { english_level: none }
+    expected_result: kept
+    expected_reasons: { english: MATCH }
+
+  - id: en-parsed-from-text
+    profile: { english_level: B1 }
+    vacancy: { description: "Upper-Intermediate English or higher." }
+    expected_result: dropped
+    expected_reasons: { english: MISMATCH }
+
+  # ---------------------------------------------------------------- age
+  - id: age-too-old
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: 2026-12-02T12:00:00 }
+    expected_result: dropped
+    expected_reasons: { age: MISMATCH }
+
+  - id: age-fallback-first-seen
+    note: No published_at; first_seen_at (passed by the pipeline) decides. Here 2 days old.
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: null }
+    first_seen_at: 2026-12-10T12:00:00
+    expected_result: kept
+    expected_reasons: { age: MATCH }
+
+  - id: age-fresh
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: 2026-12-09T12:00:00 }
+    expected_result: kept
+    expected_reasons: { age: MATCH }
+
+  # ---------------------------------------------------------------- relocation
+  - id: rel-required-not-accepted
+    profile: { accept_relocation: false }
+    vacancy: { description: Relocation to Warsaw is required within 3 months. }
+    expected_result: dropped
+    expected_reasons: { relocation: MISMATCH }
+
+  - id: rel-offered-not-required
+    note: A relocation package is an offer, not a requirement.
+    profile: { accept_relocation: false }
+    vacancy: { description: "Remote, or relocation package to Lisbon if you want." }
+    expected_result: kept
+    expected_reasons: { relocation: MATCH }
+
+  - id: rel-required-accepted
+    profile: { accept_relocation: true }
+    vacancy: { description: Relocation to Warsaw is required. }
+    expected_result: kept
+    expected_reasons: { relocation: MATCH }
+
+  # ---------------------------------------------------------------- timezone
+  - id: tz-pst-no-overlap
+    note: 9-17 PST = 19-03 Kyiv; my hours 9-18 Kyiv -> 0 h overlap < 4.
+    profile: { timezone: { tz: Europe/Kyiv, work_hours: [9, 18], min_overlap_hours: 4 } }
+    vacancy: { description: You must work 9am-5pm PST. }
+    expected_result: dropped
+    expected_reasons: { timezone: MISMATCH }
+
+  - id: tz-cet-overlap
+    profile: { timezone: { tz: Europe/Kyiv, work_hours: [9, 18], min_overlap_hours: 4 } }
+    vacancy: { description: At least 4 hours overlap with CET. }
+    expected_result: kept
+    expected_reasons: { timezone: MATCH }
+
+  - id: tz-not-stated
+    note: Exclusion-type filter - no stated hours means MATCH (see FILTERS.md open question).
+    profile: { timezone: { tz: Europe/Kyiv } }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { timezone: MATCH }
+
+  # ---------------------------------------------------------------- agency
+  - id: agency-penalize
+    profile: { agency_mode: penalize }
+    vacancy: { company: GoodWill HR, description: "Our client, a product company, is hiring." }
+    expected_result: kept
+    expected_reasons: { agency: MISMATCH }
+
+  - id: agency-hide
+    profile: { agency_mode: hide }
+    vacancy: { company: GoodWill HR, description: "Our client, a product company, is hiring." }
+    expected_result: dropped
+    expected_reasons: { agency: MISMATCH }
+
+  # ---------------------------------------------------------------- domain
+  - id: dom-crypto-industry
+    note: Real Djinni industry slug.
+    profile: { excluded_domains: [crypto] }
+    vacancy: { industry: crypto }
+    expected_result: dropped
+    expected_reasons: { domain: MISMATCH }
+
+  - id: dom-defense-ukrainian-text
+    note: Real DOU vacancy (military service at a defense-tech centre).
+    profile: { excluded_domains: [defense] }
+    vacancy:
+      company: Центр інновацій та розвитку оборонних технологій МОУ
+      description: Вакансія передбачає військову службу.
+    expected_result: dropped
+    expected_reasons: { domain: MISMATCH }
+
+  - id: dom-none-detected
+    profile: { excluded_domains: [gambling] }
+    vacancy: { industry: saas }
+    expected_result: kept
+    expected_reasons: { domain: MATCH }
+
+  # ---------------------------------------------------------------- combined
+  - id: mix-many-unknowns-kept
+    profile:
+      seniority: [senior]
+      salary: { min: 3000 }
+      work_format: { remote_ok: true, hybrid_ok: false, office_ok: false }
+    vacancy: { title: Frontend Developer, location: Kyiv }
+    expected_result: kept
+    expected_unverified: [seniority, salary, work_format]
+
+  - id: mix-one-mismatch-drops
+    profile:
+      seniority: [senior]
+      salary: { min: 3000 }
+      must_have: { keywords: [Angular] }
+    vacancy:
+      title: Senior Angular Developer
+      description: Angular, NgRx.
+      salary_min: 1000
+      salary_max: 1500
+      salary_currency: USD
+      salary_period: month
+    expected_result: dropped
+    expected_reasons: { seniority: MATCH, must_have: MATCH, salary: MISMATCH }
+
+  - id: mix-real-dou-angular-remote
+    note: Real DOU item "Middle Strong Angular Developer в DICEUS, віддалено".
+    profile:
+      categories: [frontend]
+      must_have: { keywords: [Angular] }
+      seniority: [middle, senior]
+      work_format: { remote_ok: true, hybrid_ok: false, office_ok: false }
+    vacancy:
+      title: Middle Strong Angular Developer
+      company: DICEUS
+      category: Front End
+      work_format: remote
+      description: We are looking for an Angular developer to join our insurance product.
+    expected_result: kept
+    expected_reasons: { category: MATCH, must_have: MATCH, seniority: MATCH, work_format: MATCH }
+    expected_unverified: []
