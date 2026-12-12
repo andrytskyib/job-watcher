@@ -48,13 +48,17 @@ profile". Lists are comma-separated.
 
 - `profile=<id>` only names the base profile (the target of *Save to profile*); it does not
   load fields by itself.
+- A URL with any profile param (`profile` included) or any retired param is a complete working
+  copy; old links are mapped without merging the active profile. Only a URL with none of them
+  loads the active profile.
 - Opening `/vacancies` with no profile params writes the **active profile** into the URL:
   `profile=<id>` plus every configured field (`replaceUrl`). No active profile → an empty working
   copy (nothing hidden).
 - *Reset* does the same for the base profile: `profile=<id>` plus all its fields; it also clears
   the view params `q`, `sources`, `status`, `show_duplicates` (as today).
 - *Clear all* removes every profile field and the same view params, and keeps `profile=<id>`.
-- An unknown `profile` id falls back to the active profile, with a snackbar.
+- An unknown `profile` id falls back to the active profile, with a snackbar. This fallback and
+  the Profiles page *Edit* link write `profile=<id>` plus all fields (`replaceUrl`).
 - *Save to profile* writes the working copy back to `profile` (or creates a new profile).
 - `work_format` is configured if any of `remote_ok`, `hybrid_ok`, `office_ok`, `locations`,
   `country` is present; a missing `*_ok` flag then takes the model default (`1`). The panel
@@ -92,7 +96,11 @@ View params (not part of a profile): `q` (search), `page`, `page_size`, `sources
 `show_duplicates` are kept as they are. `tab` (`matches` default \| `filtered`) is new. `sort`
 gains `-score` and it becomes the default on the Matches tab (was `-date`), so links without
 `sort` change order. Hidden vacancies have no score, so `tab=filtered` defaults to `-date` and
-does not offer `-score`. The backend `sort` Literal and the OpenAPI types change in #14.
+does not offer `-score`: `tab=filtered&sort=-score` is rewritten to `-date` (`replaceUrl`) and the
+backend treats it as `-date`.
+- `tab=filtered` lists only vacancies hidden by the filter engine (a hard MISMATCH), whatever
+  their status. Vacancies the user hid (status `hidden`) are reached through `status=hidden` on
+  either tab. Tab counts apply the same view params (`q`, `sources`, `status`). The backend `sort` Literal and the OpenAPI types change in #14.
 
 **Retired and changed params.** The old view filters are replaced by profile fields. An old link
 is rewritten once (`replaceUrl`) to the new names and from then on follows `docs/FILTERS.md`
@@ -205,7 +213,11 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 
 - Vacancy text (title, description, company) is rendered with text interpolation only: never
   `[innerHTML]` or `bypassSecurityTrust*`.
-- Source links bind `[href]`, open with `target="_blank" rel="noopener noreferrer"`. The backend
+- Source error text is a short, length-capped summary made by the backend (exception class + short
+  message, with userinfo, query strings and `IMAP_*` / `TELEGRAM_*` values removed); full
+  tracebacks go to the server log only. Shown as text.
+- Source links bind `[href]` only to the stored URL fields from the API (never URLs built from
+  params or the description, never `bypassSecurityTrustUrl`), open with `target="_blank" rel="noopener noreferrer"`. The backend
   stores only `http(s)` URLs without userinfo whose lower-cased hostname equals the source's host
   in `config/sources.yaml` or ends with `.` + that host (LinkedIn email alerts: `linkedin.com`),
   checked when scraper results are saved; other links are dropped.
@@ -219,7 +231,9 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Every state-changing action (status, notes, run, toggles, profile edits, pipeline moves) is a
   POST / PATCH / DELETE; routes and links only read. Against CSRF on an unauthenticated
   localhost app, mutating endpoints accept only `application/json` (else 415) and check `Origin`
-  against the explicit CORS allow-list (never `*`).
+  against the explicit CORS allow-list (never `*`): a missing or `null` Origin is rejected with 403,
+which also covers body-less DELETE. The backend binds to `127.0.0.1` and checks the `Host` header
+(`TrustedHostMiddleware`, `localhost` / `127.0.0.1`) against DNS rebinding.
 
 ## E2E impact (for #7)
 
@@ -235,6 +249,13 @@ Currently passing specs that the design changes; #7 rewrites them together with 
   dialog, survives a reload. The old "Name for current filters" / "Apply saved filter" controls go.
 - `smoke.spec.ts`, `vacancy-actions.spec.ts`, `a11y.spec.ts`: the drawer becomes the
   `/vacancies/:id` page (`vacancy-detail`).
+- `e2e/pages/filter-panel.ts`: the search field moves to the page header, so `search` (and
+  `open()`, which waits for it) is looked up on the page, not inside `filters`; the mobile
+  expander keeps a text node exactly "Filters" (the count is a separate badge); the button is
+  named "Reset filters".
+- Kept as they are: testids `vacancy-total`, `vacancy-card`, `vacancy-title`, `source-link`,
+  `status-badge`, `filters`, and the empty text "No vacancies match these filters.".
+- `visual.spec.ts` baselines are regenerated in #7.
 
 ## Component map
 
