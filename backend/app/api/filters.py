@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
@@ -16,12 +18,12 @@ def _get(db: DB, filter_id: int) -> SavedFilter:
 
 
 @router.get("", response_model=list[SavedFilterOut])
-def list_filters(db: DB):
+def list_filters(db: DB) -> Sequence[SavedFilter]:
     return db.scalars(select(SavedFilter).order_by(SavedFilter.name)).all()
 
 
 @router.post("", response_model=SavedFilterOut, status_code=201)
-def create_filter(body: SavedFilterIn, db: DB):
+def create_filter(body: SavedFilterIn, db: DB) -> SavedFilter:
     f = SavedFilter(**body.model_dump(mode="json"))
     db.add(f)
     db.commit()
@@ -29,7 +31,7 @@ def create_filter(body: SavedFilterIn, db: DB):
 
 
 @router.patch("/{filter_id}", response_model=SavedFilterOut)
-def update_filter(filter_id: int, body: SavedFilterPatch, db: DB):
+def update_filter(filter_id: int, body: SavedFilterPatch, db: DB) -> SavedFilter:
     f = _get(db, filter_id)
     for k, v in body.model_dump(mode="json", exclude_none=True).items():
         setattr(f, k, v)

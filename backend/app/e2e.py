@@ -1,0 +1,205 @@
+"""Test-only wiring for the Playwright suite (e2e/). Mounted by main.py only when APP_ENV=e2e.
+
+- Per-worker SQLite DB chosen by the `x-e2e-worker` header (missing = worker "0").
+- /__test__/reset, /__test__/seed, /__test__/clock, /__test__/fake-source.
+- /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
+- Optional SPA serving of the Angular build (settings.frontend_dist), same origin as the API.
+
+The scheduler (not built yet) must stay OFF in e2e mode: tests trigger runs explicitly.
+"""
+
+import json
+import re
+from collections.abc import Iterator
+from contextvars import ContextVar
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app import models
+from app.config import settings
+from app.db import get_db, make_engine
+from app.models import Base, Source, Vacancy
+from app.services.dedupe import dedupe_key
+
+REPO = Path(__file__).resolve().parents[2]
+FIXTURES = REPO / "e2e" / "fixtures"
+DB_DIR = Path(__file__).resolve().parents[1] / ".e2e"
+
+_LOCAL_CLIENTS = {"127.0.0.1", "::1", "testclient"}  # testclient = Starlette TestClient
+_WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker DB files
+_NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at")
+
+_worker: ContextVar[str] = ContextVar("e2e_worker", default="0")
+_engines: dict[str, Engine] = {}
+_clocks: dict[str, datetime] = {}
+# ponytail: global, not per worker (the backend fetches fake sources without the worker header).
+_failing: dict[str, int] = {}
+
+
+def _naive_utc(dt: datetime) -> datetime:
+    return dt.astimezone(UTC).replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def _now() -> datetime | None:
+    w = _worker.get()
+    if w in _clocks:
+        return _clocks[w]
+    return _naive_utc(settings.fake_now) if settings.fake_now else None
+
+
+def _engine() -> Engine:
+    w = _worker.get()
+    if w not in _engines:
+        DB_DIR.mkdir(exist_ok=True)
+        _engines[w] = make_engine(f"sqlite:///{DB_DIR / f'worker-{w}.db'}")
+        Base.metadata.create_all(_engines[w])
+    return _engines[w]
+
+
+def _db() -> Iterator[Session]:
+    with Session(_engine(), expire_on_commit=False) as db:
+        yield db
+
+
+class _WorkerMiddleware:
+    """Pure ASGI (not BaseHTTPMiddleware) so the ContextVar reaches sync endpoints."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = dict(scope["headers"])
+        # A custom header forces a CORS preflight, so other sites open in the developer's
+        # browser can't fire these state-changing test routes with a simple POST.
+        if scope["path"].startswith("/__test__/") and b"x-e2e-worker" not in headers:
+            return await Response("x-e2e-worker header required", 403)(scope, receive, send)
+        client = (scope.get("client") or ("",))[0]
+        if scope["path"].startswith("/__test__/") and client not in _LOCAL_CLIENTS:
+            return await Response("test routes are loopback-only", 403)(scope, receive, send)
+        raw = headers.get(b"x-e2e-worker", b"0").decode("latin-1")
+        if not _WORKER_RE.fullmatch(raw):
+            return await Response("bad x-e2e-worker", 400)(scope, receive, send)
+        token = _worker.set(raw)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _worker.reset(token)
+
+
+class SeedIn(BaseModel):
+    file: str | None = None
+    vacancies: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+
+
+class ClockIn(BaseModel):
+    now: datetime | None = None  # None = back to FAKE_NOW / real time
+
+
+class FakeSourceIn(BaseModel):
+    path: str
+    status: int = Field(500, ge=200, le=599)  # 200 = serve normally again
+
+
+def _rows(data: dict[str, Any]) -> list[Base]:
+    out: list[Base] = []
+    for s in data.get("sources", []):
+        out.append(Source(**_dates(s)))
+    for i, v in enumerate(data.get("vacancies", [])):
+        v = _dates(v)
+        v.setdefault("source", "dou")
+        v.setdefault("external_id", f"e2e-{i}")
+        v.setdefault("url", f"https://example.com/jobs/{v['source']}/{v['external_id']}")
+        v.setdefault("dedupe_key", dedupe_key(v.get("company", ""), v["title"]))
+        out.append(Vacancy(**v))
+    return out
+
+
+def _dates(row: dict[str, Any]) -> dict[str, Any]:
+    row = dict(row)
+    for k in _DATES:
+        if isinstance(row.get(k), str):
+            row[k] = _naive_utc(datetime.fromisoformat(row[k]))
+    return row
+
+
+def _inside(base: Path, rel: str) -> Path:
+    p = (base / rel).resolve()
+    if not p.is_relative_to(base.resolve()) or not p.is_file():
+        raise HTTPException(404)
+    return p
+
+
+def mount_e2e(app: FastAPI) -> None:
+    app.add_middleware(_WorkerMiddleware)
+    app.dependency_overrides[get_db] = _db
+    models.fake_now = _now
+
+    @app.post("/__test__/reset", status_code=204)
+    def reset() -> None:
+        Base.metadata.drop_all(_engine())
+        Base.metadata.create_all(_engine())
+        _clocks.pop(_worker.get(), None)
+        # ponytail: fake-source failures are global (scrapers fetch without the worker
+        # header); reset clears them so a crashed test can't poison later ones. Per-worker
+        # fake sources come with the pipeline (sources.spec stays serial until then).
+        _failing.clear()
+
+    @app.post("/__test__/seed")
+    def seed(body: SeedIn) -> dict[str, int]:
+        data = body.model_dump()
+        if body.file is not None:
+            if not _NAME_RE.fullmatch(body.file):
+                raise HTTPException(422, "invalid seed file name")
+            path = _inside(FIXTURES / "seed", f"{body.file}.json")
+            data = json.loads(path.read_text(encoding="utf-8"))
+        rows = _rows(data)
+        with Session(_engine()) as db:
+            db.add_all(rows)
+            db.commit()
+        return {"rows": len(rows)}
+
+    @app.post("/__test__/clock")
+    def clock(body: ClockIn) -> dict[str, str | None]:
+        if body.now is None:
+            _clocks.pop(_worker.get(), None)
+        else:
+            _clocks[_worker.get()] = _naive_utc(body.now)
+        now = _now()
+        return {"now": now.isoformat() if now else None}
+
+    @app.post("/__test__/fake-source", status_code=204)
+    def fake_source(body: FakeSourceIn) -> None:
+        if body.status == 200:
+            _failing.pop(body.path.strip("/"), None)
+        else:
+            _failing[body.path.strip("/")] = body.status
+
+    @app.get("/__fake_sources__/{path:path}")
+    def fake_sources(path: str) -> Response:
+        if path in _failing:
+            return Response("fake failure", _failing[path])
+        return FileResponse(_inside(FIXTURES / "sources", path))
+
+    if settings.frontend_dist:
+        dist = settings.frontend_dist.resolve()
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str) -> FileResponse:
+            if path.startswith(("api/", "__")) or path == "api":
+                raise HTTPException(404)
+            f = (dist / path).resolve()
+            if path and f.is_relative_to(dist) and f.is_file():
+                return FileResponse(f)
+            return FileResponse(dist / "index.html")

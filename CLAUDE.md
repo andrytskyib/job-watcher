@@ -27,6 +27,9 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 | `frontend/src/app/` | Angular 22: `api.service.ts`, feature folders with `*.store.ts` + pages |
 | `docs/` | PRODUCT, ARCHITECTURE, FILTERS, SOURCES, DATA_MODEL, `decisions/` (ADRs) |
 | `.claude/` | settings + hooks, subagents (`agents/`), slash commands (`commands/`) |
+| `scripts/gates/` | every quality gate; git hooks (`lefthook.yml`), Claude hooks and CI call these |
+| `e2e/` | Playwright suite, seed data, fake source pages; backend runs with `APP_ENV=e2e` |
+| `security/allowlist.yaml` | reviewed audit/SAST waivers (reason + expiry) |
 
 ## Commands (repo root)
 | Task | Command |
@@ -35,14 +38,18 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 | run backend / frontend / both | `cd backend && uv run uvicorn app.main:app --reload` · `cd frontend && npm start` · `make dev` |
 | tests | `make test` (one backend test: `cd backend && uv run pytest tests/path::name`) |
 | lint / format / types | `make lint` · `make format` · `make typecheck` |
-| before finishing | `make check-fast` (also runs on every stop) · `make check` (full, = CI) |
+| before finishing | `make check-fast` (also runs on every stop) · `make check` (lint, types, unit + coverage) |
 | DB | `make migrate` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | one scraper | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
 | full pipeline once | `make run-once` (fixtures, no network) |
 | refresh a fixture | `make refresh-fixtures SOURCE=dou-frontend` (network, once) |
 
-Slash commands: `/check`, `/run-once`, `/add-source <name> <url>`, `/refresh-fixtures <source>`,
-`/explain-vacancy <id>`. Subagents: `scraper-builder`, `filter-engine`, `angular-ui`, `reviewer`.
+| E2E (Playwright) | `make e2e` · `make e2e-smoke` · `make e2e-ui` · `make e2e-report` |
+| gates | `make gate-commit` · `make gate-push` · `make audit` · `make sast` · `make openapi` |
+
+Slash commands: `/gate`, `/gate-push`, `/gate-status`, `/e2e [spec]`, `/e2e-debug <spec>`, `/check`,
+`/run-once`, `/add-source <name> <url>`, `/refresh-fixtures <source>`, `/explain-vacancy <id>`.
+Subagents: `scraper-builder`, `filter-engine`, `angular-ui`, `code-reviewer`, `security-reviewer`.
 
 ## Rules
 - Read `docs/FILTERS.md` before touching filter logic, `docs/SOURCES.md` before touching scrapers.
@@ -62,3 +69,22 @@ Slash commands: `/check`, `/run-once`, `/add-source <name> <url>`, `/refresh-fix
 - Frontend: standalone components, signals, a signal store per feature, filters in URL query
   params, Angular Material, loading/empty/error states everywhere (see `.claude/agents/angular-ui.md`).
 - After each task: run `make check`, then report what works and what doesn't.
+
+## Gates
+Every commit and push passes `scripts/gates/` (git hooks via lefthook, Claude Code hooks, CI).
+- **pre-commit** (staged, < 90 s): hygiene → gitleaks → format → lint → types (mypy --strict,
+  tsc) → affected unit tests → coverage on changed lines (80%; filters/scrapers 90%) →
+  alembic check → OpenAPI drift → commitlint → AI code + security review (agent commits).
+- **pre-push** (whole codebase): all of the above → full suites with global coverage
+  (backend 85%, filters 95%, frontend 75%) → ng build budgets + backend smoke → pip-audit /
+  npm audit → bandit + semgrep → pipeline on fixtures → Playwright → branch AI review.
+
+**Workflow:** 1) change + tests. 2) `git add` only the intended files. 3) `/gate`. 4) On any
+failure fix the cause, restage, `/gate` again — never commit with a FAIL. 5) Commit with a
+Conventional Commit message. 6) Before pushing: `/gate-push` (pushes only if all pass).
+7) Report: gates passed, every minor/nit finding, anything skipped and why.
+
+**Never bypass or weaken a gate.** No `--no-verify`, `-n`, `SKIP=`/`LEFTHOOK=0`, hook edits,
+force pushes, lowered thresholds, disabled rules, new allowlist entries, or tests turned
+into skip/xfail/fixme to get green. If a gate fails, fix the cause. Changing a threshold or
+rule needs the user's explicit approval and an ADR in `docs/decisions/`.

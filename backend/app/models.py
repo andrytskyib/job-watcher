@@ -1,14 +1,18 @@
 import enum
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import JSON, Enum, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+# Test hook: app.e2e swaps this to freeze the clock (FAKE_NOW, POST /__test__/clock).
+fake_now: Callable[[], datetime | None] | None = None
+
 
 def utcnow() -> datetime:
     # Stored as naive UTC everywhere (SQLite has no tz support).
-    return datetime.now(UTC).replace(tzinfo=None)
+    return (fake_now and fake_now()) or datetime.now(UTC).replace(tzinfo=None)
 
 
 class Base(DeclarativeBase):

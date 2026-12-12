@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.angular/
+.venv/
+.gates/
+.e2e/
+coverage/
+playwright-report/
+test-results/
+backend/tests/fixtures/
+e2e/fixtures/sources/
+package-lock.json
+uv.lock
+*.db

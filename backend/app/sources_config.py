@@ -6,6 +6,8 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from app.config import settings
+
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "sources.yaml"
 
 
@@ -37,5 +39,6 @@ class SourcesFile(BaseModel):
     sources: list[SourceConfig]
 
 
-def load_sources(path: Path = CONFIG_PATH) -> SourcesFile:
+def load_sources(path: Path | None = None) -> SourcesFile:
+    path = path or settings.sources_file or CONFIG_PATH
     return SourcesFile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))

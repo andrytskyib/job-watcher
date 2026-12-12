@@ -8,3 +8,14 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .claude/settings.local.json
+.gates/
+coverage/
+coverage.xml
+.coverage
+playwright-report/
+test-results/
+.e2e/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.cache/

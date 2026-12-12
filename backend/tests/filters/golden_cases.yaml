@@ -17,7 +17,7 @@ defaults:
   profile: {} # every filter unconfigured
   vacancy:
     source: dou
-    external_id: "1"
+    external_id: '1'
     url: https://example.com/jobs/1
     title: Frontend Developer
     company: Acme
@@ -200,7 +200,7 @@ cases:
 
   - id: sal-parsed-from-text
     profile: { salary: { min: 3000 } }
-    vacancy: { description: "Salary: 4000-5000 USD gross per month." }
+    vacancy: { description: 'Salary: 4000-5000 USD gross per month.' }
     expected_result: kept
     expected_reasons: { salary: MATCH }
 
@@ -277,13 +277,17 @@ cases:
   - id: mh-angularjs-snippet-only
     profile: { must_have: { keywords: [Angular] } }
     vacancy:
-      { title: Frontend Developer, description: Maintain a legacy AngularJS 1.x app., description_is_full: false }
+      {
+        title: Frontend Developer,
+        description: Maintain a legacy AngularJS 1.x app.,
+        description_is_full: false,
+      }
     expected_result: kept
     expected_reasons: { must_have: UNKNOWN }
 
   - id: mh-angular-version-and-ngrx
     profile: { must_have: { keywords: [Angular] } }
-    vacancy: { description: "Stack: Angular17, NgRx, RxJS." }
+    vacancy: { description: 'Stack: Angular17, NgRx, RxJS.' }
     expected_result: kept
     expected_reasons: { must_have: MATCH }
 
@@ -295,7 +299,7 @@ cases:
 
   - id: mh-java-is-not-javascript
     profile: { must_have: { keywords: [JavaScript] } }
-    vacancy: { title: Java Developer, description: "Java 21, Spring Boot, Hibernate." }
+    vacancy: { title: Java Developer, description: 'Java 21, Spring Boot, Hibernate.' }
     expected_result: dropped
     expected_reasons: { must_have: MISMATCH }
 
@@ -346,7 +350,11 @@ cases:
   - id: cat-qa-with-selected-tech
     profile: { categories: [frontend, typescript] }
     vacancy:
-      { title: QA Automation Engineer, category: QA, description: Playwright tests written in TypeScript. }
+      {
+        title: QA Automation Engineer,
+        category: QA,
+        description: Playwright tests written in TypeScript.,
+      }
     expected_result: kept
     expected_reasons: { category: MATCH }
 
@@ -364,7 +372,7 @@ cases:
 
   - id: cat-design
     profile: { categories: [frontend] }
-    vacancy: { title: Product Designer, category: Design, description: "Figma, user research." }
+    vacancy: { title: Product Designer, category: Design, description: 'Figma, user research.' }
     expected_result: dropped
     expected_reasons: { category: MISMATCH }
 
@@ -432,7 +440,7 @@ cases:
 
   - id: emp-fop-is-b2b
     profile: { employment_types: [b2b] }
-    vacancy: { description: "Співпраця через ФОП, 3 група." }
+    vacancy: { description: 'Співпраця через ФОП, 3 група.' }
     expected_result: kept
     expected_reasons: { employment_type: MATCH }
 
@@ -471,7 +479,7 @@ cases:
 
   - id: en-parsed-from-text
     profile: { english_level: B1 }
-    vacancy: { description: "Upper-Intermediate English or higher." }
+    vacancy: { description: 'Upper-Intermediate English or higher.' }
     expected_result: dropped
     expected_reasons: { english: MISMATCH }
 
@@ -506,7 +514,7 @@ cases:
   - id: rel-offered-not-required
     note: A relocation package is an offer, not a requirement.
     profile: { accept_relocation: false }
-    vacancy: { description: "Remote, or relocation package to Lisbon if you want." }
+    vacancy: { description: 'Remote, or relocation package to Lisbon if you want.' }
     expected_result: kept
     expected_reasons: { relocation: MATCH }
 
@@ -540,13 +548,13 @@ cases:
   # ---------------------------------------------------------------- agency
   - id: agency-penalize
     profile: { agency_mode: penalize }
-    vacancy: { company: GoodWill HR, description: "Our client, a product company, is hiring." }
+    vacancy: { company: GoodWill HR, description: 'Our client, a product company, is hiring.' }
     expected_result: kept
     expected_reasons: { agency: MISMATCH }
 
   - id: agency-hide
     profile: { agency_mode: hide }
-    vacancy: { company: GoodWill HR, description: "Our client, a product company, is hiring." }
+    vacancy: { company: GoodWill HR, description: 'Our client, a product company, is hiring.' }
     expected_result: dropped
     expected_reasons: { agency: MISMATCH }
 

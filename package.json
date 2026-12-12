@@ -1,0 +1,15 @@
+{
+  "name": "job-watcher-tooling",
+  "private": true,
+  "description": "Repo-level tooling only: git hooks (lefthook), commitlint, prettier for JSON/YAML/MD.",
+  "scripts": {
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "lefthook": "^2.3.2",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.2"
+  }
+}

@@ -1,0 +1,31 @@
+# E2E copy of sources.yaml (loaded via SOURCES_FILE in APP_ENV=e2e): same sources, but
+# base_url points at the backend's fake source server (/__fake_sources__/ → e2e/fixtures/sources/).
+
+defaults:
+  interval_minutes: 60
+  jitter_minutes: 0
+  user_agent: 'JobWatcher/0.1 (e2e)'
+  rate_limit:
+    min_delay_seconds: 0
+    max_concurrency: 1
+
+sources:
+  - name: dou-frontend
+    enabled: true
+    scraper: DouScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/dou/feed.xml
+    params: { category: Front End }
+    fixture: dou/feed.xml
+
+  - name: djinni-javascript
+    enabled: true
+    scraper: DjinniScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/djinni/page.html
+    params: { primary_keyword: JavaScript }
+    fixture: djinni/page.html
+
+  - name: linkedin-alerts
+    enabled: false
+    scraper: LinkedInEmailScraper
+    base_url: imap://
+    params: {}

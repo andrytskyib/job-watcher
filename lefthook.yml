@@ -1,0 +1,14 @@
+# Git hooks. Installed by `make install` (npx lefthook install). They call the same scripts as
+# the Claude Code hooks and CI. AI reviews only run for manual commits when AI_REVIEW=1.
+pre-commit:
+  commands:
+    gates:
+      run: scripts/gates/pre-commit.sh
+commit-msg:
+  commands:
+    commitlint:
+      run: npx --no-install commitlint --edit {1}
+pre-push:
+  commands:
+    gates:
+      run: scripts/gates/pre-push.sh

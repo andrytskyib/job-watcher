@@ -22,17 +22,39 @@
       "Bash(npx prettier *)",
       "Bash(git status*)",
       "Bash(git diff*)",
-      "Bash(git log*)"
+      "Bash(git log*)",
+      "Bash(npx playwright test*)",
+      "Bash(npx eslint*)",
+      "Bash(scripts/gates/*)",
+      "Bash(python3 scripts/gates/review.py*)",
+      "Bash(git add*)",
+      "Bash(git commit*)"
     ],
     "deny": [
       "Bash(rm -rf *)",
       "Bash(rm -fr *)",
-      "Bash(git push*)",
       "Read(./.env)",
       "Read(./**/.env)",
       "Read(./**/.env.*.local)",
       "Bash(cat *.env)",
-      "Bash(cat */.env)"
+      "Bash(cat */.env)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(git push --no-verify*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git config core.hooksPath*)",
+      "Bash(LEFTHOOK=0*)",
+      "Bash(SKIP=*)",
+      "Bash(npx lefthook uninstall*)"
+    ],
+    "ask": [
+      "Edit(./scripts/gates/**)",
+      "Edit(./lefthook.yml)",
+      "Edit(./lefthook-local.yml)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./security/allowlist.yaml)",
+      "Bash(git push*)"
     ]
   },
   "hooks": {
@@ -56,6 +78,19 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check.sh",
             "timeout": 300,
             "statusMessage": "make check-fast"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/gates/claude-guard.py",
+            "timeout": 1200,
+            "statusMessage": "quality gates"
           }
         ]
       }

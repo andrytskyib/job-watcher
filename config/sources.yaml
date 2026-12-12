@@ -6,7 +6,7 @@
 defaults:
   interval_minutes: 60
   jitter_minutes: 5 # random 0..N min added to every scheduled run
-  user_agent: "JobWatcher/0.1 (personal, non-commercial job monitor)"
+  user_agent: 'JobWatcher/0.1 (personal, non-commercial job monitor)'
   rate_limit:
     min_delay_seconds: 2
     max_concurrency: 1

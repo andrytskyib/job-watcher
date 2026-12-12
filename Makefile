@@ -1,41 +1,86 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
+G := scripts/gates
 
-.PHONY: help install dev test lint typecheck check-fast check format migrate seed run-once scrape refresh-fixtures
+.PHONY: help install dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
+	e2e e2e-smoke e2e-ui e2e-report e2e-update-snapshots gate-commit gate-push check-fast check \
+	openapi migrate seed run-once scrape refresh-fixtures
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
 
-install: ## Install backend (uv) and frontend (npm ci) deps
+install: ## Install all deps + git hooks (lefthook) + Playwright chromium
+	npm ci && npx lefthook install
 	cd backend && uv sync
 	cd frontend && npm ci
+	cd e2e && npm ci && npx playwright install chromium
 
 dev: ## Run backend :8000 and frontend :4200 together
 	trap 'kill 0' EXIT; \
 	(cd backend && uv run uvicorn app.main:app --reload --port 8000) & \
 	(cd frontend && npm start)
 
-test: ## All tests (backend pytest + frontend vitest)
-	cd backend && uv run pytest -q
-	cd frontend && npx ng test --watch=false
+# ---- gates (same scripts as git hooks, Claude Code hooks and CI) ----
+gate-commit: ## Pre-commit gates on staged changes (AI_REVIEW=1 to require reviews)
+	$(G)/pre-commit.sh
 
-lint: ## ruff check + format check; prettier check
-	cd backend && uv run ruff check . && uv run ruff format --check .
-	cd frontend && npx prettier --check src
+gate-push: ## Pre-push gates on the whole codebase (AI_REVIEW=1 to require branch review)
+	$(G)/pre-push.sh
 
-typecheck: ## mypy; ng build (strict templates)
-	cd backend && uv run mypy app
-	cd frontend && npx ng build
-
-check-fast: lint ## lint + backend tests without e2e (runs on every agent stop)
+check-fast: ## Lint + backend unit tests (runs on every agent stop)
+	$(G)/lint.sh --all
 	cd backend && uv run pytest -q -m "not e2e"
 
-check: lint typecheck test ## Everything (CI runs this)
+check: lint typecheck test-unit ## Lint, types, full unit suites with coverage thresholds
 
-format: ## Auto-format both apps
+lint: ## Format check + ruff + eslint, whole codebase
+	$(G)/format.sh --all
+	$(G)/lint.sh --all
+
+format: ## Auto-format everything
 	cd backend && uv run ruff format . && uv run ruff check --fix .
-	cd frontend && npx prettier --write src
+	npx prettier --write --ignore-unknown .
 
+typecheck: ## mypy --strict + tsc --noEmit (frontend, e2e)
+	$(G)/typecheck.sh --all
+
+test: test-unit ## Alias of test-unit
+
+test-unit: ## Full unit suites with global coverage thresholds
+	$(G)/unit.sh --all
+
+test-unit-affected: ## Unit tests related to staged changes only
+	$(G)/unit.sh
+
+coverage: test-unit ## Coverage reports (XML in .gates/, frontend HTML in frontend/coverage/)
+	cd backend && uv run coverage report
+
+audit: ## pip-audit + npm audit (high/critical), waivers in security/allowlist.yaml
+	$(G)/audit.sh
+
+sast: ## bandit + semgrep (python, typescript, owasp-top-ten)
+	$(G)/sast.sh
+
+openapi: ## Regenerate frontend/src/app/api.types.ts from the backend's OpenAPI schema
+	$(G)/openapi-gen.sh
+
+# ---- Playwright ----
+e2e: ## Playwright: chromium-desktop + mobile (CI=1: all browsers)
+	$(G)/e2e.sh
+
+e2e-smoke: ## Playwright @smoke only
+	cd e2e && npx playwright test --project=chromium-desktop --grep @smoke
+
+e2e-ui: ## Playwright UI mode
+	cd e2e && npx playwright test --ui
+
+e2e-report: ## Open the last Playwright HTML report
+	cd e2e && npx playwright show-report
+
+e2e-update-snapshots: ## Update visual baselines (chromium, VISUAL=1 specs)
+	cd e2e && VISUAL=1 npx playwright test --project=chromium-desktop --update-snapshots
+
+# ---- app ----
 migrate: ## alembic upgrade head
 	cd backend && uv run alembic upgrade head
 

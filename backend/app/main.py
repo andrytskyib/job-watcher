@@ -15,3 +15,9 @@ app.include_router(filters.router)
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+if settings.app_env == "e2e":  # test-only routes; in any other mode they don't exist (404)
+    from app.e2e import mount_e2e
+
+    mount_e2e(app)  # last: it may add the SPA catch-all route

@@ -1,13 +1,13 @@
 <mat-sidenav-container class="container">
   <mat-sidenav-content class="layout">
-    <details class="filters" [open]="wide()">
+    <details class="filters" data-testid="filters" [open]="wide()">
       <summary>Filters</summary>
       <app-filter-panel />
     </details>
 
     <section class="results">
       <div class="bar">
-        <span>{{ store.total() | number }} vacancies</span>
+        <span data-testid="vacancy-total">{{ store.total() | number }} vacancies</span>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
           <mat-label>Sort</mat-label>
           <mat-select
@@ -40,12 +40,20 @@
       }
 
       @for (v of store.items(); track v.id) {
-        <mat-card appearance="outlined" class="card" [class.hidden]="v.status === 'hidden'">
+        <mat-card
+          appearance="outlined"
+          class="card"
+          data-testid="vacancy-card"
+          [class.hidden]="v.status === 'hidden'"
+        >
           <mat-card-header>
             <mat-card-title>
-              <a href="" (click)="$event.preventDefault(); store.selectedId.set(v.id)">{{
-                v.title
-              }}</a>
+              <a
+                href=""
+                data-testid="vacancy-title"
+                (click)="$event.preventDefault(); store.selectedId.set(v.id)"
+                >{{ v.title }}</a
+              >
               @if (v.status === 'new') {
                 <span class="badge new">new</span>
               }
@@ -65,14 +73,26 @@
               <strong>{{ s }}</strong>
             }
             <span>{{ v.published_at ?? v.first_seen_at | date: 'mediumDate' }}</span>
-            <a class="badge source" [href]="v.url" target="_blank" rel="noopener">{{ v.source }}</a>
+            <a
+              class="badge source"
+              data-testid="source-link"
+              [href]="v.url"
+              target="_blank"
+              rel="noopener"
+              >{{ v.source }}</a
+            >
             @for (d of v.duplicates; track d.id) {
-              <a class="badge source" [href]="d.url" target="_blank" rel="noopener">{{
-                d.source
-              }}</a>
+              <a
+                class="badge source"
+                data-testid="source-link"
+                [href]="d.url"
+                target="_blank"
+                rel="noopener"
+                >{{ d.source }}</a
+              >
             }
             @if (v.status !== 'new') {
-              <span class="badge">{{ v.status }}</span>
+              <span class="badge" data-testid="status-badge">{{ v.status }}</span>
             }
           </mat-card-content>
           <mat-card-actions>
@@ -128,6 +148,7 @@
     position="end"
     mode="over"
     class="drawer"
+    data-testid="vacancy-drawer"
     [opened]="!!store.selected()"
     (closedStart)="store.selectedId.set(null)"
   >
@@ -164,7 +185,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <div class="description">{{ v.description }}</div>
+      <div class="description" data-testid="vacancy-description">{{ v.description }}</div>
       <mat-form-field appearance="outline" class="full">
         <mat-label>Notes</mat-label>
         <textarea matInput #notes rows="5" [value]="v.notes"></textarea>

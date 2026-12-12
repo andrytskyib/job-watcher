@@ -1,0 +1,10 @@
+# Reviewed waivers for audit/SAST findings. Every entry needs a reason and an expiry date
+# (YYYY-MM-DD, max ~90 days out). Expired or reason-less entries FAIL the gate.
+# Adding an entry needs the user's approval (CLAUDE.md#gates).
+#
+# - tool: pip-audit | npm | bandit | semgrep
+#   id: PYSEC-2024-1 | GHSA-xxxx-xxxx-xxxx | B608 | python.lang.security.audit.foo
+#   path: backend/app/x.py   # bandit/semgrep only: limit the waiver to one file
+#   reason: why this is a false positive or not exploitable here
+#   expires: 2027-03-01
+entries: []
