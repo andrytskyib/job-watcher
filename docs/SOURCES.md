@@ -50,13 +50,20 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   `Title в Company, city1, city2, salary, віддалено`.
 - Title parsing: company names can contain commas (`Svitla Systems, Inc.`,
   `Азов, 12-та бригада спеціального призначення НГУ`), so peel tail tokens from the right:
-  - salary: `$1700–2300`, `від $3000` (USD/month);
+  - salary: `$1700–2300`, `$2000` (exactly: min = max), `від $3000` (min only), `до $3000` (max only);
+    USD/month;
   - `віддалено` = remote option; `за кордоном` = abroad;
-  - known city names; `City (Country)` like `Варшава (Польща)`.
-  The rest after the first ` в ` is the company.
+  - known city names; `City (Country)` like `Варшава (Польща)` when the country is known
+    (so `Bar (Group)` stays part of the company).
+  The rest after the first ` в ` is the company. Known limit: a title that itself contains
+  ` в ` is split there too.
 - Work format: `віддалено` (with or without cities) → `remote`; cities only → `None`
   (unknown), **not** `office`.
-- `external_id`: numeric id in `/vacancies/<id>/`. Canonical `url` drops `?utm_source=jobsrss`.
+- `external_id`: numeric id from `https://jobs.dou.ua/companies/<slug>/vacancies/<id>/`; any
+  other link (another host, scheme or path) skips the item. Canonical `url` drops the query
+  and fragment.
+- The feed body goes to feedparser as a byte stream: given a `str`, feedparser fetches URLs
+  and opens file paths itself.
 - `category` = the feed's `category` param.
 - Rate limit: one request per run per category.
 

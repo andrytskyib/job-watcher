@@ -24,5 +24,6 @@ def assert_matches_golden(scraper_cls: type[BaseScraper], fixture: str, params: 
     for v, e in zip(got, expected, strict=True):
         prefix = e.pop("description_prefix")
         assert v.model_dump(mode="json", exclude={"description"}) == e, v.external_id
-        assert " ".join(v.description.split()).startswith(prefix), v.external_id
+        # Whitespace-insensitive: line breaks between HTML blocks are layout, not content.
+        assert " ".join(v.description.split()).startswith(" ".join(prefix.split())), v.external_id
         assert "<" not in v.description, f"{v.external_id}: description must be plain text"
