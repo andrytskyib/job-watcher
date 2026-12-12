@@ -92,9 +92,9 @@ def main() -> None:
             return
         db.add_all(
             [
-                Source(name="dou", config={"category": "Python"}),
-                Source(name="djinni", config={"keywords": "python"}),
-                Source(name="linkedin", enabled=False, config={}),
+                Source(kind=SourceKind.dou, name="DOU Python", config={"category": "Python"}),
+                Source(kind=SourceKind.djinni, name="Djinni Python", config={"keywords": "python"}),
+                Source(kind=SourceKind.linkedin, name="LinkedIn alerts", enabled=False, config={}),
             ]
         )
         vs = make_vacancies()

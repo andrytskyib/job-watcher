@@ -65,7 +65,8 @@ class Source(Base):
     __tablename__ = "sources"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    kind: Mapped[SourceKind] = mapped_column(_enum(SourceKind))  # which scraper runs it
+    name: Mapped[str] = mapped_column(String(100), unique=True)  # free label, e.g. "DOU Python"
     enabled: Mapped[bool] = mapped_column(default=True)
     config: Mapped[dict[str, Any]] = mapped_column(default=dict)
     last_run_at: Mapped[datetime | None]
