@@ -74,3 +74,20 @@ class VacancyPage(BaseModel):
 class VacancyUpdate(BaseModel):
     status: Status | None = None
     notes: str | None = None
+
+
+class SavedFilterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    criteria: VacancyFilters = VacancyFilters()
+    notify: bool = False
+
+
+class SavedFilterPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    criteria: VacancyFilters | None = None
+    notify: bool | None = None
+
+
+class SavedFilterOut(SavedFilterIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
