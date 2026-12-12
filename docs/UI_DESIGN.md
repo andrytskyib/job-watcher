@@ -22,6 +22,10 @@ Built with Angular Material (M3). Single user, no login.
 4. Accepted additions: Matches / Filtered out counts on the tabs, a *Best match (score)* sort,
    dashboard tiles that link to the filtered list. Not accepted: a Telegram "Send test message"
    button.
+5. **The detail page explains the working copy you are looking at.** The title and *Why?* links
+   carry the list's query params to `/vacancies/:id`, and the trace is evaluated against them, so
+   it always agrees with the card. When they differ from the saved base profile, the trace header
+   says "unsaved changes".
 
 ## Routes
 
@@ -37,8 +41,9 @@ Built with Angular Material (M3). Single user, no login.
 | `/sources` | Sources | |
 | `**` | redirect to `/vacancies` | |
 
-The current drawer on `/vacancies` becomes the `/vacancies/:id` page (deep-linkable, back button
-returns to the list with its query params).
+The current drawer on `/vacancies` becomes the `/vacancies/:id` page. It takes the same query
+params as the list (decision 5); *Back* returns to the list with them. Opened without params
+(e.g. a bookmark), it follows the bare-`/vacancies` rule and explains the active profile.
 
 ## URL query params (`/vacancies`)
 
@@ -182,8 +187,8 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Root `data-testid="vacancy-detail"` (e2e `drawer` locator renamed); title is an `h2`; keeps the
   `vacancy-description` testid, the "Notes" label and the "Save notes" button.
 - Back link, score, title, meta line, status select.
-- **Why it is shown / hidden**: verdict chip (visible / hidden by …), profile name and evaluation
-  time, table of the decision trace: Filter · Verdict (MATCH / UNKNOWN / MISMATCH chip) · Effect
+- **Why it is shown / hidden**: verdict chip (visible / hidden by …), base profile name plus
+  "unsaved changes" when the working copy in the URL differs from it, evaluation time, table of the decision trace: Filter · Verdict (MATCH / UNKNOWN / MISMATCH chip) · Effect
   (can hide / score only) · Reason. Unconfigured filters are not listed.
 - Description as plain text (never HTML), tags.
 - Side: actions (Save, Mark applied, Hide), *Posted on* (all source links), notes + *Save notes*.
@@ -281,6 +286,9 @@ Currently passing specs that the design changes; #7 rewrites them together with 
 - Kept as they are: testids `vacancy-total`, `vacancy-card`, `vacancy-title`, `source-link`,
   `status-badge`, `filters`, and the empty text "No vacancies match these filters.".
 - `visual.spec.ts` baselines are regenerated in #7.
+- Source-link validation (Security requirements): the ticket that adds it moves the e2e and dev
+  seed URLs (`backend/app/e2e.py`, `backend/app/seed.py`, now `example.com`) onto each source's
+  configured host and updates the href assertions in `vacancy-actions.spec.ts`.
 
 ## Component map
 
