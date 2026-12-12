@@ -57,8 +57,10 @@ profile". Lists are comma-separated.
 - *Reset* does the same for the base profile: `profile=<id>` plus all its fields; it also clears
   the view params `q`, `sources`, `status`, `show_duplicates` (as today).
 - *Clear all* removes every profile field and the same view params, and keeps `profile=<id>`.
-- An unknown `profile` id falls back to the active profile, with a snackbar. This fallback and
-  the Profiles page *Edit* link write `profile=<id>` plus all fields (`replaceUrl`).
+- An unknown `profile` id is replaced by the active profile's id (snackbar); the URL's other
+  fields stay as the working copy. If the URL has no other profile or retired params, the active
+  profile's fields are loaded as on a bare `/vacancies`. The Profiles page *Edit* link writes
+  `profile=<id>` plus all that profile's fields.
 - *Save to profile* writes the working copy back to `profile` (or creates a new profile).
 - `work_format` is configured if any of `remote_ok`, `hybrid_ok`, `office_ok`, `locations`,
   `country` is present; a missing `*_ok` flag then takes the model default (`1`). The panel
@@ -95,17 +97,22 @@ Profile params (four reuse today's names and change meaning, see *Retired and ch
 View params (not part of a profile): `q` (search), `page`, `page_size`, `sources`, `status`,
 `show_duplicates` are kept as they are. `tab` (`matches` default \| `filtered`) is new. `sort`
 gains `-score` and it becomes the default on the Matches tab (was `-date`), so links without
-`sort` change order. Hidden vacancies have no score, so `tab=filtered` defaults to `-date` and
-does not offer `-score`: `tab=filtered&sort=-score` is rewritten to `-date` (`replaceUrl`) and the
-backend treats it as `-date`.
-- `tab=filtered` lists only vacancies hidden by the filter engine (a hard MISMATCH), whatever
-  their status. Vacancies the user hid (status `hidden`) are reached through `status=hidden` on
-  either tab. Tab counts apply the same view params (`q`, `sources`, `status`). The backend `sort` Literal and the OpenAPI types change in #14.
+`sort` change order. Ties break by `-date`, then `-id`, so the order is stable. Hidden vacancies
+have no score, so `tab=filtered` defaults to `-date` and does not offer `-score`:
+`tab=filtered&sort=-score` is rewritten to `-date` (`replaceUrl`) and the backend treats it as
+`-date`. The backend `sort` Literal and the OpenAPI types change in #14.
+
+- `tab=filtered` lists only vacancies hidden by the filter engine (a hard MISMATCH). It ignores the
+  default "all but hidden" status exclusion but applies an explicit `status` param. Vacancies the
+  user hid are reached through `status=hidden` on either tab. Tab counts use the same view params
+  (`q`, `sources`, `status`, `show_duplicates`).
 
 **Retired and changed params.** The old view filters are replaced by profile fields. An old link
 is rewritten once (`replaceUrl`) to the new names and from then on follows `docs/FILTERS.md`
 (whole-token matching with synonyms, company normalisation, work format rules, *missing data
-never hides*), not today's SQL filters. So an old link can show more vacancies than before.
+never hides*), not today's SQL filters. So an old link can show more vacancies (unknown data
+stays) or fewer (`exclude` now also matches the description, `blacklist` matches normalised
+company tokens) than before.
 
 | Old | New |
 |---|---|
@@ -133,7 +140,8 @@ How the backend evaluates a working copy (on the fly vs stored `filter_decisions
   has `aria-current="page"`.
 - Footer: "Next run in N min" and the theme button, named "Switch to dark theme" / "Switch to light
   theme" as the e2e page object expects. It stores `localStorage.theme` = `light` | `dark`; no key
-  = follow the system.
+  = follow the system. Below 721 px both move to the end of the top toolbar: the theme button as
+  an icon button with the same accessible names, "Next run" in its tooltip.
 
 ## Screens and states
 
@@ -145,22 +153,24 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Search field, sort select, tabs **Matches (n)** / **Filtered out (n)**: `mat-tab-nav-bar` bound
   with `[tabPanel]` to a `mat-tab-nav-panel` around the results, so the links get `role="tab"`;
   driven by `tab`.
-- Filter panel (left; on mobile a collapsed "Filters · N active" expander): *Reset*, *Save to
-  profile*, a one-line explanation of "can hide" / "score only", then `mat-expansion-panel`
+- Filter panel (left; on mobile a collapsed expander with the text "Filters" and a separate
+  "N active" badge). Header buttons: *Reset filters*, *Clear all filters*, *Save to profile*;
+  then a one-line explanation of "can hide" / "score only", then `mat-expansion-panel`
   sections: Role & keywords · Work format & location · Seniority & employment · Salary · English &
   time zone · Companies & domains · Freshness & view. Each **field** carries its own badge: "can
   hide" (hard) or "score only" (soft: nice to have, company whitelist, agencies = penalize), with a
-  tooltip. The panel root keeps `data-testid="filters"`. Labels match the e2e specs ("Remote OK", "My locations", "Must have",
-  "Profile min salary (USD)", "Exclude keywords (profile)", "Company blacklist", …).
+  tooltip. The panel root keeps `data-testid="filters"`. Labels match the e2e specs ("Remote OK",
+  "My locations", "Must have", "Profile min salary (USD)", "Exclude keywords (profile)", "Company blacklist", …).
 - Card (`mat-card` outlined, `data-testid="vacancy-card"`): score badge (0–100, text + colour
   band ≥ 80 / 60–79 / < 60), title link → detail, `new` chip, company, location, work format,
-  salary (converted value in brackets when not USD), age; chips: MATCH reasons, `unverified:
+  salary (when not USD, the converted value follows as "(≈ $3,200 USD)"), age; chips: MATCH reasons, `unverified:
   <field>` (UNKNOWN); actions Save / Mark applied / Hide (`aria-pressed`), *Why?* → detail;
   status chip; one source link per source (dedupe → several).
-- Empty: "No vacancies match these filters", *Reset filters*, *Open Filtered out*.
+- Empty: "No vacancies match these filters.", *Reset filters*, *Open Filtered out*.
 
 ### 2. Filtered out (`/vacancies?tab=filtered`)
-- Same card, score replaced by "— HIDDEN", MISMATCH reasons as red chips first
+- Same card, score replaced by "— HIDDEN", the hard MISMATCH reasons that hid it as red chips
+  first (soft mismatches appear only in the detail trace, Effect "score only")
   (e.g. `exclude keyword: gambling`, `blacklisted company`), no status actions, *Why?* link.
 
 ### 3. Vacancy detail / explain (`/vacancies/:id`)
@@ -186,8 +196,8 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 ### 5. Pipeline (`/pipeline`)
 - Four columns (`cdkDropListGroup`). Each column is a `<section aria-labelledby>` named by its
   status (`role="region"`, as `e2e/pages/pipeline-page.ts` finds it) holding a `cdkDropList`
-  `<ul>`; cards are `<li cdkDrag tabindex="0">`. Column headers show counts; an empty column shows "Drop a card
-  here".
+  `<ul>`; cards are `<li cdkDrag tabindex="0">`. Column headers show counts; an empty column
+  shows "Drop a card here".
 - Keyboard: Space picks up, ←/→ moves, Space drops, Esc cancels (instructions linked by
   `aria-describedby`). Each card also has ← / → icon buttons ("Move to applied"). Every move is
   announced in a `role="status"` live region.
@@ -204,6 +214,10 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 
 ### 7. Dashboard (`/dashboard`)
 - Stat tiles (links): New in 24h, Matches for the active profile, In pipeline, Source health.
+  Links to the list are built from the active profile (`profile=<id>` plus all its fields) plus
+  the tile's own param, so the list matches the tile's count: New in 24h adds `days=1`
+  (overriding the profile's value); status counters add `status=<status>`. In pipeline →
+  `/pipeline`, Source health → `/sources`.
 - By source (bar per source), by status (six counters), recent runs table. Each stat is a
   `role="group"` named by its label (`dou`, `saved`, `New in 24h`, …), as
   `e2e/pages/dashboard-page.ts` finds them; links sit inside the group.
@@ -214,26 +228,34 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Vacancy text (title, description, company) is rendered with text interpolation only: never
   `[innerHTML]` or `bypassSecurityTrust*`.
 - Source error text is a short, length-capped summary made by the backend (exception class + short
-  message, with userinfo, query strings and `IMAP_*` / `TELEGRAM_*` values removed); full
+  message, with userinfo, query strings and the value of every secret setting removed, e.g. all
+  `SecretStr` fields such as `IMAP_*` / `TELEGRAM_*`); full
   tracebacks go to the server log only. Shown as text.
 - Source links bind `[href]` only to the stored URL fields from the API (never URLs built from
-  params or the description, never `bypassSecurityTrustUrl`), open with `target="_blank" rel="noopener noreferrer"`. The backend
+  params or the description, never `bypassSecurityTrustUrl`), open with `target="_blank"
+  rel="noopener noreferrer"`. The backend
   stores only `http(s)` URLs without userinfo whose lower-cased hostname equals the source's host
   in `config/sources.yaml` or ends with `.` + that host (LinkedIn email alerts: `linkedin.com`),
   checked when scraper results are saved; other links are dropped.
 - Query params are untrusted input. The backend validates them with Pydantic: enums for
   categories, seniority, employment types, agency, relocation, period, currency, English,
-  `must_mode`, `tab`, `sort`; bounded ints for salary, `days`, `page`, `page_size`; `tz` must be in
+  `must_mode`, `tab`, `sort`; bounded ints for salary, `days`, `page`, `page_size`,
+  `work_from` / `work_to` (0–24, `work_from` < `work_to`) and `overlap` (0–24); `tz` must be in
   `zoneinfo.available_timezones()`; lists capped (e.g. 50 items of ≤ 100 chars).
 - User keywords and company names are literal text, never compiled as regex (escape them if a
   regex is built for token matching); matching follows `docs/FILTERS.md`. The `q` search uses
   bound parameters with `contains(..., autoescape=True)` or an explicit `escape=`.
 - Every state-changing action (status, notes, run, toggles, profile edits, pipeline moves) is a
-  POST / PATCH / DELETE; routes and links only read. Against CSRF on an unauthenticated
-  localhost app, mutating endpoints accept only `application/json` (else 415) and check `Origin`
-  against the explicit CORS allow-list (never `*`): a missing or `null` Origin is rejected with 403,
-which also covers body-less DELETE. The backend binds to `127.0.0.1` and checks the `Host` header
-(`TrustedHostMiddleware`, `localhost` / `127.0.0.1`) against DNS rebinding.
+  POST / PATCH / DELETE; routes and links only read.
+- CSRF on an unauthenticated localhost app: a middleware on `/api` only checks every POST /
+  PATCH / DELETE. It rejects a missing, `null` or unlisted `Origin` with 403 and a non-JSON body
+  with 415. Body-less actions (Run now, Run all) send `{}` as JSON. The allow-list is explicit
+  (never `*`) and holds the app's own origin in every env (dev `http://localhost:4200`, e2e
+  `http://127.0.0.1:8100`). The `/__test__/*` routes, mounted only with `APP_ENV=e2e`, are outside
+  `/api` and exempt, so the Playwright `TestApi` keeps working; backend API tests send an allowed
+  `Origin` from the test client.
+- DNS rebinding: the backend binds to `127.0.0.1` and checks the `Host` header
+  (`TrustedHostMiddleware`, `localhost` / `127.0.0.1`).
 
 ## E2E impact (for #7)
 
@@ -245,14 +267,15 @@ Currently passing specs that the design changes; #7 rewrites them together with 
   "Must have", `exclude` → "Exclude keywords (profile)", `excludeCompanies` → "Company blacklist",
   `location` → "My locations", `minSalary` → "Profile min salary (USD)".
 - `saved-filters.spec.ts` becomes the profiles flow (*Reset* still clears `q`): *Save to profile*
-  (dialog with "Profile name"), switch on `/profiles` (radio "Make <name> active"), *Delete <name>* with a confirm
-  dialog, survives a reload. The old "Name for current filters" / "Apply saved filter" controls go.
+  (dialog with "Profile name"), switch on `/profiles` (radio "Make <name> active"), *Delete
+  <name>* with a confirm dialog, survives a reload. The old "Name for current filters" / "Apply saved filter" controls go.
 - `smoke.spec.ts`, `vacancy-actions.spec.ts`, `a11y.spec.ts`: the drawer becomes the
   `/vacancies/:id` page (`vacancy-detail`).
-- `e2e/pages/filter-panel.ts`: the search field moves to the page header, so `search` (and
-  `open()`, which waits for it) is looked up on the page, not inside `filters`; the mobile
-  expander keeps a text node exactly "Filters" (the count is a separate badge); the button is
-  named "Reset filters".
+- `e2e/pages/filter-panel.ts`: the search field moves to the page header, so `search` is looked
+  up on the page, not inside `filters`. `open()` keys off an element inside the panel (the
+  "Reset filters" button, or the expander's `aria-expanded`), because the header search is always
+  visible. The mobile expander keeps a text node exactly "Filters" (the count is a separate
+  badge); the reset button is named "Reset filters".
 - Kept as they are: testids `vacancy-total`, `vacancy-card`, `vacancy-title`, `source-link`,
   `status-badge`, `filters`, and the empty text "No vacancies match these filters.".
 - `visual.spec.ts` baselines are regenerated in #7.
@@ -282,8 +305,8 @@ Currently passing specs that the design changes; #7 rewrites them together with 
 ## Design tokens
 
 Material 3 theme from `mat.theme()` with `primary: mat.$azure-palette`, `tertiary:
-mat.$blue-palette`, typography Roboto, density 0 (as in `frontend/src/styles.scss`). Light by
-default, dark via `color-scheme: dark` on `body` (system default, user override). Use the
+mat.$blue-palette`, typography Roboto, density 0 (as in `frontend/src/styles.scss`). Follows the
+system by default; `localStorage.theme` overrides (dark via `color-scheme: dark` on `body`). Use the
 `--mat-sys-*` variables; the custom roles below are added as CSS variables in `styles.scss`.
 
 | Role | Light | Dark | Use |
