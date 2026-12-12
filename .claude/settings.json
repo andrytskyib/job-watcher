@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Edit(./**)",
+      "Bash(make *)",
+      "Bash(uv sync*)",
+      "Bash(uv run pytest*)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run mypy*)",
+      "Bash(uv run alembic *)",
+      "Bash(uv run uvicorn *)",
+      "Bash(uv run python -m app.*)",
+      "Bash(npm test*)",
+      "Bash(npm start*)",
+      "Bash(npm run *)",
+      "Bash(npm ci*)",
+      "Bash(npx ng test*)",
+      "Bash(npx ng build*)",
+      "Bash(npx ng serve*)",
+      "Bash(npx prettier *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(git push*)",
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*.local)",
+      "Bash(cat *.env)",
+      "Bash(cat */.env)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check.sh",
+            "timeout": 300,
+            "statusMessage": "make check-fast"
+          }
+        ]
+      }
+    ]
+  }
+}
