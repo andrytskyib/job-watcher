@@ -21,7 +21,7 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 | `backend/scripts/refresh_fixtures.py` | fetch + sanitize one fixture |
 | `backend/tests/fixtures/<scraper>/` | real sanitized pages + `expected.json` golden parses |
 | `backend/tests/scrapers/` | golden parse tests + `test_contract.py` (sources.yaml wiring) |
-| `backend/tests/filters/golden_cases.yaml` | filter spec as data (84 cases), run by `test_golden.py` |
+| `backend/tests/filters/golden_cases.yaml` | filter spec as data (89 cases), run by `test_golden.py` |
 | `backend/tests/e2e/` | fixtures → pipeline → DB (marker `e2e`) |
 | `config/sources.yaml` | declarative source list |
 | `frontend/src/app/` | Angular 22: `api.service.ts`, feature folders with `*.store.ts` + pages |

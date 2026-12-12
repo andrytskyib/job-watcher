@@ -7,7 +7,7 @@ A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UN
 the vacancy visible with an `unverified: <field>` badge.
 
 - Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
-- Executable spec: `backend/tests/filters/golden_cases.yaml` (84 cases). **Every rule change
+- Executable spec: `backend/tests/filters/golden_cases.yaml` (89 cases). **Every rule change
   adds or updates a row there first.** Case ids are cited below in `[brackets]`.
 - Changing these semantics needs the user's approval.
 
@@ -83,13 +83,16 @@ Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv
 - Ranges overlap: "Middle/Senior" matches senior [sen-range-overlaps]; "Strong Middle" /
   "Middle Strong" = middle [sen-strong-middle]; "Senior II" = senior.
 - "N+ years" is a **lower bound**: map N → minimum level, then the vacancy fits that level and
-  above. `MISMATCH` only if every selected level is below it [sen-years-*]:
+  above. `MISMATCH` only if every selected level (with `senior` also covering `lead`, see
+  below) is below it [sen-years-*]:
 
   | years | 0 | 1–2 | 3–4 | 5–7 | 8+ |
   |---|---|---|---|---|---|
   | minimum level | intern | junior | middle | senior | lead |
 
   So "5+ years" → senior [sen-5-years-is-senior]; "3+ years" still fits a senior.
+- Selecting `senior` also accepts `lead` (not `principal`) [sen-senior-accepts-lead,
+  sen-senior-rejects-principal, sen-lead-years-fit-senior].
 - Nothing found → `UNKNOWN` [sen-unknown].
 
 ### 5. Salary: `salary {min, max?, currency=USD, period=month}` (hard when set)
@@ -116,7 +119,7 @@ Explicit field or text ("PARTTIME", "ФОП" = b2b) [emp-fop-is-b2b, emp-parttim
 Unknown → `UNKNOWN` [emp-unknown].
 
 ### English: `english_level` (mine)
-Required > mine → `MISMATCH` [en-required-higher]. Parsed from text with CEFR mapping
+Required > mine → `MISMATCH` [en-required-higher]; required ≤ mine → `MATCH` [en-c1-meets-c1]. Parsed from text with CEFR mapping
 (Intermediate = B1, Upper-Intermediate = B2, Advanced = C1) [en-parsed-from-text].
 Djinni "English - None" = not required → `MATCH` [en-explicitly-not-required]. Unknown →
 `UNKNOWN` [en-unknown].
@@ -142,7 +145,8 @@ From the source industry field or text, including Ukrainian terms (оборон�
 ## Score (0–100), only for visible vacancies
 Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary
 above my min, +5 seniority fit, +10 whitelisted company, +0..10 freshness (linear over
-`max_age_days` or 14 days), −5 per `UNKNOWN`, −10 agency in `penalize` mode. Clamp to 0–100.
+`max_age_days` or 14 days), −10 for unknown salary [score-unknown-salary-weighs-10], −2 for unknown English (a
+requirement rarely excludes) [score-unknown-english-weighs-2], −5 per other `UNKNOWN`, −10 agency in `penalize` mode. Clamp to 0–100.
 Weights are tunable; tests only pin `min_score`/`max_score` where a case is about score.
 
 ## Display
@@ -155,10 +159,10 @@ Dedupe by normalized company + title across sources → one card with all links;
 content, new id) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
 health warns when a run finds 0 items or parse errors spike.
 
-## Open questions
-1. Exclusion filters return `MATCH` when nothing is detected (see table). Confirm, or should
-   time zone / domain / relocation be `UNKNOWN` instead (more badges)?
-2. "N+ years" as a lower bound means a senior profile keeps "1+ years" vacancies. OK?
-3. Must "lead" be a separate level, or should `senior` also accept lead roles?
-4. Djinni `datePosted` has no time zone: treated as UTC (could be Kyiv time).
-5. `UNKNOWN` penalty −5 each: should unknown salary weigh more than unknown English?
+## Decisions (user, 2026-12-12; ADR 0005)
+1. Exclusion filters (time zone, domain, relocation, agency, exclude keywords) return `MATCH`
+   when nothing is detected, not `UNKNOWN`.
+2. "N+ years" is a lower bound: a senior profile keeps "1+ years" vacancies.
+3. `senior` also accepts lead roles; `principal` must be selected explicitly.
+4. Djinni `datePosted` (no time zone) is treated as UTC.
+5. Unknown salary weighs more than unknown English (−10 vs −2).

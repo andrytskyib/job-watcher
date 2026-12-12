@@ -69,7 +69,7 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Page embeds one `<script type="application/ld+json">` with a list of schema.org
   `JobPosting` objects, one per card:
   - `identifier`, `url`, `title`, `hiringOrganization.name`;
-  - `datePosted`: ISO, no timezone, treated as UTC (open question: may be Kyiv time);
+  - `datePosted`: ISO, no timezone, treated as UTC (decided 2026-12-12, FILTERS.md Decisions #4);
   - `baseSalary {currency, value {minValue, maxValue, unitText: MONTH}}` or absent;
   - `employmentType` (`FULL_TIME`…), `experienceRequirements.monthsOfExperience`;
   - `jobLocationType` (`TELECOMMUTE` or absent), `category`, `industry` (slug, e.g. `saas`);

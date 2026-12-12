@@ -241,11 +241,26 @@ cases:
     expected_result: kept
     expected_reasons: { seniority: MATCH }
 
-  - id: sen-lead-not-selected
+  - id: sen-senior-accepts-lead
+    note: User decision 2026-12-12 - a senior profile also accepts lead roles.
     profile: { seniority: [senior] }
     vacancy: { title: Lead Frontend Engineer }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
+
+  - id: sen-senior-rejects-principal
+    note: Only lead is implied by senior; principal still has to be selected.
+    profile: { seniority: [senior] }
+    vacancy: { title: Principal Frontend Engineer }
     expected_result: dropped
     expected_reasons: { seniority: MISMATCH }
+
+  - id: sen-lead-years-fit-senior
+    note: '"8+ years" maps to lead, which a senior profile accepts.'
+    profile: { seniority: [senior] }
+    vacancy: { description: Requirements - 8+ years of frontend experience. }
+    expected_result: kept
+    expected_reasons: { seniority: MATCH }
 
   - id: sen-strong-middle
     note: Real DOU title.
@@ -452,6 +467,29 @@ cases:
     expected_reasons: { employment_type: MISMATCH }
 
   # ---------------------------------------------------------------- english
+  - id: en-c1-meets-c1
+    note: A C1 profile meets a C1 requirement.
+    profile: { english_level: C1 }
+    vacancy: { english_level: C1 }
+    expected_result: kept
+    expected_reasons: { english: MATCH }
+
+  - id: score-unknown-salary-weighs-10
+    note: 'Decisions #5: unknown salary costs 10 (50 - 10 + ~9 freshness); -5 would give ~54.'
+    profile: { salary: { min: 3000 } }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { salary: UNKNOWN }
+    max_score: 50
+
+  - id: score-unknown-english-weighs-2
+    note: 'Decisions #5: unknown English costs 2 (50 - 2 + ~9 freshness); -5 would give ~54.'
+    profile: { english_level: C1 }
+    vacancy: {}
+    expected_result: kept
+    expected_reasons: { english: UNKNOWN }
+    min_score: 55
+
   - id: en-required-higher
     profile: { english_level: B2 }
     vacancy: { english_level: C1 }
@@ -539,7 +577,7 @@ cases:
     expected_reasons: { timezone: MATCH }
 
   - id: tz-not-stated
-    note: Exclusion-type filter - no stated hours means MATCH (see FILTERS.md open question).
+    note: Exclusion-type filter - no stated hours means MATCH (see FILTERS.md Decisions #1).
     profile: { timezone: { tz: Europe/Kyiv } }
     vacancy: {}
     expected_result: kept

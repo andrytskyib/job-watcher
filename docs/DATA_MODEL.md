@@ -80,7 +80,7 @@ Defined in `backend/app/scrapers/base.py`. A parser fills only facts the source 
 
 See the source of truth for any fields added after this doc.
 
-## Planned (needs approval: schema change)
+## Planned (approved 2026-12-12, ADR 0005; migrations land with the tickets that need them)
 
 ### `filter_profiles` (`FilterProfile` table)
 
