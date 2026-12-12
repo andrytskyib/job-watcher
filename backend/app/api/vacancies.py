@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import ColumnElement, and_, func, not_, or_, select
@@ -61,7 +61,7 @@ def filter_conditions(f: VacancyFilters) -> list[ColumnElement[bool]]:
     return c
 
 
-_SORT = {
+_SORT: dict[str, ColumnElement[Any]] = {
     "date": _posted.asc(),
     "-date": _posted.desc(),
     "salary": func.coalesce(Vacancy.salary_max, Vacancy.salary_min).asc().nulls_last(),

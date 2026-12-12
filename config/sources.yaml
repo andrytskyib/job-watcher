@@ -1,0 +1,33 @@
+# Declarative source list. Adding a source = an entry here + a BaseScraper subclass
+# (+ fixtures, parser tests, docs/SOURCES.md section). No other code changes.
+# Source-side params narrow by broad CATEGORY only; all real filtering happens in our
+# filter engine (docs/FILTERS.md), so no good match is lost at the source.
+
+defaults:
+  interval_minutes: 60
+  jitter_minutes: 5 # random 0..N min added to every scheduled run
+  user_agent: "JobWatcher/0.1 (personal, non-commercial job monitor)"
+  rate_limit:
+    min_delay_seconds: 2
+    max_concurrency: 1
+
+sources:
+  - name: dou-frontend
+    enabled: true
+    scraper: DouScraper
+    base_url: https://jobs.dou.ua/vacancies/feeds/
+    params: { category: Front End }
+    fixture: dou/feed.xml
+
+  - name: djinni-javascript
+    enabled: true
+    scraper: DjinniScraper
+    base_url: https://djinni.co/jobs/
+    params: { primary_keyword: JavaScript }
+    fixture: djinni/page.html
+
+  - name: linkedin-alerts
+    enabled: false # IMAP job-alert emails only; never scrape LinkedIn (ADR 0003)
+    scraper: LinkedInEmailScraper
+    base_url: imap://
+    params: {}

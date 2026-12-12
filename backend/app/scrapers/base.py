@@ -1,0 +1,61 @@
+"""Scraper contract. See docs/SOURCES.md before adding or changing a scraper."""
+
+from abc import ABC, abstractmethod
+from datetime import datetime
+from typing import Any, ClassVar, Literal, Protocol
+
+from pydantic import BaseModel, Field
+
+WorkFormat = Literal["remote", "hybrid", "office"]
+SalaryPeriod = Literal["hour", "month", "year"]
+
+
+class VacancyDTO(BaseModel):
+    """What a parser extracts: only facts the source states. None = the source didn't say.
+
+    Values derived from free text (seniority from the title, salary from the description…)
+    belong to the enricher, not the parser.
+    """
+
+    source: str  # scraper name, e.g. "dou"
+    external_id: str
+    url: str
+    title: str
+    company: str = ""
+    location: str | None = None  # raw, e.g. "Київ, Львів" or "Countries of Europe or Ukraine"
+    work_format: WorkFormat | None = None
+    employment_type: str | None = None
+    seniority: str | None = None
+    experience_years: float | None = None
+    english_level: str | None = None  # "A1".."C2", or "none" = explicitly not required
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_currency: str | None = None
+    salary_period: SalaryPeriod | None = None
+    description: str = ""  # plain text, no HTML
+    description_is_full: bool = False  # False = snippet only: must-have can't MISMATCH on it
+    tags: list[str] = Field(default_factory=list)
+    category: str | None = None
+    industry: str | None = None
+    published_at: datetime | None = None  # naive UTC
+
+
+class Fetcher(Protocol):
+    """HTTP access for scrapers. Production: polite client (robots, UA, delay, cache).
+    Tests: a fixture fetcher. Scrapers never create their own HTTP client."""
+
+    async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str: ...
+
+
+class BaseScraper(ABC):
+    name: ClassVar[str]  # registry key; sources.yaml refers to the class name
+
+    def __init__(self, fetcher: Fetcher) -> None:
+        self.fetcher = fetcher
+
+    async def fetch(self, base_url: str, params: dict[str, Any]) -> list[VacancyDTO]:
+        return self.parse(await self.fetcher.get_text(base_url, params), params)
+
+    @abstractmethod
+    def parse(self, raw: str, params: dict[str, Any]) -> list[VacancyDTO]:
+        """Pure function of the page text: this is what fixture tests exercise."""
