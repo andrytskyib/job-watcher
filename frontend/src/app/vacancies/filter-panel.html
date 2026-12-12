@@ -1,0 +1,171 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Search title & description</mat-label>
+  <mat-icon matPrefix>search</mat-icon>
+  <input
+    matInput
+    [value]="q().q ?? ''"
+    (change)="store.setFilters({ q: $any($event.target).value })"
+  />
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Include keywords (any, comma-separated)</mat-label>
+  <input
+    matInput
+    [value]="q().include?.join(', ') ?? ''"
+    (change)="store.setFilters({ include: csv($any($event.target).value) })"
+  />
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Exclude keywords in title</mat-label>
+  <input
+    matInput
+    [value]="q().exclude?.join(', ') ?? ''"
+    (change)="store.setFilters({ exclude: csv($any($event.target).value) })"
+  />
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Exclude companies</mat-label>
+  <input
+    matInput
+    [value]="q().exclude_companies?.join(', ') ?? ''"
+    (change)="store.setFilters({ exclude_companies: csv($any($event.target).value) })"
+  />
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Sources</mat-label>
+  <mat-select
+    multiple
+    [value]="q().sources ?? []"
+    (selectionChange)="store.setFilters({ sources: $event.value })"
+  >
+    @for (s of sources; track s) {
+      <mat-option [value]="s">{{ s }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Location</mat-label>
+  <input
+    matInput
+    [value]="q().location ?? ''"
+    (change)="store.setFilters({ location: $any($event.target).value })"
+  />
+</mat-form-field>
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Min salary</mat-label>
+  <input
+    matInput
+    type="number"
+    min="0"
+    step="500"
+    [value]="q().salary_min ?? ''"
+    (change)="store.setFilters({ salary_min: num($any($event.target).value) })"
+  />
+</mat-form-field>
+
+<div class="row">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Seniority</mat-label>
+    <mat-select
+      multiple
+      [value]="q().seniority ?? []"
+      (selectionChange)="store.setFilters({ seniority: $event.value })"
+    >
+      @for (s of seniorities; track s) {
+        <mat-option [value]="s">{{ s }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Employment</mat-label>
+    <mat-select
+      multiple
+      [value]="q().employment_type ?? []"
+      (selectionChange)="store.setFilters({ employment_type: $event.value })"
+    >
+      @for (t of employmentTypes; track t) {
+        <mat-option [value]="t">{{ t }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<div class="row">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Status</mat-label>
+    <mat-select
+      multiple
+      [value]="q().status ?? []"
+      (selectionChange)="store.setFilters({ status: $event.value })"
+    >
+      @for (s of statuses; track s) {
+        <mat-option [value]="s">{{ s }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Published</mat-label>
+    <mat-select [value]="q().days" (selectionChange)="store.setFilters({ days: $event.value })">
+      <mat-option [value]="undefined">Any time</mat-option>
+      @for (p of periods; track p.days) {
+        <mat-option [value]="p.days">{{ p.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<mat-slide-toggle
+  [checked]="!!q().remote"
+  (change)="store.setFilters({ remote: $event.checked || undefined })"
+>
+  Remote only
+</mat-slide-toggle>
+<mat-slide-toggle
+  [checked]="!!q().show_duplicates"
+  (change)="store.setFilters({ show_duplicates: $event.checked || undefined })"
+>
+  Show duplicates separately
+</mat-slide-toggle>
+
+<button mat-stroked-button (click)="store.replaceFilters({})">
+  <mat-icon>filter_alt_off</mat-icon> Reset filters
+</button>
+
+<h3>Saved filters</h3>
+@if (store.savedFilters.error()) {
+  <p class="error">Could not load saved filters.</p>
+} @else if (store.savedFilters.value()?.length) {
+  <div class="row">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Apply saved filter</mat-label>
+      <mat-select #saved (selectionChange)="apply($event.value)">
+        @for (f of store.savedFilters.value(); track f.id) {
+          <mat-option [value]="f">{{ f.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button
+      mat-icon-button
+      aria-label="Delete selected saved filter"
+      [disabled]="!saved.value"
+      (click)="store.deleteFilter(saved.value.id); saved.value = undefined"
+    >
+      <mat-icon>delete</mat-icon>
+    </button>
+  </div>
+}
+<div class="row">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Name for current filters</mat-label>
+    <input matInput #name (keyup.enter)="save(name)" />
+  </mat-form-field>
+  <button mat-icon-button aria-label="Save current filters" (click)="save(name)">
+    <mat-icon>bookmark_add</mat-icon>
+  </button>
+</div>
