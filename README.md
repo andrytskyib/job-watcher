@@ -18,3 +18,15 @@ uv run ruff format . && uv run ruff check .
 ```
 
 After changing `app/models.py`: `uv run alembic revision --autogenerate -m "..."`.
+
+## Frontend (no Docker)
+
+Requires Node 22+. The dev server proxies `/api` to `localhost:8000` (`frontend/proxy.conf.json`).
+
+```sh
+cd frontend
+npm install
+npm start                 # http://localhost:4200
+npm test -- --watch=false
+npm run format            # prettier
+```
