@@ -54,13 +54,18 @@ profile". Lists are comma-separated.
 - Opening `/vacancies` with no profile params writes the **active profile** into the URL:
   `profile=<id>` plus every configured field (`replaceUrl`). No active profile → an empty working
   copy (nothing hidden).
-- *Reset* does the same for the base profile: `profile=<id>` plus all its fields; it also clears
-  the view params `q`, `sources`, `status`, `show_duplicates` (as today).
-- *Clear all* removes every profile field and the same view params, and keeps `profile=<id>`.
+- *Reset filters* does the same for the base profile: `profile=<id>` plus all its fields; it
+  also clears the view params `q`, `sources`, `status`, `show_duplicates` (as today).
+- *Clear all filters* removes every profile field and the same view params, and keeps
+  `profile=<id>`.
 - An unknown `profile` id is replaced by the active profile's id (snackbar); the URL's other
   fields stay as the working copy. If the URL has no other profile or retired params, the active
-  profile's fields are loaded as on a bare `/vacancies`. The Profiles page *Edit* link writes
-  `profile=<id>` plus all that profile's fields.
+  profile's fields are loaded as on a bare `/vacancies`. With no active profile, `profile` is
+  removed (snackbar) and the other params stay as the working copy. The Profiles page *Edit*
+  link writes `profile=<id>` plus all that profile's fields.
+- Whenever the URL has no `profile` (bare `/vacancies` with no active profile, or the case
+  above): *Save to profile* opens the new-profile dialog and *Reset filters* acts like *Clear all
+  filters*.
 - *Save to profile* writes the working copy back to `profile` (or creates a new profile).
 - `work_format` is configured if any of `remote_ok`, `hybrid_ok`, `office_ok`, `locations`,
   `country` is present; a missing `*_ok` flag then takes the model default (`1`). The panel
@@ -214,48 +219,45 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 
 ### 7. Dashboard (`/dashboard`)
 - Stat tiles (links): New in 24h, Matches for the active profile, In pipeline, Source health.
-  Links to the list are built from the active profile (`profile=<id>` plus all its fields) plus
-  the tile's own param, so the list matches the tile's count: New in 24h adds `days=1`
-  (overriding the profile's value); status counters add `status=<status>`. In pipeline →
-  `/pipeline`, Source health → `/sources`.
+  Tiles link to the filtered list (decision 4):
+  - New in 24h → `profile=<active id>` plus all its fields plus `days=1`, `sort=-date` (the
+    working copy with the age limit overridden).
+  - Matches → `/vacancies`; status counters → `/vacancies?status=<status>`. These carry no
+    profile param, so they open the active profile's Matches view plus the status.
+  - In pipeline → `/pipeline`; Source health → `/sources`.
+  Counts are global except *Matches*, so a linked list can be shorter than its tile's count.
+  With no active profile, *Matches* counts every vacancy except status `hidden` (the same as the
+  Matches tab with an empty working copy). The By source bars are not links.
 - By source (bar per source), by status (six counters), recent runs table. Each stat is a
   `role="group"` named by its label (`dou`, `saved`, `New in 24h`, …), as
   `e2e/pages/dashboard-page.ts` finds them; links sit inside the group.
 - Empty: "Nothing collected yet", *Go to sources*.
 
-## Security rules for implementers
+## Security requirements
 
-- Vacancy text (title, description, company) is rendered with text interpolation only: never
-  `[innerHTML]` or `bypassSecurityTrust*`.
-- Source error text is a short, length-capped summary made by the backend (exception class + short
-  message, with userinfo, query strings and the value of every secret setting removed, e.g. all
-  `SecretStr` fields such as `IMAP_*` / `TELEGRAM_*`); full
-  tracebacks go to the server log only. Shown as text.
-- Source links bind `[href]` only to the stored URL fields from the API (never URLs built from
-  params or the description, never `bypassSecurityTrustUrl`), open with `target="_blank"
-  rel="noopener noreferrer"`. The backend
-  stores only `http(s)` URLs without userinfo whose lower-cased hostname equals the source's host
-  in `config/sources.yaml` or ends with `.` + that host (LinkedIn email alerts: `linkedin.com`),
-  checked when scraper results are saved; other links are dropped.
-- Query params are untrusted input. The backend validates them with Pydantic: enums for
-  categories, seniority, employment types, agency, relocation, period, currency, English,
-  `must_mode`, `tab`, `sort`; bounded ints for salary, `days`, `page`, `page_size`,
-  `work_from` / `work_to` (0–24, `work_from` < `work_to`) and `overlap` (0–24); `tz` must be in
-  `zoneinfo.available_timezones()`; lists capped (e.g. 50 items of ≤ 100 chars).
-- User keywords and company names are literal text, never compiled as regex (escape them if a
-  regex is built for token matching); matching follows `docs/FILTERS.md`. The `q` search uses
-  bound parameters with `contains(..., autoescape=True)` or an explicit `escape=`.
-- Every state-changing action (status, notes, run, toggles, profile edits, pipeline moves) is a
-  POST / PATCH / DELETE; routes and links only read.
-- CSRF on an unauthenticated localhost app: a middleware on `/api` only checks every POST /
-  PATCH / DELETE. It rejects a missing, `null` or unlisted `Origin` with 403 and a non-JSON body
-  with 415. Body-less actions (Run now, Run all) send `{}` as JSON. The allow-list is explicit
-  (never `*`) and holds the app's own origin in every env (dev `http://localhost:4200`, e2e
-  `http://127.0.0.1:8100`). The `/__test__/*` routes, mounted only with `APP_ENV=e2e`, are outside
-  `/api` and exempt, so the Playwright `TestApi` keeps working; backend API tests send an allowed
-  `Origin` from the test client.
-- DNS rebinding: the backend binds to `127.0.0.1` and checks the `Host` header
-  (`TrustedHostMiddleware`, `localhost` / `127.0.0.1`).
+What the UI needs from the implementation. The exact middleware, settings and tests are designed
+and reviewed in the ticket that builds them (#14, #15, #16, #8), not here.
+
+- Vacancy text (title, description, company) is rendered as text only: never `[innerHTML]` or
+  `bypassSecurityTrust*`.
+- Source links come only from stored, backend-validated `http(s)` URLs without userinfo whose
+  host is the source's host or a subdomain of it (LinkedIn email alerts: `linkedin.com`). Hosts
+  are compared in lower case; a subdomain means the hostname ends with `.` + host, never a plain
+  suffix match. `[href]` is bound only to those API fields, never to URLs built from params or
+  the description. Links open with `target="_blank" rel="noopener noreferrer"`.
+- Source error text shown on the Sources page is a short, length-capped summary without secrets
+  (no setting marked secret), credentials or full URLs; tracebacks stay in the server log.
+- Query params are untrusted input: validated (enums, bounded numbers, valid time zone, capped
+  lists); user keywords are literal text, never regex; search uses bound, escaped parameters.
+- State changes use POST / PATCH / DELETE only. A mutation is rejected unless its `Origin` is
+  present and on an explicit allow-list (never `*`; missing or `null` is rejected) and any body is
+  `application/json`; CORS alone is not enough.
+- The `/__test__/*` routes exist only with `APP_ENV=e2e`; any exemption from the Origin check
+  applies to them only there.
+- The API listens on loopback only and rejects requests whose `Host` is not on an explicit list
+  of exact names (`localhost`, `127.0.0.1`, optionally `[::1]`, any port).
+- The backend test client and the e2e helpers are set up to pass these checks; the ticket that adds
+  them updates both.
 
 ## E2E impact (for #7)
 
@@ -266,7 +268,7 @@ Currently passing specs that the design changes; #7 rewrites them together with 
   `unverified: work format`. `e2e/pages/filter-panel.ts` drops `remoteOnly`, renames `include` →
   "Must have", `exclude` → "Exclude keywords (profile)", `excludeCompanies` → "Company blacklist",
   `location` → "My locations", `minSalary` → "Profile min salary (USD)".
-- `saved-filters.spec.ts` becomes the profiles flow (*Reset* still clears `q`): *Save to profile*
+- `saved-filters.spec.ts` becomes the profiles flow (*Reset filters* still clears `q`): *Save to profile*
   (dialog with "Profile name"), switch on `/profiles` (radio "Make <name> active"), *Delete
   <name>* with a confirm dialog, survives a reload. The old "Name for current filters" / "Apply saved filter" controls go.
 - `smoke.spec.ts`, `vacancy-actions.spec.ts`, `a11y.spec.ts`: the drawer becomes the
