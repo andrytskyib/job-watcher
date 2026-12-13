@@ -57,6 +57,42 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/profiles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Profiles */
+    get: operations['list_profiles_api_profiles_get'];
+    put?: never;
+    /** Create Profile */
+    post: operations['create_profile_api_profiles_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/profiles/{profile_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Profile */
+    delete: operations['delete_profile_api_profiles__profile_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Profile */
+    patch: operations['update_profile_api_profiles__profile_id__patch'];
+    trace?: never;
+  };
   '/api/runs': {
     parameters: {
       query?: never;
@@ -156,10 +192,200 @@ export interface components {
       /** Url */
       url: string;
     };
+    /**
+     * FilterProfile
+     * @description Everything the user filters on. Empty/None = filter not configured (SKIPPED).
+     *     Shaped so a future CV parser can fill it.
+     */
+    FilterProfile: {
+      /** Accept Relocation */
+      accept_relocation?: boolean | null;
+      /**
+       * Agency Mode
+       * @default show
+       * @enum {string}
+       */
+      agency_mode: 'show' | 'penalize' | 'hide';
+      /**
+       * Categories
+       * @default []
+       */
+      categories: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
+      /**
+       * Company Blacklist
+       * @default []
+       */
+      company_blacklist: string[];
+      /**
+       * Company Whitelist
+       * @default []
+       */
+      company_whitelist: string[];
+      /**
+       * Employment Types
+       * @default []
+       */
+      employment_types: ('full-time' | 'part-time' | 'contract' | 'b2b' | 'freelance')[];
+      /** English Level */
+      english_level?: ('A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2') | null;
+      /**
+       * Exclude Keywords
+       * @default []
+       */
+      exclude_keywords: string[];
+      /**
+       * Excluded Domains
+       * @default []
+       */
+      excluded_domains: string[];
+      /** Max Age Days */
+      max_age_days?: number | null;
+      /**
+       * @default {
+       *       "keywords": [],
+       *       "mode": "any"
+       *     }
+       */
+      must_have: components['schemas']['KeywordRule'];
+      /**
+       * Name
+       * @default default
+       */
+      name: string;
+      /**
+       * Nice To Have
+       * @default []
+       */
+      nice_to_have: string[];
+      /**
+       * Notify
+       * @default false
+       */
+      notify: boolean;
+      salary?: components['schemas']['SalaryPrefs'] | null;
+      /**
+       * Seniority
+       * @default []
+       */
+      seniority: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
+      timezone?: components['schemas']['TimezonePrefs'] | null;
+      work_format?: components['schemas']['WorkFormatPrefs'] | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
+    };
+    /** KeywordRule */
+    KeywordRule: {
+      /**
+       * Keywords
+       * @default []
+       */
+      keywords: string[];
+      /**
+       * Mode
+       * @default any
+       * @enum {string}
+       */
+      mode: 'any' | 'all';
+    };
+    /** ProfileIn */
+    ProfileIn: {
+      /** Name */
+      name: string;
+      /**
+       * Notify
+       * @default false
+       */
+      notify: boolean;
+      /**
+       * @default {
+       *       "agency_mode": "show",
+       *       "categories": [],
+       *       "company_blacklist": [],
+       *       "company_whitelist": [],
+       *       "employment_types": [],
+       *       "exclude_keywords": [],
+       *       "excluded_domains": [],
+       *       "must_have": {
+       *         "keywords": [],
+       *         "mode": "any"
+       *       },
+       *       "name": "default",
+       *       "nice_to_have": [],
+       *       "notify": false,
+       *       "seniority": []
+       *     }
+       */
+      profile: components['schemas']['FilterProfile'];
+    };
+    /** ProfileOut */
+    ProfileOut: {
+      /** Id */
+      id: number;
+      /** Is Active */
+      is_active: boolean;
+      /** Name */
+      name: string;
+      /**
+       * Notify
+       * @default false
+       */
+      notify: boolean;
+      /**
+       * @default {
+       *       "agency_mode": "show",
+       *       "categories": [],
+       *       "company_blacklist": [],
+       *       "company_whitelist": [],
+       *       "employment_types": [],
+       *       "exclude_keywords": [],
+       *       "excluded_domains": [],
+       *       "must_have": {
+       *         "keywords": [],
+       *         "mode": "any"
+       *       },
+       *       "name": "default",
+       *       "nice_to_have": [],
+       *       "notify": false,
+       *       "seniority": []
+       *     }
+       */
+      profile: components['schemas']['FilterProfile'];
+      stats: components['schemas']['ProfileStats'];
+    };
+    /** ProfilePatch */
+    ProfilePatch: {
+      /**
+       * Is Active
+       * @description true deactivates every other profile
+       */
+      is_active?: boolean | null;
+      /** Name */
+      name?: string | null;
+      /** Notify */
+      notify?: boolean | null;
+      profile?: components['schemas']['FilterProfile'] | null;
+    };
+    /** ProfileStats */
+    ProfileStats: {
+      /**
+       * Filtered Out
+       * @default 0
+       */
+      filtered_out: number;
+      /**
+       * Matches
+       * @default 0
+       */
+      matches: number;
+      /**
+       * New 24H
+       * @description Matches first seen in the last 24 hours
+       * @default 0
+       */
+      new_24h: number;
     };
     /** RunSummaryOut */
     RunSummaryOut: {
@@ -175,6 +401,24 @@ export interface components {
       };
       /** Visible */
       visible: number;
+    };
+    /** SalaryPrefs */
+    SalaryPrefs: {
+      /**
+       * Currency
+       * @default USD
+       */
+      currency: string;
+      /** Max */
+      max?: number | null;
+      /** Min */
+      min: number;
+      /**
+       * Period
+       * @default month
+       * @enum {string}
+       */
+      period: 'hour' | 'month' | 'year';
     };
     /** SavedFilterIn */
     SavedFilterIn: {
@@ -279,6 +523,27 @@ export interface components {
      * @enum {string}
      */
     Status: 'new' | 'saved' | 'applied' | 'interview' | 'rejected' | 'hidden';
+    /** TimezonePrefs */
+    TimezonePrefs: {
+      /**
+       * Min Overlap Hours
+       * @default 4
+       */
+      min_overlap_hours: number;
+      /**
+       * Tz
+       * @default Europe/Kyiv
+       */
+      tz: string;
+      /**
+       * Work Hours
+       * @default [
+       *       9,
+       *       18
+       *     ]
+       */
+      work_hours: [number, number];
+    };
     /**
      * VacancyFilters
      * @description Query params for GET /api/vacancies; also the shape of SavedFilter.criteria.
@@ -441,6 +706,31 @@ export interface components {
       /** Error Type */
       type: string;
     };
+    /** WorkFormatPrefs */
+    WorkFormatPrefs: {
+      /**
+       * Hybrid Ok
+       * @default true
+       */
+      hybrid_ok: boolean;
+      /** My Country */
+      my_country?: string | null;
+      /**
+       * My Locations
+       * @default []
+       */
+      my_locations: string[];
+      /**
+       * Office Ok
+       * @default true
+       */
+      office_ok: boolean;
+      /**
+       * Remote Ok
+       * @default true
+       */
+      remote_ok: boolean;
+    };
   };
   responses: never;
   parameters: never;
@@ -585,6 +875,123 @@ export interface operations {
           'application/json': {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  list_profiles_api_profiles_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProfileOut'][];
+        };
+      };
+    };
+  };
+  create_profile_api_profiles_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfileIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProfileOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_profile_api_profiles__profile_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        profile_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_profile_api_profiles__profile_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        profile_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfilePatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProfileOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from app.filters.profile import FilterProfile
 from app.models import Status, check_scraper_name
 
 
@@ -99,6 +100,31 @@ class SavedFilterPatch(BaseModel):
 class SavedFilterOut(SavedFilterIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    profile: FilterProfile = FilterProfile()
+    notify: bool = False  # Telegram per profile (#11 sends)
+
+
+class ProfilePatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    profile: FilterProfile | None = None
+    notify: bool | None = None
+    is_active: bool | None = Field(None, description="true deactivates every other profile")
+
+
+class ProfileStats(BaseModel):
+    matches: int = 0
+    filtered_out: int = 0
+    new_24h: int = Field(0, description="Matches first seen in the last 24 hours")
+
+
+class ProfileOut(ProfileIn):
+    id: int
+    is_active: bool
+    stats: ProfileStats
 
 
 class SourceCounts(BaseModel):
