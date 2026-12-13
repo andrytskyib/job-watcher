@@ -16,6 +16,17 @@ Filter semantics (each pinned by golden cases in `backend/tests/filters/golden_c
 5. Score: unknown salary −10, unknown English −2, other `UNKNOWN` −5
    [score-unknown-salary-weighs-10, score-unknown-english-weighs-2].
 
+Decisions 6–8 (user, 2026-12-13):
+
+6. A time zone stated without hours ("PST") means working hours 9–18 in that zone
+   [tz-zone-only-assumes-office-hours].
+7. Hybrid/office with no vacancy location → work_format `UNKNOWN`; empty `my_locations` → any
+   city is fine → `MATCH`; both only when hybrid_ok/office_ok allows the format, a disallowed
+   format is `MISMATCH` regardless of location [wf-office-no-location, wf-hybrid-no-location,
+   wf-office-any-city, wf-office-any-city-no-location, wf-office-not-allowed-no-location].
+8. Salary with numbers but no period → monthly; no currency, or a currency not in `rates` →
+   salary `UNKNOWN` [sal-no-period-is-monthly, sal-no-currency-unknown, sal-currency-not-in-rates].
+
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against

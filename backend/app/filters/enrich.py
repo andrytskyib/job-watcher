@@ -55,7 +55,7 @@ class Enriched(BaseModel):
     provenance: dict[str, Provenance] = {}  # same shape as Vacancy.provenance
 
 
-def _rx(body: str) -> re.Pattern[str]:
+def word_re(body: str) -> re.Pattern[str]:
     """Whole-token, case-insensitive pattern."""
     return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
 
@@ -100,11 +100,11 @@ _SYNONYMS["ts"] = _SYNONYMS["typescript"]
 def token_re(keyword: str) -> re.Pattern[str]:
     kw = keyword.strip().casefold()
     if kw in _SYNONYMS:
-        return _rx(_SYNONYMS[kw])
+        return word_re(_SYNONYMS[kw])
     body = r"\s+".join(re.escape(w) for w in kw.rstrip("*").split())
     if kw.endswith("*"):  # stem, e.g. "оборонн*" matches "оборонних"
         return re.compile(rf"(?<!\w){body}", re.IGNORECASE)
-    return _rx(body)
+    return word_re(body)
 
 
 def has_token(text: str, keyword: str) -> bool:
@@ -116,10 +116,10 @@ def has_token(text: str, keyword: str) -> bool:
 
 # ---- work format and remote regions
 
-_REMOTE = _rx(r"remote(?:ly)?|віддален\w*|дистанційн\w*|удал[её]нн\w*|work from home")
+_REMOTE = word_re(r"remote(?:ly)?|віддален\w*|дистанційн\w*|удал[её]нн\w*|work from home")
 # Hybrid / office only count in a work-mode phrase: "hybrid mobile apps", "MS Office",
 # "back office" and "our offices in Kyiv" say nothing about where you work.
-_HYBRID = _rx(
+_HYBRID = word_re(
     r"hybrid[- ](?:work\w*|schedule|format|mode|model|setup|arrangement)"
     r"|(?:work\w*|format|mode|model|schedule):? hybrid"
     r"|гібридн?\w* (?:формат|графік|режим)\w*|(?:формат|графік|режим)\w*(?: роботи)?:? гібрид\w*"
@@ -148,7 +148,7 @@ _REGIONS: dict[str, str] = {
     "Germany": r"germany|німеччин\w*",
     "LATAM": r"latam|latin america",
 }
-_REGION_RES = {name: _rx(body) for name, body in _REGIONS.items()}
+_REGION_RES = {name: word_re(body) for name, body in _REGIONS.items()}
 _ANY_REGION = "|".join(f"(?:{body})" for body in _REGIONS.values())
 _RESTRICTION_RE = re.compile(
     rf"(?<!\w)(?:located|based|resid\w*|living) in (?:the )?(?P<a>{_ANY_REGION})(?!\w)"
@@ -156,8 +156,8 @@ _RESTRICTION_RE = re.compile(
     re.IGNORECASE,
 )
 # "located in X" restricts only when the subject is the candidate, not the company.
-_CANDIDATE = _rx(r"you|candidates?|applicants?|must|should|need to|only|required")
-_ORG = _rx(r"we|our|us|company|hq|headquarters|offices?|team|business|ми|наш\w*|компані\w*")
+_CANDIDATE = word_re(r"you|candidates?|applicants?|must|should|need to|only|required")
+_ORG = word_re(r"we|our|us|company|hq|headquarters|offices?|team|business|ми|наш\w*|компані\w*")
 
 
 def regions_in(text: str) -> list[str]:
@@ -178,12 +178,12 @@ def _restricted_regions(text: str) -> list[str]:
 # ---- seniority and years
 
 _LEVELS: tuple[tuple[Seniority, re.Pattern[str]], ...] = (
-    ("intern", _rx(r"intern(?:ship)?|trainee|стажер\w*")),
-    ("junior", _rx(r"junior|jr|джуніор|джун")),
-    ("middle", _rx(r"middle|mid(?:-level)?|мідл")),
-    ("senior", _rx(r"senior|sr|сеньйор|синьйор")),
-    ("lead", _rx(r"lead|team ?lead|tech ?lead|тімлід|техлід")),
-    ("principal", _rx(r"principal")),
+    ("intern", word_re(r"intern(?:ship)?|trainee|стажер\w*")),
+    ("junior", word_re(r"junior|jr|джуніор|джун")),
+    ("middle", word_re(r"middle|mid(?:-level)?|мідл")),
+    ("senior", word_re(r"senior|sr|сеньйор|синьйор")),
+    ("lead", word_re(r"lead|team ?lead|tech ?lead|тімлід|техлід")),
+    ("principal", word_re(r"principal")),
 )
 
 
@@ -247,7 +247,7 @@ _SALARY_RE = re.compile(
     re.IGNORECASE,
 )
 # Salary nouns only: "оплата курсів", "compensation for gym", "we pay for courses" are perks.
-_SALARY_CUE = _rx(
+_SALARY_CUE = word_re(
     r"salary|salaries|зарплат\w*|з/п|зп|заробітн\w* плат\w*|оплата праці|ставк\w*|rate"
     r"|pay range|pay(?=:)"
 )
@@ -269,7 +269,7 @@ _PERIOD_AFTER = re.compile(
 _PERIOD_BEFORE = re.compile(
     r"(?<!\w)(?P<adv>annual|yearly|hourly|monthly) (?:salary|rate|pay)\W*$", re.IGNORECASE
 )
-_GROSS = _rx(r"gross|брутто")
+_GROSS = word_re(r"gross|брутто")
 _NET = re.compile(r"(?<![\w.])(?:net|нетто|чистими)(?!\w)", re.IGNORECASE)  # not ".NET"
 
 
@@ -322,7 +322,7 @@ def _text_salary(
 # ---- English
 
 _EN_CONTEXT = re.compile(r"english|англ\w*", re.IGNORECASE)
-_EN_LEVEL = _rx(
+_EN_LEVEL = word_re(
     r"upper[- ]?intermediate|pre[- ]?intermediate|intermediate|beginner|elementary"
     r"|advanced|proficient|[abc][12]"
     # "native" only when it qualifies English ("native speakers" is not a requirement)
@@ -350,11 +350,11 @@ def _text_english(text: str) -> English | None:
 # ---- employment type
 
 _EMPLOYMENT: tuple[tuple[EmploymentType, re.Pattern[str]], ...] = (
-    ("full-time", _rx(r"full[- ]?time|повн\w* зайнят\w*|повний (?:робочий )?день")),
-    ("part-time", _rx(r"part[- ]?time|часткова зайнятість|неповн\w* (?:робоч\w* )?день")),
-    ("b2b", _rx(r"b2b|фоп|fop|sole proprietor\w*|private entrepreneur")),
-    ("contract", _rx(r"(?<!smart )contract(?:or)?")),
-    ("freelance", _rx(r"freelanc\w*|фріланс\w*|фриланс\w*")),
+    ("full-time", word_re(r"full[- ]?time|повн\w* зайнят\w*|повний (?:робочий )?день")),
+    ("part-time", word_re(r"part[- ]?time|часткова зайнятість|неповн\w* (?:робоч\w* )?день")),
+    ("b2b", word_re(r"b2b|фоп|fop|sole proprietor\w*|private entrepreneur")),
+    ("contract", word_re(r"(?<!smart )contract(?:or)?")),
+    ("freelance", word_re(r"freelanc\w*|фріланс\w*|фриланс\w*")),
 )
 
 

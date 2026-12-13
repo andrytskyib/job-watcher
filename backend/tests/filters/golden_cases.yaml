@@ -163,6 +163,24 @@ cases:
     expected_reasons: { work_format: UNKNOWN }
     expected_unverified: [work_format]
 
+  - id: wf-office-oblast-only
+    note: Core rule - the oblast of my city does not state the city, so unknown.
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] }
+    vacancy: { location: Київська область, work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
+  - id: wf-office-region-only
+    note: Core rule - "Europe" contains my city's country but does not state the city, so unknown.
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] }
+    vacancy: { location: Europe, work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
   # ---------------------------------------------------------------- salary
   - id: sal-missing
     profile: { salary: { min: 3000 } }
@@ -623,6 +641,22 @@ cases:
     first_seen_at: 2026-12-10T12:00:00
     expected_result: kept
     expected_reasons: { age: MATCH }
+
+  - id: age-fallback-first-seen-too-old
+    note: No published_at; first_seen_at (passed by the pipeline) is 10 days old > 7.
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: null }
+    first_seen_at: 2026-12-02T12:00:00
+    expected_result: dropped
+    expected_reasons: { age: MISMATCH }
+
+  - id: age-future-date-unknown
+    note: Core rule - a date far in the future is not a usable date; age is an exclusion filter, so MATCH.
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: 2030-01-01T00:00:00 }
+    expected_result: kept
+    expected_reasons: { age: MATCH }
+    reason_contains: { age: unknown }
 
   - id: age-fresh
     profile: { max_age_days: 7 }

@@ -2,6 +2,7 @@
 
 Contract (docs/FILTERS.md): pure function, no DB, no network. `rates` converts any currency to
 USD (1 unit = rates[cur] USD); `now` is naive UTC, injected for deterministic tests.
+`first_seen_at` (from the stored vacancy) stands in for a missing `published_at`.
 Golden table: tests/filters/golden_cases.yaml. Every rule change adds or updates a row there.
 
 Requirement filters give UNKNOWN without data; exclusion filters need positive evidence and
@@ -18,12 +19,12 @@ from app.filters.enrich import (
     CEFR,
     SENIORITY_ORDER,
     Enriched,
-    _rx,
     clean_text,
     enrich,
     has_token,
     regions_in,
     token_re,
+    word_re,
 )
 from app.filters.profile import Decision, FilterName, FilterProfile, FilterResult, Verdict
 from app.scrapers.base import VacancyDTO
@@ -60,11 +61,29 @@ def _negated(text: str, start: int) -> bool:
     return any(w in _NEGATORS for w in re.findall(r"\w+", before.casefold())[-5:])
 
 
+def _naive_utc(when: datetime | None) -> datetime | None:
+    """Naive UTC; None for no date or one out of range ("0001-01-01T00:00+14:00")."""
+    if when is None or when.tzinfo is None:
+        return when
+    try:
+        return when.astimezone(UTC).replace(tzinfo=None)
+    except (OverflowError, ValueError):
+        return None
+
+
 class _V:
     """Cleaned vacancy text, computed once per evaluation."""
 
-    def __init__(self, v: VacancyDTO, now: datetime, rates: dict[str, float]) -> None:
-        self.dto, self.now, self.rates, self.e = v, now, rates, enrich(v)
+    def __init__(
+        self,
+        v: VacancyDTO,
+        now: datetime,
+        rates: dict[str, float],
+        first_seen_at: datetime | None = None,
+    ) -> None:
+        self.dto, self.rates, self.e = v, rates, enrich(v)
+        self.now = _naive_utc(now) or now.replace(tzinfo=None)
+        self.first_seen_at = first_seen_at
         self.title, self.desc = clean_text(v.title), clean_text(v.description)
         self.tags, self.company = clean_text(" ".join(v.tags)), clean_text(v.company)
         self.location = clean_text(v.location or "")
@@ -209,6 +228,11 @@ _OBLASTS: dict[str, tuple[str, ...]] = {
 _REGION_PARENTS = {"Europe": {"Ukraine", "Poland", "Germany", "UK"}}
 
 
+def _with_parents(regions: set[str]) -> set[str]:
+    """The regions plus the ones containing them (Ukraine → also Europe)."""
+    return regions | {parent for parent, kids in _REGION_PARENTS.items() if regions & kids}
+
+
 def _city_group(mine: str) -> tuple[str | None, tuple[str, ...]]:
     key = mine.strip().casefold()
     return next(((c, g) for c, g in _CITY_ALIASES if key in g or f"{key}*" in g), (None, (mine,)))
@@ -226,8 +250,7 @@ def _country_only(location: str, my_locations: list[str]) -> bool:
     groups = [_city_group(x) for x in my_locations]
     if any(_names_city(location, _OBLASTS.get(g[0], ())) for _, g in groups):
         return True
-    mine = {c for c, _ in groups if c}
-    mine |= {parent for parent, kids in _REGION_PARENTS.items() if mine & kids}
+    mine = _with_parents({c for c, _ in groups if c})
     stated = set(regions_in(location))
     return bool(stated) and stated <= mine
 
@@ -248,8 +271,7 @@ def _work_format(p: FilterProfile, v: _V) -> FilterResult | None:
             return _r(f, MATCH, "remote, no location restriction")
         if not prefs.my_country:
             return _r(f, MATCH, f"remote ({where}); my country not set")
-        mine = set(regions_in(prefs.my_country))
-        mine |= {parent for parent, kids in _REGION_PARENTS.items() if mine & kids}
+        mine = _with_parents(set(regions_in(prefs.my_country)))
         if not mine:
             mc = _clip(prefs.my_country)
             return _r(f, UNKNOWN, f"remote limited to {where}; can't place {mc}")
@@ -347,7 +369,7 @@ def _salary(p: FilterProfile, v: _V) -> FilterResult | None:
 # ---- company, employment, English, age
 
 
-_LEGAL = _rx(r"llc|ltd|inc|corp|gmbh|llp|plc|sp\. ?z ?o\. ?o\.|тов|фоп|пп")
+_LEGAL = word_re(r"llc|ltd|inc|corp|gmbh|llp|plc|sp\. ?z ?o\. ?o\.|тов|фоп|пп")
 
 
 def _company_tokens(name: str) -> set[str]:
@@ -399,12 +421,13 @@ def _english(p: FilterProfile, v: _V) -> FilterResult | None:
 
 
 def _age_days(v: _V) -> float | None:
-    published = v.dto.published_at
+    """Days since publication, falling back to when we first saw it. None = unknown: no date,
+    one that can't be converted, or one more than a day in the future (clock skew → 0)."""
+    published = _naive_utc(v.dto.published_at) or _naive_utc(v.first_seen_at)
     if published is None:
         return None
-    if published.tzinfo is not None:
-        published = published.astimezone(UTC).replace(tzinfo=None)
-    return (v.now - published).total_seconds() / 86400
+    days = (v.now - published).total_seconds() / 86400
+    return None if days < -1 else max(0.0, days)
 
 
 def _age(p: FilterProfile, v: _V) -> FilterResult | None:
@@ -420,9 +443,9 @@ def _age(p: FilterProfile, v: _V) -> FilterResult | None:
 
 # ---- relocation
 
-_RELOCATION = _rx(r"relocat\w*|релокац\w*|переїзд\w*|переезд\w*")
-_REQUIRED = _rx(r"required|mandatory|obligatory|must|обов.язков\w*|необхідн\w*|обязательн\w*")
-_OFFERED = _rx(
+_RELOCATION = word_re(r"relocat\w*|релокац\w*|переїзд\w*|переезд\w*")
+_REQUIRED = word_re(r"required|mandatory|obligatory|must|обов.язков\w*|необхідн\w*|обязательн\w*")
+_OFFERED = word_re(
     r"package|support|assistance|bonus|help|optional|if you want|possible|available|offer\w*"
     r"|пакет\w*|допомог\w*|підтримк\w*|можлив\w*|помощ\w*"
 )
@@ -477,7 +500,7 @@ _NOT_MY_ZONE = re.compile(
 )
 # Without a work/overlap verb, a zone after a mention of clients is theirs: "Our clients are
 # from the US (EST time zone)".
-_CLIENTS = _rx(r"clients?|customers?|users?|partners?")
+_CLIENTS = word_re(r"clients?|customers?|users?|partners?")
 _WORK_VERB = re.compile(r"overlap|work", re.IGNORECASE)
 _DEFAULT_HOURS = (9, 18)  # Decisions #6: a zone without hours means 9–18 there
 
@@ -555,7 +578,7 @@ def _timezone(p: FilterProfile, v: _V) -> FilterResult | None:
 
 # Whole words only: "HR" as the last word ("HR Tech" may be a product), no bare "recruit"
 # stem ("Recruitee" is a product).
-_AGENCY_COMPANY = _rx(
+_AGENCY_COMPANY = word_re(
     r"hr(?=$)|recruiting(?: (?:agency|company))?|recruitment(?: (?:agency|company))?"
     r"|recruiters?|staffing|headhunt\w*|кадров\w* агенц\w*|рекрутингов\w*"
 )
@@ -579,21 +602,21 @@ def _agency(p: FilterProfile, v: _V) -> FilterResult | None:
 
 # Phrases, not bare words: "we support the military" is not a defense employer.
 _DOMAINS: dict[str, re.Pattern[str]] = {
-    "gambling": _rx(
+    "gambling": word_re(
         r"gambling|igaming|casino\w*|betting|bookmaker\w*|sportsbook|гемблінг\w*|казино"
         r"|букмекер\w*|беттінг\w*"
     ),
     # No bare "crypto": Web Crypto API and crypto-js are cryptography.
-    "crypto": _rx(
+    "crypto": word_re(
         r"cryptocurrenc\w*|crypto[- ](?:exchange|wallet|trading|project|company|startup|market"
         r"|platform|fund)s?|blockchain|web3|defi|nft|криптовалют\w*|блокчейн\w*|криптобірж\w*"
     ),
-    "defense": _rx(
+    "defense": word_re(
         r"defen[cs]e[- ](?:tech\w*|industry|sector|contractor|company)|military[- ]"
         r"(?:tech\w*|industry|grade|contractor)|оборонн\w* (?:технолог|промисл|галуз|сектор"
         r"|компан|підприєм|продукт|рішен)\w*|військов\w* (?:служб|техн|технолог|продукт)\w*"
     ),
-    "adult": _rx(r"adult (?:content|entertainment)|nsfw|onlyfans|18\+ content"),
+    "adult": word_re(r"adult (?:content|entertainment)|nsfw|onlyfans|18\+ content"),
 }
 _DOMAIN_FIELDS = ("industry", "company", "title", "desc")
 
@@ -666,9 +689,14 @@ def _score(p: FilterProfile, v: _V, results: list[FilterResult]) -> int:
 
 
 def evaluate(
-    profile: FilterProfile, vacancy: VacancyDTO, *, rates: dict[str, float], now: datetime
+    profile: FilterProfile,
+    vacancy: VacancyDTO,
+    *,
+    rates: dict[str, float],
+    now: datetime,
+    first_seen_at: datetime | None = None,
 ) -> Decision:
-    v = _V(vacancy, now, rates)
+    v = _V(vacancy, now, rates, first_seen_at)
     results = [r for fn in _FILTERS if (r := fn(profile, v)) is not None]
     visible = not any(r.hard and r.verdict is MISMATCH for r in results)
     score = _score(profile, v, results) if visible else 0

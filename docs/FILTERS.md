@@ -7,7 +7,7 @@ A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UN
 the vacancy visible with an `unverified: <field>` badge.
 
 - Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
-- Executable spec: `backend/tests/filters/golden_cases.yaml` (111 cases). **Every rule change
+- Executable spec: `backend/tests/filters/golden_cases.yaml` (115 cases). **Every rule change
   adds or updates a row there first.** Case ids are cited below in `[brackets]`.
 - Changing these semantics needs the user's approval.
 
@@ -22,7 +22,8 @@ the vacancy visible with an `unverified: <field>` badge.
 4. **Decide**: `visible = not any(r.hard and r.verdict == MISMATCH)`; compute the score.
 5. **Store** the `Decision` as a `FilterDecision` trace (see `/explain-vacancy`).
 
-`evaluate(profile, vacancy, *, rates, now)` is pure: no DB, no network, rates and clock injected.
+`evaluate(profile, vacancy, *, rates, now, first_seen_at=None)` is pure: no DB, no network, rates,
+clock and first-seen date injected.
 
 ## Two kinds of filters
 
@@ -87,7 +88,8 @@ Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv
 hybrid_ok/office_ok allows that format [wf-office-any-city]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
 A country-only location ("Ukraine") for my Ukrainian city is `UNKNOWN` (city not stated); a
 different known city or a foreign country stays `MISMATCH` [wf-office-country-only]. The same
-holds for an oblast of my city ("Київська область") or the country's region ("Europe").
+holds for an oblast of my city ("Київська область") or the country's region ("Europe")
+[wf-office-oblast-only, wf-office-region-only].
 
 ### 4. Seniority: `seniority: [intern|junior|middle|senior|lead|principal]`
 - Precedence: explicit field > title > "N+ years" [sen-title-beats-years].
@@ -138,7 +140,8 @@ Djinni "English - None" = not required → `MATCH` [en-explicitly-not-required].
 `UNKNOWN` [en-unknown].
 
 ### Age: `max_age_days`
-Age from `published_at`, falling back to `first_seen_at`; older → `MISMATCH` [age-*].
+Age from `published_at`, falling back to `first_seen_at` (passed to `evaluate`); older →
+`MISMATCH` [age-*, age-fallback-first-seen-too-old].
 
 ### Relocation: `accept_relocation`
 `False` + relocation **required** → `MISMATCH`. An offered relocation package is not a
@@ -190,7 +193,7 @@ health warns when a run finds 0 items or parse errors spike.
 4. Djinni `datePosted` (no time zone) is treated as UTC.
 5. Unknown salary weighs more than unknown English (−10 vs −2).
 
-## Decisions (user, 2026-12-13)
+## Decisions (user, 2026-12-13; ADR 0005)
 6. A time zone stated without hours ("PST") means working hours 9–18 in that zone.
 7. Hybrid/office with no vacancy location → work_format `UNKNOWN`. Empty `my_locations` → any
    city is fine → `MATCH`. Both only when hybrid_ok/office_ok allows the format; a disallowed

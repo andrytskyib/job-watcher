@@ -3,6 +3,7 @@
 import time
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -77,8 +78,34 @@ def test_age_without_date_and_aware_date() -> None:
     assert only(run({"max_age_days": 7}, published_at=aware)).verdict == "MISMATCH"
 
 
-def test_future_date_freshness_is_capped() -> None:
-    assert run({}, published_at=datetime(2027, 1, 1)).score == 60
+def test_future_date_gives_no_freshness_bonus() -> None:
+    assert run({}, published_at=datetime(2027, 1, 1)).score == 50  # date unknown: no bonus
+    assert run({}, published_at=datetime(2026, 12, 12, 20, 0)).score == 60  # clock skew: age 0
+
+
+@pytest.mark.parametrize(
+    "extreme",
+    ["0001-01-01T00:00:00+14:00", "9999-12-31T23:00:00-14:00"],
+)
+@pytest.mark.parametrize("field", ["published_at", "first_seen_at"])
+def test_extreme_aware_dates_are_unknown(extreme: str, field: str) -> None:
+    when = datetime.fromisoformat(extreme)
+    v = VacancyDTO(source="dou", external_id="1", url="u", title="Dev")
+    if field == "published_at":
+        v = v.model_copy(update={"published_at": when})
+        d = evaluate(FilterProfile(max_age_days=7), v, rates=RATES, now=NOW)
+    else:
+        d = evaluate(FilterProfile(max_age_days=7), v, rates=RATES, now=NOW, first_seen_at=when)
+    assert d.visible and "unknown" in d.results[0].reason
+
+
+def test_aware_now_is_normalised() -> None:
+    aware_now = datetime(2026, 12, 12, 14, 0, tzinfo=ZoneInfo("Europe/Kyiv"))  # 12:00 UTC
+    v = VacancyDTO(
+        source="dou", external_id="1", url="u", title="Dev", published_at=datetime(2026, 12, 5, 13)
+    )
+    d = evaluate(FilterProfile(max_age_days=7), v, rates=RATES, now=aware_now)
+    assert d.visible  # 6.96 days, not a TypeError or a 2-hour shift
 
 
 @pytest.mark.parametrize(
@@ -307,3 +334,13 @@ def test_many_zones_in_one_sentence_is_fast() -> None:
     start = time.perf_counter()
     run({"timezone": {"tz": "Europe/Kyiv"}}, description=text, title=text)
     assert time.perf_counter() - start < 0.5
+
+
+def test_first_seen_at_stands_in_for_published_at() -> None:
+    profile = FilterProfile(max_age_days=7)
+    v = VacancyDTO(source="dou", external_id="1", url="u", title="Dev")
+    seen = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)  # aware: converted to naive UTC
+    d = evaluate(profile, v, rates=RATES, now=NOW, first_seen_at=seen)
+    assert not d.visible and "10 days old" in d.results[0].reason
+    fresh = evaluate(FilterProfile(), v, rates=RATES, now=NOW, first_seen_at=NOW)
+    assert fresh.score == 60  # freshness counts from first_seen_at too

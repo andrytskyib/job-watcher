@@ -33,7 +33,7 @@ def build(case: dict[str, Any]) -> tuple[FilterProfile, VacancyDTO]:
     return profile, vacancy
 
 
-# ---- table hygiene: these run now, before the engine exists ----
+# ---- table hygiene ----
 
 
 def test_table_size_and_unique_ids():
@@ -74,11 +74,13 @@ def test_case_is_well_formed(case):
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
 def test_golden(case):
     profile, vacancy = build(case)
-    # ponytail: first_seen_at isn't a DTO field; pass it via published_at fallback until the
-    # engine takes a stored Vacancy. Revisit when evaluate() gets its final signature.
-    if vacancy.published_at is None and "first_seen_at" in case:
-        vacancy = vacancy.model_copy(update={"published_at": case["first_seen_at"]})
-    decision = evaluate(profile, vacancy, rates=TABLE["rates"], now=TABLE["now"])
+    decision = evaluate(
+        profile,
+        vacancy,
+        rates=TABLE["rates"],
+        now=TABLE["now"],
+        first_seen_at=case.get("first_seen_at"),
+    )
 
     by_filter = {r.filter.value: r for r in decision.results}
     assert decision.visible == (case["expected_result"] == "kept"), by_filter
