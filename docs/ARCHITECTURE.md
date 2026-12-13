@@ -75,8 +75,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now) -> Decision`. No DB, no network; `rates` and `now`
   injected. The result is stored as a `FilterDecision` trace ([DATA_MODEL.md](DATA_MODEL.md)).
-- **API** (`app/api/`): FastAPI routers under `/api`: vacancies, saved filters and runs
-  (`POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
+- **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
+  (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
+  makes it the one active profile, list items carry stats from the stored decisions;
+  `POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
   `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run).
   A run is awaited inside the request, and returns 409 while another run is going.
   The run POSTs answer 403 to a foreign `Origin` (not in `cors_origins`, not the app's own; no

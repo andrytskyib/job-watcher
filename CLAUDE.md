@@ -12,7 +12,7 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 ## Repo map
 | Path | What |
 |---|---|
-| `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (vacancies, filters, runs) |
+| `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (vacancies, profiles, runs) |
 | `backend/app/scrapers/` | `base.py` (`VacancyDTO`, `BaseScraper`, `Fetcher`), `registry.py`, one module per source |
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
