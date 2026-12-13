@@ -112,6 +112,30 @@ def test_disabled_source_of_the_same_kind_penalises_nothing(db):
     assert dou(db, DOU_ITEM).missed_runs == 0
 
 
+def test_skipped_source_of_the_same_kind_penalises_nothing(db):
+    cfg = with_second_dou()
+    run(db, cfg)
+    for _ in range(2):  # dou-python skipped by `only`: its vacancies are unknown, not gone
+        fetcher = FixtureFetcher(cfg, edit={"dou-frontend": drop_item(DOU_ITEM)})
+        summary = asyncio.run(run_once(db, cfg, fetcher, only={"dou-frontend"}))
+        assert set(summary.per_source) == {"dou-frontend"}
+    assert (dou(db, DOU_ITEM).missed_runs, dou(db, DOU_ITEM).closed_at) == (0, None)
+    skipped = db.scalar(select(Source).where(Source.name == "dou-python"))
+    assert db.scalar(select(func.count()).where(ScrapeRun.source_id == skipped.id)) == 1
+
+
+def test_only_still_closes_a_fully_run_kind(db):
+    cfg = load_sources()
+    run(db, cfg)
+    for _ in range(2):  # every dou source ran: a gone vacancy closes; skipped djinni is untouched
+        fetcher = FixtureFetcher(cfg, edit={"dou-frontend": drop_item(DOU_ITEM)})
+        asyncio.run(run_once(db, cfg, fetcher, only={"dou-frontend"}))
+    v = dou(db, DOU_ITEM)
+    assert v.missed_runs == 2 and v.closed_at is not None
+    djinni = db.scalars(select(Vacancy).where(Vacancy.source == "djinni")).all()
+    assert djinni and all(d.missed_runs == 0 for d in djinni)
+
+
 def test_error_is_one_bounded_line(db):
     class Noisy(FixtureFetcher):
         async def get_text(self, url, params=None):

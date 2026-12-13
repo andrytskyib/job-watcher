@@ -2,6 +2,7 @@
 See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e test."""
 
 import logging
+from collections.abc import Set
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -35,20 +36,25 @@ class RunSummary:
     hidden: int
 
 
-async def run_once(db: Session, sources: SourcesFile, fetcher: Fetcher) -> RunSummary:
+async def run_once(
+    db: Session, sources: SourcesFile, fetcher: Fetcher, only: Set[str] | None = None
+) -> RunSummary:
+    """Runs every enabled source, or only those named in `only`."""
     scrapers = all_scrapers()
+    active = [s for s in sources.sources if s.enabled and (only is None or s.name in only)]
     per_source: dict[str, tuple[int, int]] = {}
     errors: dict[str, str] = {}
     seen: dict[int, tuple[Vacancy, VacancyDTO]] = {}  # vacancy id -> row, what was scraped
-    # scraper name -> every source of it succeeded, non-empty. A disabled source of a kind
-    # means nobody looked for its vacancies (unknown != missing), so that kind never closes.
+    # scraper name -> every source of it succeeded, non-empty. A disabled or skipped (`only`)
+    # source of a kind means nobody looked for its vacancies (unknown != missing), so that kind
+    # never closes.
     # ponytail: vacancies don't record their source, so the kind is the finest scope we have.
     complete = {
         cls.name: False
         for s in sources.sources
-        if not s.enabled and (cls := scrapers.get(s.scraper)) is not None
+        if s not in active and (cls := scrapers.get(s.scraper)) is not None
     }
-    for src in (s for s in sources.sources if s.enabled):
+    for src in active:
         cls = scrapers.get(src.scraper)
         if cls is None:  # a config typo fails only this source
             errors[src.name] = f"unknown scraper {src.scraper!r}"
