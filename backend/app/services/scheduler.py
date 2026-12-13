@@ -99,6 +99,7 @@ class Scheduler:
             for s in cfg.sources
             if s.enabled
         }
+        self.kind = {s.name: s.scraper for s in cfg.sources if s.enabled}
         start = now()
         self.due = {
             name: (start if last is None else max(last + iv, start)) + self._jitter()
@@ -116,7 +117,11 @@ class Scheduler:
 
     async def tick(self) -> float:
         """Runs every due source in one call; returns the seconds to sleep."""
-        names = {n for n, at in self.due.items() if at <= self.now()}
+        due = {n for n, at in self.due.items() if at <= self.now()}
+        # A due source brings its enabled siblings of the same kind: run_once closes a kind's
+        # vacancies only when every source of it ran (unknown != missing).
+        kinds = {self.kind[n] for n in due}
+        names = {n for n, k in self.kind.items() if k in kinds}
         if names:
             try:
                 await self.run(names)

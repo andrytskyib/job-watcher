@@ -43,8 +43,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   (`defaults.interval_minutes`, default 60) plus random jitter `0..jitter_minutes`; per-source
   `interval_minutes` overrides the default. Only enabled sources are scheduled. A source is
   first due at `max(last_run_at + interval, now) + jitter` (`now + jitter` if it never ran),
-  so after a restart or `--reload` it waits `0..jitter_minutes` before scraping, even when overdue. Every due source runs in one `run_once` call;
-  each is then rescheduled from the run's finish time. Runs never overlap within the server
+  so after a restart or `--reload` it waits `0..jitter_minutes` before scraping, even when
+  overdue. Every due source runs in one `run_once` call, together with the enabled sources of
+  the same kind (scraper), since a kind's vacancies close only when all its sources ran; each
+  is then rescheduled from the run's finish time. Runs never overlap within the server
   process: the scheduler and the API share a busy guard (`run_sources`; `app.cli` runs in
   another process are not guarded); a scheduled run that finds one going retries in
   60 s. A failed run is logged and the loop goes on. A manual run pushes its sources' next

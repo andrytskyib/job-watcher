@@ -89,6 +89,18 @@ def test_due_sources_batched_and_disabled_never_run():
     assert runs.calls == [{"dou-frontend", "djinni-javascript"}]
 
 
+def test_due_source_brings_its_same_kind_siblings():
+    cfg = load_sources()
+    dou = next(x for x in cfg.sources if x.name == "dou-frontend")
+    extra = dou.model_copy(update={"name": "dou-python", "params": {"category": "Python"}})
+    cfg = cfg.model_copy(update={"sources": [extra, *cfg.sources]})
+    s, clock, runs = make({"dou-python": T0, "djinni-javascript": T0}, cfg)  # dou-frontend: new
+    clock.t += 3 * MIN
+    asyncio.run(s.tick())
+    assert runs.calls == [{"dou-frontend", "dou-python"}]  # djinni not due, dou-python is a sibling
+    assert s.due["dou-python"] > clock.t  # the sibling was rescheduled too
+
+
 def test_next_run_from_finish_time():
     s, clock, runs = make()
     clock.t += 3 * MIN
