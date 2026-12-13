@@ -90,7 +90,28 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   - `English - B2`; `English - None` = explicitly not required (`english_level = "none"`);
   - domain label: `Gambling`, `Blockchain / Crypto`.
 - Salary shown as `$$$` when hidden → no salary.
-- Parse JSON-LD first, join card metadata by id.
+- Parse JSON-LD first, join card metadata by id. Field mapping:
+  - `external_id`/`url`: only `https://djinni.co/jobs/<digits>-<slug>/` is accepted: scheme,
+    host and full path checked, ASCII only, 1–12 digits, a non-empty slug of word chars and `-`.
+    The id comes from the path; query and fragment are dropped. Any other `url` (other host,
+    `http://`, `javascript:`, no id, missing) → the posting is skipped.
+  - `title`, `company`, `employment_type` (`FULL_TIME` → `full-time`), `experience_years`
+    (`monthsOfExperience / 12`), salary (whole amounts 0–10⁹, `2500.0` counts; `unitText`
+    MONTH/YEAR/HOUR → month/year/hour),
+    `category` (fallback: the `primary_keyword` param), `industry` come from JSON-LD.
+  - `published_at`: `datePosted` with microseconds dropped, naive UTC (a tz offset, if one
+    ever appears, is converted to UTC); unparseable → `None`.
+  - `description`: plain text in JSON-LD, kept as is (a literal `<Generics>` survives). Only
+    when real HTML tags (`<p>`, `<li>`, `<script>`…) appear is it converted to text, one block
+    per line, so no markup survives.
+  - `location`, `work_format`, `english_level` come from the card only. JSON-LD
+    `jobLocation`/`applicantLocationRequirements` disagree with the card and are ignored;
+    `jobLocationType: TELECOMMUTE` is not used for `work_format` (no card label → `None`).
+  - Not provided: `seniority` (enricher, from the title), `tags`.
+- Untrusted page: malformed JSON-LD scripts and non-`JobPosting` items are skipped one by one;
+  the rest of the page still parses. Each field is type-checked on its own: an odd value (a
+  list `employmentType`, a string or absurd `monthsOfExperience`, NaN) gives `None` for that
+  field only, never a lost vacancy.
 - Pagination `?page=N` exists; MVP reads page 1 only (~11 jobs per page).
 
 ## linkedin

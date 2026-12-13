@@ -35,21 +35,7 @@ def test_enabled_source_has_fixture_and_golden(src):
         VacancyDTO.model_validate(row)
 
 
-_NOT_YET = {"DjinniScraper"}  # TODO(next task): drop each scraper as its parser lands
-
-
-@pytest.mark.parametrize(
-    "src",
-    [
-        pytest.param(
-            s, marks=pytest.mark.xfail(raises=NotImplementedError, reason="parser not implemented")
-        )
-        if s.scraper in _NOT_YET
-        else s
-        for s in WITH_FIXTURE
-    ],
-    ids=lambda s: s.name,
-)
+@pytest.mark.parametrize("src", WITH_FIXTURE, ids=lambda s: s.name)
 def test_parser_returns_valid_dtos(src):
     raw = (FIXTURES / src.fixture).read_text("utf-8")
     got = all_scrapers()[src.scraper](_NoFetch()).parse(raw, src.params)
