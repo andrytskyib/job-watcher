@@ -9,7 +9,8 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
 - User-Agent: `JobWatcher/0.1 (personal, non-commercial job monitor)`.
 - ≥2 s between requests to one host (`rate_limit.min_delay_seconds`), `max_concurrency: 1`.
 - Random jitter `0..jitter_minutes` on every scheduled run.
-- Responses cached by the polite `Fetcher`; scrapers never create their own HTTP client.
+- Responses cached by the polite `Fetcher` (TTL 10 min); scrapers never create their own HTTP client.
+- Responses capped at 5 MiB and 60 s total; redirects followed on the same host only.
 - Source-side `params` narrow by **broad category only**. All real filtering is ours
   ([FILTERS.md](FILTERS.md)).
 - `parse` extracts only facts the source states; `None` = source didn't say. Text-derived

@@ -94,7 +94,7 @@ The decision trace behind `/explain-vacancy`. One row per (vacancy, profile).
 | score | int 0..100 | |
 | results | JSON | list of `{filter, verdict, hard, reason}` (`FilterResult`) |
 | evaluated_at | datetime | default now |
-| profile_version | int | stale when the profile changes → re-evaluate. What it is compared with (a profile version column or a hash of `profile`) is decided in #14 |
+| profile_version | int | stale when the profile changes → re-evaluate. What it is compared with (a profile version column or a hash of `profile`) is decided in #14; written as `1` until then |
 
 ### `saved_filters` (`SavedFilter`)
 

@@ -34,15 +34,18 @@ flowchart LR
 ```
 
 One run is `app/pipeline.py:run_once(db, sources, fetcher) -> RunSummary`, used by the
-scheduler, `make run-once` and the e2e test.
+scheduler, `make run-once` (fixtures + a throwaway in-memory DB, never `jobwatcher.db`) and
+the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision trace.
 
 ### Stages
 
 - **Scheduler**: interval from `config/sources.yaml` (`defaults.interval_minutes`, default 60)
   plus random jitter `0..jitter_minutes`; per-source `interval_minutes` overrides the default.
 - **Scrapers** (`app/scrapers/`): `BaseScraper.parse(raw, params)` is pure (page text in,
-  `VacancyDTO` list out). `fetch` goes through an injected `Fetcher`, the polite client:
-  robots.txt, clear User-Agent, ≥2 s between requests, response cache. Scrapers never create
+  `VacancyDTO` list out). `fetch` goes through an injected `Fetcher`. `app/fetchers.py`:
+  `PoliteFetcher` (robots.txt per host and per same-host redirect hop, clear User-Agent, ≥2 s
+  between requests, 10 min TTL cache, 5 MiB cap, 60 s total timeout; cross-host redirects
+  refused) and `FixtureFetcher` (serves `fixture` files, offline). Scrapers never create
   their own HTTP client. One failing source never stops others; errors go to `ScrapeRun.error`.
   Details: [SOURCES.md](SOURCES.md).
 - **Normalizer**: strip HTML, normalize currency codes, location names (Kyiv/Kiev/Київ) and
@@ -54,7 +57,10 @@ scheduler, `make run-once` and the e2e test.
   suffixes (LLC, LTD, Inc, GmbH, Corp, ТОВ, ФОП) dropped. Duplicates across sources are
   grouped into one card with all source links. A repost (same content, new id) keeps the
   original `first_seen_at`.
-- **Store**: upsert by `(source, external_id)`; update `last_seen_at`.
+- **Store**: upsert by `(source, external_id)`; update `last_seen_at`. A new id with the
+  same source + `dedupe_key` as a row missing from this run is a repost: `reposted_from` is
+  set and the original `first_seen_at` kept. A vacancy missing from 2 runs is closed, but only
+  for kinds whose every source answered with items and none is disabled (unknown ≠ missing).
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now) -> Decision`. No DB, no network; `rates` and `now`
   injected. The result is stored as a `FilterDecision` trace ([DATA_MODEL.md](DATA_MODEL.md)).
