@@ -208,3 +208,13 @@ def test_lifecycle_is_committed_even_if_evaluation_fails(db, monkeypatch):
         pass
     db.rollback()
     assert dou(db, DOU_ITEM).missed_runs == 1
+
+
+def test_repost_after_the_window_is_a_new_job(db, monkeypatch):
+    t0 = datetime(2026, 12, 1, 9)
+    monkeypatch.setattr(models, "fake_now", lambda: t0)
+    run(db)
+    monkeypatch.setattr(models, "fake_now", lambda: t0 + timedelta(days=31))
+    run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "999999")})
+    repost = dou(db, "999999")
+    assert repost.reposted_from is None and repost.first_seen_at == t0 + timedelta(days=31)

@@ -58,7 +58,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   grouped into one card with all source links. A repost (same content, new id) keeps the
   original `first_seen_at`.
 - **Store**: upsert by `(source, external_id)`; update `last_seen_at`. A new id with the
-  same source + `dedupe_key` as a row missing from this run is a repost: `reposted_from` is
+  same source + `dedupe_key` as a row missing from this run and last seen within 30 days is a repost: `reposted_from` is
   set and the original `first_seen_at` kept. A vacancy missing from 2 runs is closed, but only
   for kinds whose every source answered with items and none is disabled (unknown ≠ missing).
 - **Filter engine** (`app/filters/engine.py`): pure function

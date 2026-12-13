@@ -182,7 +182,7 @@ Weights are tunable; tests only pin `min_score`/`max_score` where a case is abou
 
 ## Related behaviour (not filters; specified in `tests/e2e/test_pipeline.py`)
 Dedupe by normalized company + title across sources → one card with all links; repost (same
-content, new id) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
+content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
 health warns when a run finds 0 items or parse errors spike.
 
 ## Decisions (user, 2026-12-12; ADR 0005)

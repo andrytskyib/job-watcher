@@ -3,6 +3,7 @@ See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e tes
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 from pydantic import ValidationError
@@ -20,6 +21,7 @@ from app.services.dedupe import dedupe_key
 from app.sources_config import SourcesFile
 
 CLOSE_AFTER_MISSED_RUNS = 2
+REPOST_WINDOW = timedelta(days=30)  # an original last seen longer ago is a new job
 MAX_ERROR_CHARS = 500  # errors come from untrusted pages: one bounded line
 
 log = logging.getLogger(__name__)
@@ -114,11 +116,13 @@ def _store(
 def _repost_original(
     db: Session, source: str, key: str, batch: dict[str, VacancyDTO], seen: set[int]
 ) -> Vacancy | None:
-    """An earlier row with the same key that is gone from this run. Two live postings with
-    the same key are separate jobs, so a row seen in this run (or in this batch) never counts."""
+    """An earlier row with the same key that is gone from this run, last seen within
+    REPOST_WINDOW. Two live postings with the same key are separate jobs, so a row seen so far
+    in this run (or in this batch) never counts."""
     q = (
         select(Vacancy)
         .where(Vacancy.source == source, Vacancy.dedupe_key == key)
+        .where(Vacancy.last_seen_at >= utcnow() - REPOST_WINDOW)
         .where(Vacancy.external_id.not_in(batch))
         .order_by(Vacancy.first_seen_at, Vacancy.id)
     )
