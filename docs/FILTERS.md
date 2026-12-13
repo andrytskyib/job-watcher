@@ -7,7 +7,7 @@ A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UN
 the vacancy visible with an `unverified: <field>` badge.
 
 - Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
-- Executable spec: `backend/tests/filters/golden_cases.yaml` (89 cases). **Every rule change
+- Executable spec: `backend/tests/filters/golden_cases.yaml` (98 cases). **Every rule change
   adds or updates a row there first.** Case ids are cited below in `[brackets]`.
 - Changing these semantics needs the user's approval.
 
@@ -71,12 +71,14 @@ Classify the vacancy as `remote | hybrid | office | unknown` (explicit field fir
 |---|---|
 | remote, no restriction | `MATCH` if remote_ok [wf-remote-plain, wf-remote-worldwide] |
 | remote, restricted ("US only") | `MISMATCH` if my_country is excluded [wf-remote-us-only]; `MATCH` if included [wf-remote-europe-or-ukraine] |
-| hybrid | `MATCH` only if hybrid_ok and location ∈ my_locations, else `MISMATCH` [wf-hybrid-kyiv-ok, wf-hybrid-wrong-city] |
-| office | `MATCH` only if office_ok and location ∈ my_locations, else `MISMATCH` [wf-office-*] |
+| hybrid | `MISMATCH` if not hybrid_ok; else `MATCH` if my_locations is empty or location ∈ my_locations, `MISMATCH` if location ∉ my_locations [wf-hybrid-kyiv-ok, wf-hybrid-wrong-city] |
+| office | same with office_ok [wf-office-lviv-vs-kyiv, wf-office-alias-kiev, wf-office-not-accepted, wf-office-abroad, wf-office-any-city] |
+| hybrid / office, no location | format not allowed → `MISMATCH` [wf-office-not-allowed-no-location]; allowed and my_locations set → `UNKNOWN` [wf-office-no-location, wf-hybrid-no-location]; my_locations empty → `MATCH` [wf-office-any-city-no-location] |
 | unknown (e.g. only "Kyiv") | `UNKNOWN`: no remote mention is **not** a drop [wf-city-only-remote-profile] |
 
 Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv = Львів, …
-[wf-office-alias-kiev]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
+[wf-office-alias-kiev]. Empty `my_locations` = any city is fine: hybrid/office → `MATCH` when
+hybrid_ok/office_ok allows that format [wf-office-any-city]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
 
 ### 4. Seniority: `seniority: [intern|junior|middle|senior|lead|principal]`
 - Precedence: explicit field > title > "N+ years" [sen-title-beats-years].
@@ -98,9 +100,11 @@ Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv
 ### 5. Salary: `salary {min, max?, currency=USD, period=month}` (hard when set)
 - Convert to `profile.currency` with the configurable `rates` table (1 unit = N USD) and to
   monthly: hour × 160, year ÷ 12 [sal-uah-*, sal-eur-*, sal-hourly-*, sal-yearly-match].
+  No period → monthly [sal-no-period-is-monthly].
 - Parse from text if no explicit field ("4000–5000 USD gross") [sal-parsed-from-text]; record
   gross/net when stated.
-- `UNKNOWN` if no salary [sal-missing].
+- `UNKNOWN` if no salary [sal-missing], or no currency / a currency missing from `rates`
+  [sal-no-currency-unknown, sal-currency-not-in-rates].
 - `MISMATCH` only if the vacancy's maximum (or its single value) < my min [sal-below-min,
   sal-up-to-only-below]. A "from X" value with no max is open-ended upward: compare X
   [sal-from-only-equals-min]. Any overlap → `MATCH` [sal-overlaps-min].
@@ -133,7 +137,8 @@ requirement [rel-offered-not-required].
 
 ### Time zone: `timezone {tz, work_hours, min_overlap_hours}`
 If the vacancy states hours or a time zone, compute the overlap with my hours; below the
-minimum → `MISMATCH` [tz-pst-no-overlap, tz-cet-overlap].
+minimum → `MISMATCH` [tz-pst-no-overlap, tz-cet-overlap]. A zone without hours ("PST") means
+9–18 in that zone [tz-zone-only-assumes-office-hours].
 
 ### Agency: `agency_mode: show|penalize|hide`
 Detect agency postings (company names like "… HR", "our client is…"). `penalize`: soft
@@ -166,3 +171,11 @@ health warns when a run finds 0 items or parse errors spike.
 3. `senior` also accepts lead roles; `principal` must be selected explicitly.
 4. Djinni `datePosted` (no time zone) is treated as UTC.
 5. Unknown salary weighs more than unknown English (−10 vs −2).
+
+## Decisions (user, 2026-12-13)
+6. A time zone stated without hours ("PST") means working hours 9–18 in that zone.
+7. Hybrid/office with no vacancy location → work_format `UNKNOWN`. Empty `my_locations` → any
+   city is fine → `MATCH`. Both only when hybrid_ok/office_ok allows the format; a disallowed
+   format is `MISMATCH` regardless of location.
+8. Salary with numbers but no period → monthly. No currency, or a currency not in `rates` →
+   salary `UNKNOWN`.

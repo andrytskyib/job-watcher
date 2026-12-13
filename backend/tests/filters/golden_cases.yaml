@@ -115,6 +115,45 @@ cases:
     expected_result: kept
     expected_reasons: { work_format: MATCH }
 
+  - id: wf-office-no-location
+    note: 'Decisions #7: office with no location is UNKNOWN, not a drop.'
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] }
+    vacancy: { work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
+  - id: wf-office-any-city
+    note: 'Decisions #7: empty my_locations means any city is fine.'
+    profile: { work_format: { remote_ok: false, hybrid_ok: false, office_ok: true } }
+    vacancy: { location: Lviv, work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wf-office-not-allowed-no-location
+    note: 'Decisions #7: a disallowed format is MISMATCH even without a location.'
+    profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
+    vacancy: { work_format: office }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-hybrid-no-location
+    note: 'Decisions #7: hybrid with no location is UNKNOWN, not a drop.'
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: true, office_ok: false, my_locations: [Kyiv] }
+    vacancy: { work_format: hybrid }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
+  - id: wf-office-any-city-no-location
+    note: 'Decisions #7: empty my_locations means any city, so a missing location does not matter.'
+    profile: { work_format: { remote_ok: false, hybrid_ok: false, office_ok: true } }
+    vacancy: { work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
   # ---------------------------------------------------------------- salary
   - id: sal-missing
     profile: { salary: { min: 3000 } }
@@ -203,6 +242,29 @@ cases:
     vacancy: { description: 'Salary: 4000-5000 USD gross per month.' }
     expected_result: kept
     expected_reasons: { salary: MATCH }
+
+  - id: sal-no-period-is-monthly
+    note: 'Decisions #8: a salary without a period is treated as monthly.'
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 3500, salary_currency: USD }
+    expected_result: kept
+    expected_reasons: { salary: MATCH }
+
+  - id: sal-no-currency-unknown
+    note: 'Decisions #8: no currency means UNKNOWN.'
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 3500, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: UNKNOWN }
+    expected_unverified: [salary]
+
+  - id: sal-currency-not-in-rates
+    note: 'Decisions #8: a currency missing from rates cannot be converted, so UNKNOWN.'
+    profile: { salary: { min: 3000 } }
+    vacancy: { salary_min: 3500, salary_currency: GBP, salary_period: month }
+    expected_result: kept
+    expected_reasons: { salary: UNKNOWN }
+    expected_unverified: [salary]
 
   - id: sal-not-configured
     vacancy: { salary_min: 500, salary_max: 500, salary_currency: USD, salary_period: month }
@@ -559,6 +621,13 @@ cases:
     vacancy: { description: At least 4 hours overlap with CET. }
     expected_result: kept
     expected_reasons: { timezone: MATCH }
+
+  - id: tz-zone-only-assumes-office-hours
+    note: 'Decisions #6: zone without hours = 9-18 there; 9-18 PST = 19-04 Kyiv -> 0 h overlap.'
+    profile: { timezone: { tz: Europe/Kyiv, work_hours: [9, 18], min_overlap_hours: 4 } }
+    vacancy: { description: Our team works in the PST time zone. }
+    expected_result: dropped
+    expected_reasons: { timezone: MISMATCH }
 
   - id: tz-not-stated
     note: Exclusion-type filter - no stated hours means MATCH (see FILTERS.md Decisions #1).
