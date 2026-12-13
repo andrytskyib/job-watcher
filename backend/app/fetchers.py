@@ -36,7 +36,10 @@ def _key(url: str, params: dict[str, Any] | None) -> Key:
 
 
 class PoliteFetcher:
-    """robots.txt per host, >= min_delay between requests to a host, a TTL cache, a size cap."""
+    """robots.txt per host, >= min_delay between requests to a host, a TTL cache, a size cap.
+
+    robots.txt is cached for the fetcher's lifetime: create one fetcher per run (the CLI and
+    the scheduler do)."""
 
     def __init__(
         self,
@@ -53,7 +56,9 @@ class PoliteFetcher:
         self.user_agent, self.min_delay = user_agent, min_delay
         self.max_bytes, self.cache_ttl, self.total_timeout = max_bytes, cache_ttl, total_timeout
         self._client = client or httpx.AsyncClient(timeout=30)
-        self._client.headers["User-Agent"] = user_agent
+        # Per request, so an injected client is never mutated. identity, and a compressed
+        # answer is refused below: the size cap then counts the bytes actually received.
+        self._headers = {"User-Agent": user_agent, "Accept-Encoding": "identity"}
         self._sleep, self._clock = sleep, clock
         self._robots: dict[str, str | None] = {}  # robots.txt URL -> body (None = 404)
         self._last: dict[str, float] = {}  # host -> clock() at the end of the last request
@@ -74,6 +79,8 @@ class PoliteFetcher:
         return hit[1] if hit and self._clock() - hit[0] < self.cache_ttl else None
 
     async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
+        if httpx.URL(url).scheme not in ("http", "https"):
+            raise ValueError(f"{url}: only http(s) URLs are fetched")
         key = _key(url, params)
         if (text := self._cached(key)) is not None:
             return text
@@ -88,7 +95,7 @@ class PoliteFetcher:
         return text
 
     async def _follow(self, url: httpx.URL, *, robots: bool = True) -> tuple[httpx.Response, str]:
-        """GET following same-host redirects by hand, robots-checking every hop."""
+        """GET following same-origin redirects by hand, robots-checking every hop."""
         for _ in range(MAX_REDIRECTS + 1):
             if robots:
                 await self._check_robots(url)
@@ -96,8 +103,8 @@ class PoliteFetcher:
             if not resp.is_redirect:
                 return resp, text
             nxt = url.join(resp.headers["Location"])
-            if nxt.scheme not in ("http", "https") or nxt.host != url.host:
-                raise RuntimeError(f"{url} redirected to {nxt}: other host or scheme, not followed")
+            if (nxt.scheme, nxt.host, nxt.port) != (url.scheme, url.host, url.port):
+                raise RuntimeError(f"{url} redirected to {nxt}: other origin, not followed")
             url = nxt
         raise RuntimeError(f"{url}: more than {MAX_REDIRECTS} redirects")
 
@@ -121,9 +128,13 @@ class PoliteFetcher:
             await self._sleep(wait)
         try:
             async with asyncio.timeout(self.total_timeout):
-                async with self._client.stream("GET", url, follow_redirects=False) as resp:
+                async with self._client.stream(
+                    "GET", url, headers=self._headers, follow_redirects=False
+                ) as resp:
                     if resp.is_redirect:
                         return resp, ""  # never read a hop's body
+                    if resp.headers.get("Content-Encoding", "identity").lower() != "identity":
+                        raise ResponseTooLarge(f"{url}: compressed despite identity, not read")
                     length = resp.headers.get("Content-Length", "")
                     if length.isdigit() and int(length) > self.max_bytes:
                         raise ResponseTooLarge(f"{url}: Content-Length over {self.max_bytes} bytes")

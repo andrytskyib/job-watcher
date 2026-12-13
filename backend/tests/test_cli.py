@@ -1,5 +1,7 @@
 """`python -m app.cli`: run-once, scrape, explain. In-process, so the socket guard holds."""
 
+from collections.abc import Callable
+
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -17,7 +19,13 @@ def dev_db(db: Session, monkeypatch: pytest.MonkeyPatch) -> Session:
     return db
 
 
-def test_run_once_on_fixtures_succeeds(capsys: pytest.CaptureFixture[str]) -> None:
+def test_run_once_on_fixtures_succeeds(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def no_dev_db() -> Session:
+        pytest.fail("--fixtures opened the dev DB")
+
+    monkeypatch.setattr(cli, "SessionLocal", no_dev_db)
     # scripts/gates/integration.sh enforces the same command on push.
     assert main(["run-once", "--fixtures"]) == 0
     out = capsys.readouterr().out
@@ -74,13 +82,17 @@ def test_explain_unknown_id(dev_db: Session, capsys: pytest.CaptureFixture[str])
     assert "no vacancy with id 999" in capsys.readouterr().err
 
 
-def test_explain_without_decisions(add, dev_db: Session, capsys) -> None:
+def test_explain_without_decisions(
+    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+) -> None:
     v = add()
     assert main(["explain", str(v.id)]) == 0
     assert "no filter decisions" in capsys.readouterr().out
 
 
-def test_explain_prints_decision_trace(add, dev_db: Session, capsys) -> None:
+def test_explain_prints_decision_trace(
+    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+) -> None:
     v = add(title="React Dev", company="Acme")
     p = FilterProfileRow(name="frontend", profile={}, is_active=True)
     dev_db.add(p)
@@ -107,3 +119,14 @@ def test_explain_prints_decision_trace(add, dev_db: Session, capsys) -> None:
     assert "salary" in out and "UNKNOWN" in out and "not stated" in out
     assert "unverified: salary" in out
     assert "unverified: category" not in out
+
+
+def test_explain_strips_terminal_control_chars(
+    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    v = add(title="Dev \x1b]8;;evil\x07link\u202e", company="Acme\r\nFake line")
+    dev_db.commit()
+    assert main(["explain", str(v.id)]) == 0
+    out = capsys.readouterr().out
+    assert not {"\x1b", "\x07", "\u202e", "\r"} & set(out)
+    assert f"#{v.id} Dev ]8;;evil link — Acme Fake line" in out

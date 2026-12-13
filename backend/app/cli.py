@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import sys
+import unicodedata
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,6 +19,15 @@ from app.pipeline import run_once
 from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
 from app.sources_config import SourceConfig, SourcesFile, load_sources
+
+_UNSAFE = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # controls, format (bidi), surrogates, line seps
+
+
+def _safe(s: str | None) -> str:
+    """Third-party text for a terminal: control/format chars (ESC, CR/LF, bidi) -> space."""
+    return " ".join(
+        "".join(" " if unicodedata.category(c) in _UNSAFE else c for c in s or "").split()
+    )
 
 
 @asynccontextmanager
@@ -48,7 +58,7 @@ async def _run_once(cfg: SourcesFile, fixtures: bool) -> int:
     for name, (found, new) in s.per_source.items():
         print(f"{name}: found {found}, new {new}")
     for name, err in s.errors.items():
-        print(f"{name}: ERROR {err}")
+        print(f"{name}: ERROR {_safe(err)}")
     print(f"visible {s.visible}, hidden {s.hidden}")
     return 1 if s.errors else 0
 
@@ -57,7 +67,10 @@ async def _scrape(cfg: SourcesFile, src: SourceConfig, fixtures: bool) -> int:
     async with _fetcher(cfg, fixtures) as fetcher:
         dtos = await all_scrapers()[src.scraper](fetcher).fetch(src.base_url, src.params)
     for d in dtos:
-        print(f"{d.external_id}  {d.title} — {d.company}  [{d.location or '?'}]")
+        print(
+            f"{_safe(d.external_id)}  {_safe(d.title)} — {_safe(d.company)}"
+            f"  [{_safe(d.location) or '?'}]"
+        )
     print(f"{len(dtos)} vacancies")
     return 0
 
@@ -68,7 +81,7 @@ def _explain(vacancy_id: int) -> int:
         if v is None:
             print(f"no vacancy with id {vacancy_id}", file=sys.stderr)
             return 1
-        print(f"#{v.id} {v.title} — {v.company}")
+        print(f"#{v.id} {_safe(v.title)} — {_safe(v.company)}")
         rows = db.execute(
             select(FilterDecision, FilterProfileRow.name)
             .join(FilterProfileRow, FilterProfileRow.id == FilterDecision.profile_id)
@@ -78,13 +91,16 @@ def _explain(vacancy_id: int) -> int:
         print("no filter decisions (no active profile when the pipeline last ran)")
         return 0
     for d, profile in rows:
-        print(f"\nprofile {profile}: {'visible' if d.visible else 'hidden'}, score {d.score}")
+        print(
+            f"\nprofile {_safe(profile)}: {'visible' if d.visible else 'hidden'}, score {d.score}"
+        )
         for r in d.results:
             kind = "hard" if r["hard"] else "soft"
-            print(f"  {r['filter']:<16} {r['verdict']:<9} {kind}  {r['reason']}")
+            line = f"{_safe(r['filter']):<16} {_safe(r['verdict']):<9} {kind}  {_safe(r['reason'])}"
+            print(f"  {line}")
         for r in d.results:
             if r["verdict"] == Verdict.UNKNOWN:
-                print(f"  unverified: {r['filter']}")
+                print(f"  unverified: {_safe(r['filter'])}")
     return 0
 
 

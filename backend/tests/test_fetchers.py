@@ -1,6 +1,7 @@
 """PoliteFetcher / FixtureFetcher (never hits the network: httpx.MockTransport)."""
 
 import asyncio
+import gzip
 from collections.abc import AsyncIterator, Callable
 
 import httpx
@@ -178,15 +179,39 @@ def test_redirect_to_disallowed_path_is_never_requested() -> None:
 
 def test_cross_host_redirect_never_requests_foreign_host() -> None:
     env = Env(redirects(lambda p: "https://evil.test/jobs" if p == "/jobs" else None))
-    with pytest.raises(RuntimeError, match="other host"):
+    with pytest.raises(RuntimeError, match="other origin"):
         env.get(PAGE)
     assert {r.url.host for r in env.seen} == {"example.com"}
 
 
 def test_non_http_redirect_raises() -> None:
     env = Env(redirects(lambda p: "ftp://example.com/x" if p == "/jobs" else None))
-    with pytest.raises(RuntimeError, match="other host or scheme"):
+    with pytest.raises(RuntimeError, match="other origin"):
         env.get(PAGE)
+
+
+@pytest.mark.parametrize(
+    "target", ["https://example.com:8443/jobs2", "http://example.com/jobs2"], ids=["port", "http"]
+)
+def test_redirect_changing_port_or_downgrading_scheme_raises(target: str) -> None:
+    env = Env(redirects(lambda p: target if p == "/jobs" else None))
+    with pytest.raises(RuntimeError, match="other origin"):
+        env.get(PAGE)
+    assert "/jobs2" not in env.paths()
+
+
+def test_non_http_initial_url_raises_before_any_request() -> None:
+    env = Env(site())
+    with pytest.raises(ValueError, match="only http"):
+        env.get("file:///etc/passwd")
+    assert env.seen == []
+
+
+def test_identity_encoding_sent_and_injected_client_not_mutated() -> None:
+    env = Env(site())
+    env.get(PAGE)
+    assert all(r.headers["Accept-Encoding"] == "identity" for r in env.seen)
+    assert env.f._client.headers["User-Agent"] != UA
 
 
 def test_too_many_redirects_raises() -> None:
@@ -279,3 +304,9 @@ def test_concurrent_same_url_fetches_once() -> None:
 
     assert asyncio.run(go()) == ["page /jobs", "page /jobs"]
     assert env.paths() == ["/robots.txt", "/jobs"]
+
+
+def test_compressed_answer_despite_identity_is_refused() -> None:
+    gz = httpx.Response(200, content=gzip.compress(b"page"), headers={"Content-Encoding": "gzip"})
+    with pytest.raises(ResponseTooLarge, match="compressed"):
+        Env(site(page=gz)).get(PAGE)

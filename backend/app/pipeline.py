@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -40,9 +41,17 @@ async def run_once(db: Session, sources: SourcesFile, fetcher: Fetcher) -> RunSu
     # scraper name -> every source of it succeeded, non-empty. A disabled source of a kind
     # means nobody looked for its vacancies (unknown != missing), so that kind never closes.
     # ponytail: vacancies don't record their source, so the kind is the finest scope we have.
-    complete = {scrapers[s.scraper].name: False for s in sources.sources if not s.enabled}
+    complete = {
+        cls.name: False
+        for s in sources.sources
+        if not s.enabled and (cls := scrapers.get(s.scraper)) is not None
+    }
     for src in (s for s in sources.sources if s.enabled):
-        cls = scrapers[src.scraper]
+        cls = scrapers.get(src.scraper)
+        if cls is None:  # a config typo fails only this source
+            errors[src.name] = f"unknown scraper {src.scraper!r}"
+            log.error("source %s: %s", src.name, errors[src.name])
+            continue
         row = db.scalar(select(Source).where(Source.name == src.name)) or Source(name=src.name)
         row.kind, row.config = cls.name, src.params
         db.add(row)
@@ -58,9 +67,10 @@ async def run_once(db: Session, sources: SourcesFile, fetcher: Fetcher) -> RunSu
             run.found_count, run.new_count = len(dtos), new
             per_source[src.name] = (len(dtos), new)
         except Exception as exc:
-            log.exception("source %s failed", src.name)
-            db.rollback()  # drop this source's partial work; Source/ScrapeRun are committed
             msg = " ".join((str(exc) or type(exc).__name__).split())[:MAX_ERROR_CHARS]
+            log.error("source %s failed: %s", src.name, msg)
+            log.debug("source %s traceback", src.name, exc_info=exc)  # raw page text inside
+            db.rollback()  # drop this source's partial work; Source/ScrapeRun are committed
             errors[src.name] = run.error = row.last_error = msg
             row.last_status = "error"
             dtos = {}
@@ -70,6 +80,7 @@ async def run_once(db: Session, sources: SourcesFile, fetcher: Fetcher) -> RunSu
 
     for kind in (k for k, ok in complete.items() if ok):
         _mark_missing(db, kind, seen)
+    db.commit()  # lifecycle updates never depend on the filter step
     visible = _evaluate(db, seen)
     db.commit()
     return RunSummary(per_source, errors, visible, len(seen) - visible)
@@ -154,11 +165,15 @@ def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, Vacancy
 def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
     """Stores one FilterDecision per (seen vacancy, active profile); returns the visible count:
     visible under at least one active profile, or every seen vacancy when none is active."""
-    profiles = db.scalars(select(FilterProfileRow).where(FilterProfileRow.is_active)).all()
-    if not profiles:
+    parsed: list[tuple[int, FilterProfile]] = []
+    for p in db.scalars(select(FilterProfileRow).where(FilterProfileRow.is_active)):
+        try:
+            parsed.append((p.id, FilterProfile.model_validate(p.profile)))
+        except ValidationError:
+            log.error("filter profile %s (#%s) is invalid, skipped", p.name, p.id, exc_info=True)
+    if not parsed:
         return len(seen)
     now, visible = utcnow(), 0
-    parsed = [(p.id, FilterProfile.model_validate(p.profile)) for p in profiles]
     for v, dto in seen.values():
         shown = False
         for pid, profile in parsed:

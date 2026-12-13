@@ -157,14 +157,54 @@ def _copy(xml: str, new_id: str = "999999") -> str:
 
 
 def test_active_profile_stores_decisions_and_hides_mismatches(db):
-    db.add(FilterProfileRow(name="backend", profile={"categories": ["backend"]}, is_active=True))
+    active = FilterProfileRow(name="backend", profile={"categories": ["backend"]}, is_active=True)
+    db.add(active)
     db.add(FilterProfileRow(name="off", profile={}, is_active=False))
     db.commit()
     summary = run(db)
     decisions = db.scalars(select(FilterDecision)).all()
-    assert len(decisions) == 23 and {d.profile_id for d in decisions} == {1}
+    assert len(decisions) == 23 and {d.profile_id for d in decisions} == {active.id}
     assert summary.hidden > 0 and summary.visible + summary.hidden == 23
     assert summary.hidden == sum(not d.visible for d in decisions)
     assert all(d.results and d.profile_version == 1 for d in decisions)
     run(db)  # re-evaluation updates in place
     assert db.scalar(select(func.count()).select_from(FilterDecision)) == 23
+
+
+def test_unknown_scraper_fails_only_its_source(db):
+    cfg = load_sources()
+    bad = cfg.sources[0].model_copy(update={"name": "nope", "scraper": "NopeScraper"})
+    off = bad.model_copy(update={"name": "nope-off", "enabled": False})
+    summary = run(db, cfg.model_copy(update={"sources": [bad, off, *cfg.sources]}))
+    assert summary.errors == {"nope": "unknown scraper 'NopeScraper'"}
+    assert summary.per_source == {"dou-frontend": (12, 12), "djinni-javascript": (11, 11)}
+    assert db.scalar(select(Source).where(Source.name == "nope")) is None
+
+
+def test_invalid_stored_profile_is_skipped_not_fatal(db):
+    run(db)
+    bad = FilterProfileRow(name="bad", profile={"seniority": ["wizard"]}, is_active=True)
+    good = FilterProfileRow(name="good", profile={}, is_active=True)
+    db.add_all([bad, good])
+    db.commit()
+    run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
+    assert {d.profile_id for d in db.scalars(select(FilterDecision))} == {good.id}
+    db.expire_all()
+    assert dou(db, DOU_ITEM).missed_runs == 1  # lifecycle committed
+
+
+def test_lifecycle_is_committed_even_if_evaluation_fails(db, monkeypatch):
+    from app import pipeline
+
+    run(db)
+
+    def boom(*a, **k):
+        raise RuntimeError("engine bug")
+
+    monkeypatch.setattr(pipeline, "_evaluate", boom)
+    try:
+        run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
+    except RuntimeError:
+        pass
+    db.rollback()
+    assert dou(db, DOU_ITEM).missed_runs == 1

@@ -16,10 +16,9 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
-from app.fetchers import robots_allows
+from app.fetchers import FIXTURES, robots_allows
 from app.sources_config import load_sources
 
-FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 RSS_MAX_ITEMS = 12
 _DROP_TAGS = "style, svg, noscript, iframe, link, meta, input[type=hidden]"
 
