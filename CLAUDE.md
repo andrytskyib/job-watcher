@@ -12,11 +12,11 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 ## Repo map
 | Path | What |
 |---|---|
-| `backend/app/` | FastAPI app: `main.py`, `models.py`, `schemas.py`, `api/` routers |
+| `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (vacancies, filters, runs) |
 | `backend/app/scrapers/` | `base.py` (`VacancyDTO`, `BaseScraper`, `Fetcher`), `registry.py`, one module per source |
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
-| `backend/app/services/` | `dedupe.py` (later: scheduler, notifier) |
+| `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier) |
 | `backend/alembic/` | migrations (`render_as_batch` for SQLite) |
 | `backend/scripts/refresh_fixtures.py` | fetch + sanitize one fixture |
 | `backend/tests/fixtures/<scraper>/` | real sanitized pages + `expected.json` golden parses |
