@@ -101,9 +101,11 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
     `category` (fallback: the `primary_keyword` param), `industry` come from JSON-LD.
   - `published_at`: `datePosted` with microseconds dropped, naive UTC (a tz offset, if one
     ever appears, is converted to UTC); unparseable → `None`.
-  - `description`: plain text in JSON-LD, kept as is (a literal `<Generics>` survives). Only
-    when real HTML tags (`<p>`, `<li>`, `<script>`…) appear is it converted to text, one block
-    per line, so no markup survives.
+  - `description`: plain text in JSON-LD, kept as is (a literal `<Generics>` survives). When it
+    looks like HTML (a known tag such as `<p>`/`<li>`/`<script>`, or any closing tag) it is
+    converted to text, one block per line. A heuristic that favours keeping words: an unlisted
+    tag without a closing tag (`<details ontoggle=…>`) survives, so the field stays untrusted
+    and is rendered as text only (Angular interpolation, never `[innerHTML]`).
   - `location`, `work_format`, `english_level` come from the card only. JSON-LD
     `jobLocation`/`applicantLocationRequirements` disagree with the card and are ignored;
     `jobLocationType: TELECOMMUTE` is not used for `work_format` (no card label → `None`).

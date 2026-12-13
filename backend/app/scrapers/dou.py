@@ -63,7 +63,10 @@ def _peel_title(raw: str) -> dict[str, Any]:
 
 def _vacancy_url(link: str) -> tuple[str, str] | None:
     """(external_id, canonical url) for a jobs.dou.ua vacancy link; None for anything else."""
-    u = urlsplit(link)
+    try:
+        u = urlsplit(link)
+    except ValueError:  # e.g. "https://[jobs.dou.ua/…": invalid IPv6 netloc
+        return None
     m = _PATH.fullmatch(u.path)
     if u.scheme != "https" or u.hostname != "jobs.dou.ua" or not m:
         return None

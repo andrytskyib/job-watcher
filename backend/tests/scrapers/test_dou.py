@@ -53,6 +53,7 @@ def test_item_without_title_still_parses():
         "http://jobs.dou.ua/companies/a/vacancies/1/",
         "javascript:alert(1)//jobs.dou.ua/companies/a/vacancies/1/",
         "https://jobs.dou.ua/x/companies/a/vacancies/1/",
+        "https://[jobs.dou.ua/companies/a/vacancies/1/",
     ],
 )
 def test_skips_items_that_are_not_dou_vacancy_links(link):

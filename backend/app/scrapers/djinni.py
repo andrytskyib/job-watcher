@@ -12,11 +12,15 @@ _PATH = re.compile(r"/jobs/(\d{1,12})-[\w-]+/", re.ASCII)  # full path, see _vac
 _ENGLISH = re.compile(r"^English - (\S+)$")
 _FORMATS = {"Full Remote": "remote", "Hybrid Remote": "hybrid", "Office Work": "office"}
 _PERIODS: dict[str, SalaryPeriod] = {"MONTH": "month", "YEAR": "year", "HOUR": "hour"}
-# The JSON-LD description is plain text; strip markup only when real HTML tags show up, so a
-# plain "<Generics>" keeps its words. ponytail: tag list; extend if a fixture shows another.
+# The JSON-LD description is plain text; strip markup only when it looks like HTML: a known
+# tag or any closing tag. Plain "<Generics>" or "<T extends Foo=string>" keeps its words.
+# Every scan is bounded ([^<>]{0,512}): this runs on untrusted text, so no quadratic backtracking.
+# ponytail: heuristic; an unlisted tag with no closing tag ("<details ontoggle=…>") stays as
+# text, rendered escaped. Attribute-based detection was tried and ate plain TypeScript.
 _HTML_TAG = re.compile(
     r"</?(?:p|br|li|ul|ol|b|i|u|em|strong|a|div|span|h[1-6]|script|style|img|table|tr|td"
-    r"|svg|iframe|object|embed|math|form|input|link|meta|base)\b[^>]*>",
+    r"|svg|iframe|object|embed|math|form|input|link|meta|base)\b[^<>]{0,512}>"
+    r"|</[a-z][a-z0-9-]{0,30}\s{0,8}>",
     re.I,
 )
 

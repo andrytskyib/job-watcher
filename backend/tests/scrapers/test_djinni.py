@@ -1,9 +1,10 @@
 import json
+import time
 from datetime import datetime
 
 import pytest
 
-from app.scrapers.djinni import DjinniScraper
+from app.scrapers.djinni import _HTML_TAG, DjinniScraper
 from tests.scrapers.golden import assert_matches_golden
 
 URL = "https://djinni.co/jobs/1-dev/"
@@ -193,6 +194,16 @@ def test_nan_months_is_unknown():
         ("Use <Generics> and TS &amp; more", "Use <Generics> and TS &amp; more"),
         ("Hi <svg onload=alert(1)>there", "Hi there"),
         ('<iframe src="https://x.example"></iframe>Ok', "Ok"),
+        ("<details open ontoggle=alert(1)>x</details>", "x"),
+        # no closing tag, unlisted: stays as text (rendered escaped, see SOURCES.md)
+        ("<details ontoggle=alert(1)>x", "<details ontoggle=alert(1)>x"),
+        ("Use <T = string> defaults", "Use <T = string> defaults"),
+        ("Use <T extends Foo = string> defaults", "Use <T extends Foo = string> defaults"),
+        ("Ranges: 1<a and b = 2 ok", "Ranges: 1<a and b = 2 ok"),
+        ("if a<b and c=d then x<y", "if a<b and c=d then x<y"),
+        ("Use <T extends Foo=string> ok", "Use <T extends Foo=string> ok"),
+        ("if n<limit and step=2 then n>0 ok", "if n<limit and step=2 then n>0 ok"),
+        ("<textarea>note</textarea>", "note"),
     ],
 )
 def test_description_is_plain_text(text, expected):
@@ -231,3 +242,14 @@ def test_bad_url_does_not_lose_the_page():
 def test_published_at(posted, expected):
     (v,) = _parse(_page({"@type": "JobPosting", "url": URL, "datePosted": posted}))
     assert v.published_at == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["<b " * 100_000, "<p" * 200_000, "<x " * 100_000, "<x a b " * 50_000, "<x/a/" * 60_000],
+)
+def test_markup_check_is_linear(text):
+    # Quadratic backtracking took tens of seconds on inputs this size; linear takes milliseconds.
+    start = time.perf_counter()
+    assert _HTML_TAG.search(text) is None
+    assert time.perf_counter() - start < 1
