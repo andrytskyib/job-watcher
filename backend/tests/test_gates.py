@@ -84,6 +84,21 @@ def test_audit_missing_report_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert audit.deps([]) and audit.sast([])  # no reports = findings, never a silent pass
 
 
+@pytest.mark.parametrize(("levels", "blocking"), [(["error", "warn"], 1), (["warn"], 0), ([], 0)])
+def test_audit_semgrep_error_levels(
+    levels: list[str], blocking: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken rule or missing config (level error) blocks; partial parsing (warn) doesn't."""
+    audit = load("audit")
+    monkeypatch.setattr(audit, "GATES", tmp_path)
+    (tmp_path / "bandit.json").write_text('{"results": []}')
+    errors = [{"level": lv, "type": "Rule parse error", "message": "x"} for lv in levels]
+    (tmp_path / "semgrep.json").write_text(json.dumps({"results": [], "errors": errors}))
+    found = audit.sast([])
+    assert len(found) == blocking
+    assert all(f.startswith("semgrep error Rule parse error") for f in found)
+
+
 def test_audit_allowlist_expiry_and_waivers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -93,10 +108,11 @@ def test_audit_allowlist_expiry_and_waivers(
     (tmp_path / "security/allowlist.yaml").write_text(
         f"entries:\n- {{tool: npm, id: GHSA-1, reason: ok, expires: {future}}}\n"
         f"- {{tool: npm, id: GHSA-2, reason: old, expires: {past}}}\n- {{tool: npm, id: GHSA-3}}\n"
+        f"- {{tool: semgrep, id: security.semgrep.no-html-sinks, reason: x, expires: {future}}}\n"
     )
     monkeypatch.setattr(audit, "ROOT", tmp_path)
     entries, errors = audit.load_allowlist()
-    assert len(errors) == 2  # expired + missing reason/expiry
+    assert len(errors) == 3  # expired + missing reason/expiry + HTML-sink waiver without path
     assert audit.waived(entries, "npm", {"GHSA-1"})
     assert not audit.waived(entries, "pip-audit", {"GHSA-1"})
 

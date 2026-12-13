@@ -1,0 +1,17 @@
+# Vacancy text (descriptions, titles) is untrusted third-party input that may still contain
+# markup (docs/SOURCES.md). The frontend renders it by interpolation only. ADR 0006.
+# This file is the source of truth for the sink list; no-html-sinks.ts/.html pin its cases
+# (`semgrep --test security/semgrep`, run by scripts/gates/sast.sh).
+rules:
+  - id: no-html-sinks
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      HTML sink in the frontend. Vacancy data is untrusted and must be rendered by
+      interpolation ({{ }}), never as HTML (ADR 0006).
+    paths:
+      include: ['frontend/src/**']
+    # Any mention of innerHTML/outerHTML (property, ['innerHTML'], [innerHtml], +=, object
+    # keys, Renderer2.setProperty) plus the other HTML-parsing APIs. Case-insensitive.
+    pattern-regex: >-
+      (?i)\b(?:inner|outer)html\b|\bsrcdoc\b|\bsethtmlunsafe\b|\bparsehtmlunsafe\b|\bcreatecontextualfragment\b|\binsertadjacenthtml\b|\bdocument\s*\.\s*write(?:ln)?\b|\bbypasssecuritytrust\w*|\bdomsanitizer\b

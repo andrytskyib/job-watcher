@@ -22,6 +22,8 @@ def load_allowlist() -> tuple[list[dict[str, Any]], list[str]]:
     for e in entries:
         if not e.get("reason") or not e.get("expires") or not e.get("id") or not e.get("tool"):
             errors.append(f"allowlist entry needs tool, id, reason, expires: {e}")
+        elif e["id"] == "security.semgrep.no-html-sinks" and not e.get("path"):
+            errors.append(f"an HTML-sink waiver must name one file in `path` (ADR 0006): {e}")
         elif dt.date.fromisoformat(str(e["expires"])) < today:
             errors.append(f"allowlist entry expired {e['expires']}: {e['tool']} {e['id']}")
     return entries, errors
@@ -80,6 +82,11 @@ def sast(entries: list[dict[str, Any]]) -> list[str]:
     sg = read("semgrep.json")
     if sg is None:
         found.append("semgrep produced no report (network needed to fetch rules)")
+    # A rule that fails to parse, or a missing config, still leaves a report; level "error"
+    # means some rules did not run. Target syntax trouble is level "warn" and stays non-blocking.
+    for e in (sg or {}).get("errors", []):
+        if e.get("level") == "error":
+            found.append(f"semgrep error {e.get('type')}: {str(e.get('message'))[:200]}")
     for r in (sg or {}).get("results", []):
         if r["extra"].get("severity") not in ("ERROR", "WARNING"):
             continue

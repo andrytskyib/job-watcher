@@ -1,6 +1,7 @@
 # 0004 Quality gates block every commit and push
 
-Status: Accepted · Date: 2026-12-12
+Status: Accepted · Date: 2026-12-12 · SAST rule set amended by
+[ADR 0006](0006-no-html-sinks.md) (local semgrep rule, semgrep errors block)
 
 ## Context
 Most code here is written by an agent. Promises in CLAUDE.md are not enforcement; the agent

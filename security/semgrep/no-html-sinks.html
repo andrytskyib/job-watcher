@@ -1,0 +1,14 @@
+<!-- Test target for no-html-sinks.yaml: `semgrep --test security/semgrep` (run by sast.sh). -->
+<!-- ruleid: no-html-sinks -->
+<div [innerHTML]="v.description"></div>
+<!-- ruleid: no-html-sinks -->
+<div [innerHtml]="v.description"></div>
+<!-- ruleid: no-html-sinks -->
+<iframe [srcdoc]="v.description"></iframe>
+<!-- ruleid: no-html-sinks -->
+<iframe srcdoc="x"></iframe>
+
+<!-- ok: no-html-sinks -->
+<p>{{ v.description }}</p>
+<!-- ok: no-html-sinks -->
+<p [textContent]="v.description"></p>
