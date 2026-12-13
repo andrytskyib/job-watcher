@@ -49,7 +49,6 @@ export class VacanciesStore {
     params: () => this.query(),
     stream: ({ params }) => this.api.listVacancies(params),
   });
-  readonly savedFilters = rxResource({ stream: () => this.api.listFilters() });
 
   readonly items = computed(() => (this.page.hasValue() ? this.page.value().items : []));
   readonly total = computed(() => (this.page.hasValue() ? this.page.value().total : 0));
@@ -92,26 +91,6 @@ export class VacanciesStore {
       if (gone && this.selectedId() === v.id) this.selectedId.set(null);
     } catch {
       this.snack.open('Could not update the vacancy', 'OK', { duration: 4000 });
-    }
-  }
-
-  async saveCurrentFilter(name: string): Promise<void> {
-    const { page, page_size, sort, ...criteria } = this.query();
-    try {
-      await firstValueFrom(this.api.createFilter({ name, criteria, notify: false }));
-      this.savedFilters.reload();
-      this.snack.open(`Saved filter "${name}"`, undefined, { duration: 2500 });
-    } catch {
-      this.snack.open('Could not save the filter', 'OK', { duration: 4000 });
-    }
-  }
-
-  async deleteFilter(id: number): Promise<void> {
-    try {
-      await firstValueFrom(this.api.deleteFilter(id));
-      this.savedFilters.reload();
-    } catch {
-      this.snack.open('Could not delete the filter', 'OK', { duration: 4000 });
     }
   }
 

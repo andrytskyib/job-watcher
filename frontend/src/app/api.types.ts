@@ -4,42 +4,6 @@
  */
 
 export interface paths {
-  '/api/filters': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List Filters */
-    get: operations['list_filters_api_filters_get'];
-    put?: never;
-    /** Create Filter */
-    post: operations['create_filter_api_filters_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/filters/{filter_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete Filter */
-    delete: operations['delete_filter_api_filters__filter_id__delete'];
-    options?: never;
-    head?: never;
-    /** Update Filter */
-    patch: operations['update_filter_api_filters__filter_id__patch'];
-    trace?: never;
-  };
   '/api/health': {
     parameters: {
       query?: never;
@@ -368,7 +332,11 @@ export interface components {
       notify?: boolean | null;
       profile?: components['schemas']['FilterProfile'] | null;
     };
-    /** ProfileStats */
+    /**
+     * ProfileStats
+     * @description From the last pipeline run's stored decisions: a profile edited since then shows its old
+     *     counts until the next run (staleness via profile_version is #14).
+     */
     ProfileStats: {
       /**
        * Filtered Out
@@ -419,62 +387,6 @@ export interface components {
        * @enum {string}
        */
       period: 'hour' | 'month' | 'year';
-    };
-    /** SavedFilterIn */
-    SavedFilterIn: {
-      /**
-       * @default {
-       *       "employment_type": [],
-       *       "exclude": [],
-       *       "exclude_companies": [],
-       *       "include": [],
-       *       "seniority": [],
-       *       "show_duplicates": false,
-       *       "sources": [],
-       *       "status": []
-       *     }
-       */
-      criteria: components['schemas']['VacancyFilters'];
-      /** Name */
-      name: string;
-      /**
-       * Notify
-       * @default false
-       */
-      notify: boolean;
-    };
-    /** SavedFilterOut */
-    SavedFilterOut: {
-      /**
-       * @default {
-       *       "employment_type": [],
-       *       "exclude": [],
-       *       "exclude_companies": [],
-       *       "include": [],
-       *       "seniority": [],
-       *       "show_duplicates": false,
-       *       "sources": [],
-       *       "status": []
-       *     }
-       */
-      criteria: components['schemas']['VacancyFilters'];
-      /** Id */
-      id: number;
-      /** Name */
-      name: string;
-      /**
-       * Notify
-       * @default false
-       */
-      notify: boolean;
-    };
-    /** SavedFilterPatch */
-    SavedFilterPatch: {
-      criteria?: components['schemas']['VacancyFilters'] | null;
-      /** Name */
-      name?: string | null;
-      /** Notify */
-      notify?: boolean | null;
     };
     /** ScrapeRunOut */
     ScrapeRunOut: {
@@ -543,65 +455,6 @@ export interface components {
        *     ]
        */
       work_hours: [number, number];
-    };
-    /**
-     * VacancyFilters
-     * @description Query params for GET /api/vacancies; also the shape of SavedFilter.criteria.
-     */
-    VacancyFilters: {
-      /**
-       * Days
-       * @description Published within N days (1, 3, 7…)
-       */
-      days?: number | null;
-      /**
-       * Employment Type
-       * @default []
-       */
-      employment_type: string[];
-      /**
-       * Exclude
-       * @default []
-       */
-      exclude: string[];
-      /**
-       * Exclude Companies
-       * @default []
-       */
-      exclude_companies: string[];
-      /**
-       * Include
-       * @default []
-       */
-      include: string[];
-      /** Location */
-      location?: string | null;
-      /** Q */
-      q?: string | null;
-      /** Remote */
-      remote?: boolean | null;
-      /** Salary Min */
-      salary_min?: number | null;
-      /**
-       * Seniority
-       * @default []
-       */
-      seniority: string[];
-      /**
-       * Show Duplicates
-       * @default false
-       */
-      show_duplicates: boolean;
-      /**
-       * Sources
-       * @default []
-       */
-      sources: string[];
-      /**
-       * Status
-       * @default []
-       */
-      status: components['schemas']['Status'][];
     };
     /** VacancyOut */
     VacancyOut: {
@@ -740,123 +593,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  list_filters_api_filters_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SavedFilterOut'][];
-        };
-      };
-    };
-  };
-  create_filter_api_filters_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SavedFilterIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SavedFilterOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_filter_api_filters__filter_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        filter_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_filter_api_filters__filter_id__patch: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        filter_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SavedFilterPatch'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SavedFilterOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
   health_api_health_get: {
     parameters: {
       query?: never;

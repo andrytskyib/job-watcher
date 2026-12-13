@@ -8,7 +8,7 @@ export type SourceKind = (typeof SOURCES)[number];
 export type Status = (typeof STATUSES)[number];
 export type Sort = 'date' | '-date' | 'salary' | '-salary';
 
-/** Mirrors backend `VacancyFilters`; also stored as SavedFilter.criteria. */
+/** Mirrors backend `VacancyFilters`. */
 export interface VacancyFilters {
   q?: string;
   include?: string[];
@@ -69,13 +69,6 @@ export interface Page<T> {
   page_size: number;
 }
 
-export interface SavedFilter {
-  id: number;
-  name: string;
-  criteria: VacancyFilters;
-  notify: boolean;
-}
-
 /** Drops empty values so they don't end up as `?q=` in requests and URLs. */
 export function compact<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(
@@ -96,17 +89,5 @@ export class ApiService {
 
   updateVacancy(id: number, patch: { status?: Status; notes?: string }): Observable<Vacancy> {
     return this.http.patch<Vacancy>(`/api/vacancies/${id}`, patch);
-  }
-
-  listFilters(): Observable<SavedFilter[]> {
-    return this.http.get<SavedFilter[]>('/api/filters');
-  }
-
-  createFilter(f: Omit<SavedFilter, 'id'>): Observable<SavedFilter> {
-    return this.http.post<SavedFilter>('/api/filters', f);
-  }
-
-  deleteFilter(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/filters/${id}`);
   }
 }

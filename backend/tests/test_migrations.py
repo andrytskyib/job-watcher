@@ -13,6 +13,7 @@ from app.config import settings
 from app.filters.profile import FilterProfile, KeywordRule, WorkFormatPrefs
 
 BEFORE = "dbefcfdb4289"  # last revision before the ADR 0005 schema
+COPIED = "70bda7258306"  # saved_filters copied into filter_profiles, not yet dropped
 ALEMBIC_DIR = Path(__file__).parents[1] / "alembic"
 
 
@@ -140,7 +141,7 @@ def test_saved_filters_copied_into_filter_profiles(engine: sa.Engine, cfg: Confi
                 {"i": 3, "n": "Not remote", "c": json.dumps({"remote": False}), "t": 0},
             ],
         )
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, COPIED)
     rows = _rows(engine, "SELECT name, profile, notify, is_active FROM filter_profiles ORDER BY id")
     assert [(r.name, r.notify, r.is_active) for r in rows] == [
         ("Angular remote", 1, 0),
@@ -163,8 +164,16 @@ def test_saved_filters_copied_into_filter_profiles(engine: sa.Engine, cfg: Confi
     # Nothing configured: every filter unset, so nothing is hidden.
     for blank in (empty, not_remote):
         assert FilterProfile.model_validate(blank) == FilterProfile(name=blank["name"])
-    # saved_filters is untouched (dropped in #16); downgrade removes only the new tables.
+    # saved_filters is untouched here (dropped by the next revision); downgrade removes only
+    # the new tables.
     assert len(_rows(engine, "SELECT id FROM saved_filters")) == 3
     command.downgrade(cfg, BEFORE)
     assert len(_rows(engine, "SELECT id FROM saved_filters")) == 3
     assert not {"filter_profiles", "filter_decisions"} & set(sa.inspect(engine).get_table_names())
+
+
+def test_saved_filters_dropped(engine: sa.Engine, cfg: Config) -> None:
+    command.upgrade(cfg, "head")
+    assert "saved_filters" not in sa.inspect(engine).get_table_names()
+    command.downgrade(cfg, COPIED)  # recreated empty: profiles -> criteria loses data
+    assert _rows(engine, "SELECT id FROM saved_filters") == []

@@ -136,36 +136,3 @@
 <button mat-stroked-button (click)="store.replaceFilters({})">
   <mat-icon>filter_alt_off</mat-icon> Reset filters
 </button>
-
-<h3>Saved filters</h3>
-@if (store.savedFilters.error()) {
-  <p class="error">Could not load saved filters.</p>
-} @else if (store.savedFilters.value()?.length) {
-  <div class="row">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Apply saved filter</mat-label>
-      <mat-select #saved (selectionChange)="apply($event.value)">
-        @for (f of store.savedFilters.value(); track f.id) {
-          <mat-option [value]="f">{{ f.name }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-    <button
-      mat-icon-button
-      aria-label="Delete selected saved filter"
-      [disabled]="!saved.value"
-      (click)="store.deleteFilter(saved.value.id); saved.value = undefined"
-    >
-      <mat-icon>delete</mat-icon>
-    </button>
-  </div>
-}
-<div class="row">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Name for current filters</mat-label>
-    <input matInput #name (keyup.enter)="save(name)" />
-  </mat-form-field>
-  <button mat-icon-button aria-label="Save current filters" (click)="save(name)">
-    <mat-icon>bookmark_add</mat-icon>
-  </button>
-</div>

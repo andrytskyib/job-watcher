@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import filters, profiles, runs, vacancies
+from app.api import profiles, runs, vacancies
 from app.config import settings
 from app.services import scheduler
 
@@ -35,7 +35,6 @@ app.add_middleware(
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 app.include_router(vacancies.router)
-app.include_router(filters.router)
 app.include_router(profiles.router)
 app.include_router(runs.router)
 

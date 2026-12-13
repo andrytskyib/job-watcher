@@ -112,15 +112,6 @@ class Source(Base):
         return check_scraper_name(value)
 
 
-class SavedFilter(Base):
-    __tablename__ = "saved_filters"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100))
-    criteria: Mapped[dict[str, Any]] = mapped_column(default=dict)
-    notify: Mapped[bool] = mapped_column(default=False)
-
-
 class FilterProfileRow(Base):
     """A stored `app.filters.profile.FilterProfile` (named *Row* to avoid the clash)."""
 

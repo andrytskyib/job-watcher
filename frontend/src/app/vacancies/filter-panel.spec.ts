@@ -21,7 +21,6 @@ describe('FilterPanel', () => {
     const fixture = TestBed.createComponent(FilterPanel);
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/filters').flush([]);
     http.expectOne((r) => r.url === '/api/vacancies').flush({ items: [], total: 0 });
     await fixture.whenStable();
     return { fixture, router, el: fixture.nativeElement as HTMLElement };

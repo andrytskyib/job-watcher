@@ -23,7 +23,6 @@ async function setup(url = '/') {
   const store = TestBed.inject(VacanciesStore);
   const http = TestBed.inject(HttpTestingController);
   TestBed.tick();
-  http.expectOne('/api/filters').flush([]);
   return { store, http, router };
 }
 
@@ -84,16 +83,5 @@ describe('VacanciesStore', () => {
     await done;
     expect(store.items().map((v) => v.id)).toEqual([2]);
     expect(store.total()).toBe(1);
-  });
-
-  it('saving a filter stores criteria without paging and sort', async () => {
-    const { store, http } = await setup('/?q=py&page=2&sort=salary&page_size=50');
-    const done = store.saveCurrentFilter('Py');
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/filters');
-    expect(req.request.body).toEqual({ name: 'Py', criteria: { q: 'py' }, notify: false });
-    req.flush({ id: 1, ...req.request.body });
-    await done;
-    TestBed.tick();
-    http.expectOne('/api/filters').flush([]);
   });
 });

@@ -42,7 +42,6 @@ describe('VacanciesPage', () => {
     const fixture = TestBed.createComponent(VacanciesPage);
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/filters').flush([]);
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
       await fixture.whenStable();

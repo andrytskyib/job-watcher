@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { SOURCES, STATUSES, SavedFilter } from '../api.service';
+import { SOURCES, STATUSES } from '../api.service';
 import { VacanciesStore } from './vacancies.store';
 
 const csv = (s: string) =>
@@ -42,10 +42,6 @@ const csv = (s: string) =>
     mat-slide-toggle {
       margin: 4px 0 12px;
     }
-    h3 {
-      margin: 16px 0 8px;
-      font: var(--mat-sys-title-small);
-    }
   `,
 })
 export class FilterPanel {
@@ -64,16 +60,5 @@ export class FilterPanel {
 
   protected num(s: string): number | undefined {
     return s === '' ? undefined : Math.max(0, +s);
-  }
-
-  protected apply(f: SavedFilter | undefined): void {
-    if (f) this.store.replaceFilters(f.criteria);
-  }
-
-  protected save(input: HTMLInputElement): void {
-    const name = input.value.trim();
-    if (!name) return;
-    void this.store.saveCurrentFilter(name);
-    input.value = '';
   }
 }

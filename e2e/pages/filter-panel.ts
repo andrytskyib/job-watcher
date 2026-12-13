@@ -13,10 +13,6 @@ export class FilterPanel {
   readonly status: Locator;
   readonly remoteOnly: Locator;
   readonly reset: Locator;
-  readonly savedName: Locator;
-  readonly saveCurrent: Locator;
-  readonly applySaved: Locator;
-  readonly deleteSaved: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByTestId('filters');
@@ -30,10 +26,6 @@ export class FilterPanel {
     this.status = this.root.getByRole('combobox', { name: 'Status' });
     this.remoteOnly = this.root.getByRole('switch', { name: 'Remote only' });
     this.reset = this.root.getByRole('button', { name: 'Reset filters' });
-    this.savedName = this.root.getByLabel('Name for current filters');
-    this.saveCurrent = this.root.getByRole('button', { name: 'Save current filters' });
-    this.applySaved = this.root.getByRole('combobox', { name: 'Apply saved filter' });
-    this.deleteSaved = this.root.getByRole('button', { name: 'Delete selected saved filter' });
   }
 
   /** Expand the panel if it is collapsed (mobile). */
@@ -70,15 +62,5 @@ export class FilterPanel {
     for (const name of options) await this.page.getByRole('option', { name, exact: true }).click();
     await this.page.keyboard.press('Escape');
     await expect(this.page.getByRole('listbox')).toBeHidden();
-  }
-
-  async saveAs(name: string): Promise<void> {
-    await this.fillText(this.savedName, name);
-    await expect(this.page.getByText(`Saved filter "${name}"`)).toBeVisible();
-  }
-
-  async applySavedFilter(name: string): Promise<void> {
-    await this.openSelect(this.applySaved);
-    await this.page.getByRole('option', { name, exact: true }).click();
   }
 }

@@ -80,7 +80,11 @@ Named `FilterProfileRow` so it doesn't clash with the pydantic `FilterProfile`.
 
 Migration `70bda7258306` copied every `saved_filters` row here (inactive), mapped as in
 `docs/UI_DESIGN.md` *Retired and changed params*. `q`, `sources`, `status` and
-`show_duplicates` have no `FilterProfile` field and were dropped.
+`show_duplicates` have no `FilterProfile` field and were dropped. `a7c3e1f05b2d` then dropped
+`saved_filters` (#16); its downgrade recreates the table empty.
+
+Served by `/api/profiles`. At most one row has `is_active`: `PATCH {"is_active": true}` clears
+it on every other row. `name`/`notify` are copied into the `profile` JSON on every write.
 
 ### `filter_decisions` (`FilterDecision`)
 
@@ -95,11 +99,6 @@ The decision trace behind `/explain-vacancy`. One row per (vacancy, profile).
 | results | JSON | list of `{filter, verdict, hard, reason}` (`FilterResult`) |
 | evaluated_at | datetime | default now |
 | profile_version | int | stale when the profile changes → re-evaluate. What it is compared with (a profile version column or a hash of `profile`) is decided in #14; written as `1` until then |
-
-### `saved_filters` (`SavedFilter`)
-
-`id`, `name` str(100), `criteria` JSON (view-filter params), `notify` bool. Kept, with
-`/api/filters`, until #16 moves the UI to `filter_profiles` and drops it.
 
 ### `scrape_runs` (`ScrapeRun`)
 

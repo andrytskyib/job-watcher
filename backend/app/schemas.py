@@ -8,7 +8,7 @@ from app.models import Status, check_scraper_name
 
 
 class VacancyFilters(BaseModel):
-    """Query params for GET /api/vacancies; also the shape of SavedFilter.criteria."""
+    """Query params for GET /api/vacancies."""
 
     q: str | None = None
     include: list[str] = []
@@ -85,23 +85,6 @@ class VacancyUpdate(BaseModel):
     notes: str | None = None
 
 
-class SavedFilterIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    criteria: VacancyFilters = VacancyFilters()
-    notify: bool = False
-
-
-class SavedFilterPatch(BaseModel):
-    name: str | None = Field(None, min_length=1, max_length=100)
-    criteria: VacancyFilters | None = None
-    notify: bool | None = None
-
-
-class SavedFilterOut(SavedFilterIn):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-
-
 class ProfileIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     profile: FilterProfile = FilterProfile()
@@ -116,6 +99,9 @@ class ProfilePatch(BaseModel):
 
 
 class ProfileStats(BaseModel):
+    """From the last pipeline run's stored decisions: a profile edited since then shows its old
+    counts until the next run (staleness via profile_version is #14)."""
+
     matches: int = 0
     filtered_out: int = 0
     new_24h: int = Field(0, description="Matches first seen in the last 24 hours")
