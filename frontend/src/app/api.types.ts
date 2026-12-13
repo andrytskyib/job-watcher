@@ -99,7 +99,8 @@ export interface components {
     DuplicateRef: {
       /** Id */
       id: number;
-      source: components['schemas']['SourceKind'];
+      /** Source */
+      source: string;
       /** Url */
       url: string;
     };
@@ -165,11 +166,6 @@ export interface components {
       notify?: boolean | null;
     };
     /**
-     * SourceKind
-     * @enum {string}
-     */
-    SourceKind: 'dou' | 'djinni' | 'linkedin';
-    /**
      * Status
      * @enum {string}
      */
@@ -226,7 +222,7 @@ export interface components {
        * Sources
        * @default []
        */
-      sources: components['schemas']['SourceKind'][];
+      sources: string[];
       /**
        * Status
        * @default []
@@ -278,7 +274,8 @@ export interface components {
       salary_min: number | null;
       /** Seniority */
       seniority: string | null;
-      source: components['schemas']['SourceKind'];
+      /** Source */
+      source: string;
       status: components['schemas']['Status'];
       /** Tags */
       tags: string[];
@@ -471,7 +468,7 @@ export interface operations {
         q?: string | null;
         include?: string[];
         exclude?: string[];
-        sources?: components['schemas']['SourceKind'][];
+        sources?: string[];
         remote?: boolean | null;
         location?: string | null;
         salary_min?: number | null;

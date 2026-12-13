@@ -1,9 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from app.models import SourceKind, Status
+from app.models import Status, check_scraper_name
 
 
 class VacancyFilters(BaseModel):
@@ -12,7 +12,7 @@ class VacancyFilters(BaseModel):
     q: str | None = None
     include: list[str] = []
     exclude: list[str] = []
-    sources: list[SourceKind] = []
+    sources: list[Annotated[str, AfterValidator(check_scraper_name)]] = []
     remote: bool | None = None
     location: str | None = None
     salary_min: int | None = Field(None, ge=0)
@@ -33,7 +33,7 @@ class VacancyQuery(VacancyFilters):
 class DuplicateRef(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    source: SourceKind
+    source: str
     url: str
 
 
@@ -41,7 +41,7 @@ class VacancyOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    source: SourceKind
+    source: str
     external_id: str
     url: str
     title: str

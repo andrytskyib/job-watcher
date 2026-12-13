@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import get_db, make_engine
 from app.main import app
-from app.models import Base, SourceKind, Vacancy
+from app.models import Base, Vacancy
 from app.services.dedupe import dedupe_key
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -46,7 +46,7 @@ def add(db: Session) -> Callable[..., Vacancy]:
     n = iter(range(10_000))
 
     def _add(title: str = "Python Dev", company: str = "Acme", **kw) -> Vacancy:
-        kw.setdefault("source", SourceKind.dou)
+        kw.setdefault("source", "dou")
         kw.setdefault("external_id", str(next(n)))
         v = Vacancy(
             title=title,

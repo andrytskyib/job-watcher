@@ -93,11 +93,12 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Parse JSON-LD first, join card metadata by id.
 - Pagination `?page=N` exists; MVP reads page 1 only (~11 jobs per page).
 
-## linkedin_email
+## linkedin
 
 - Never scraped ([ADR 0003](decisions/0003-no-linkedin-scraping.md)).
 - Plan: parse LinkedIn job-alert emails via IMAP. Settings in `.env`: `IMAP_HOST`,
   `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_FOLDER`.
 - Disabled by default in `sources.yaml` (`linkedin-alerts`).
-- Stub class `LinkedInEmailScraper` (`name = "linkedin_email"`).
+- Stub class `LinkedInEmailScraper` (`name = "linkedin"`, the `vacancies.source` value; the
+  module stays `linkedin_email.py`).
 - Needs a sanitized email fixture before implementation.

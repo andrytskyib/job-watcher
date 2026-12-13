@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from app.models import SourceKind, Status, utcnow
+from app.models import Status, utcnow
 
 
 def ids(client, **params) -> list[int]:
@@ -22,7 +22,7 @@ def test_text_include_exclude(client, add):
 def test_structured_filters(client, add):
     a = add(
         "A",
-        source=SourceKind.djinni,
+        source="djinni",
         is_remote=True,
         salary_min=3000,
         salary_max=4000,
@@ -34,6 +34,7 @@ def test_structured_filters(client, add):
     assert ids(client) == [a.id, b.id]  # hidden excluded by default
     assert len(ids(client, status=["hidden"])) == 1
     assert ids(client, sources=["djinni"]) == [a.id]
+    assert client.get("/api/vacancies", params={"sources": ["nope"]}).status_code == 422
     assert ids(client, remote=True) == [a.id]
     assert ids(client, salary_min=2000) == [a.id]
     assert ids(client, seniority=["senior"]) == [a.id]
@@ -43,8 +44,8 @@ def test_structured_filters(client, add):
 
 
 def test_duplicates_grouped(client, add):
-    a = add("Python Dev", "Acme", source=SourceKind.dou)
-    b = add("python  dev", "ACME LLC", source=SourceKind.djinni)
+    a = add("Python Dev", "Acme", source="dou")
+    b = add("python  dev", "ACME LLC", source="djinni")
     items = client.get("/api/vacancies").json()["items"]
     assert [i["id"] for i in items] == [a.id]
     assert [d["id"] for d in items[0]["duplicates"]] == [b.id]

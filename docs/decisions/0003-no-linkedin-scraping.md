@@ -13,7 +13,7 @@ account and break constantly.
 
 Never scrape LinkedIn. The sanctioned path is LinkedIn job-alert emails: LinkedIn sends them
 to the user, and we read them over IMAP (`IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD`,
-`IMAP_FOLDER` in `.env`). Implemented as `LinkedInEmailScraper` (`name = "linkedin_email"`),
+`IMAP_FOLDER` in `.env`). Implemented as `LinkedInEmailScraper` (`name = "linkedin"`),
 disabled by default in `config/sources.yaml`.
 
 ## Consequences

@@ -6,7 +6,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import Source, SourceKind, Status, Vacancy, utcnow
+from app.models import Source, Status, Vacancy, utcnow
 from app.services.dedupe import dedupe_key
 
 COMPANIES = ["SoftServe", "EPAM", "GlobalLogic", "Grammarly", "MacPaw", "Preply", "Ajax Systems"]
@@ -34,7 +34,7 @@ def make_vacancies(n: int = 20, seed: int = 42) -> list[Vacancy]:
         published = now - timedelta(hours=rnd.randint(1, 24 * 10))
         out.append(
             Vacancy(
-                source=rnd.choice([SourceKind.dou, SourceKind.djinni]),
+                source=rnd.choice(["dou", "djinni"]),
                 external_id=f"seed-{i}",
                 url=f"https://example.com/jobs/{i}",
                 title=title,
@@ -57,7 +57,7 @@ def make_vacancies(n: int = 20, seed: int = 42) -> list[Vacancy]:
         )
     # Same job on the other source, so the UI shows a grouped duplicate.
     for i, src in enumerate(out[:3]):
-        other = SourceKind.djinni if src.source == SourceKind.dou else SourceKind.dou
+        other = "djinni" if src.source == "dou" else "dou"
         out.append(
             Vacancy(
                 **{
@@ -92,9 +92,9 @@ def main() -> None:
             return
         db.add_all(
             [
-                Source(kind=SourceKind.dou, name="DOU Python", config={"category": "Python"}),
-                Source(kind=SourceKind.djinni, name="Djinni Python", config={"keywords": "python"}),
-                Source(kind=SourceKind.linkedin, name="LinkedIn alerts", enabled=False, config={}),
+                Source(kind="dou", name="DOU Python", config={"category": "Python"}),
+                Source(kind="djinni", name="Djinni Python", config={"keywords": "python"}),
+                Source(kind="linkedin", name="LinkedIn alerts", enabled=False, config={}),
             ]
         )
         vs = make_vacancies()
