@@ -63,7 +63,7 @@
               @if (v.location) {
                 · {{ v.location }}
               }
-              @if (v.is_remote) {
+              @if (v.work_format === 'remote') {
                 <span class="badge">remote</span>
               }
             </mat-card-subtitle>

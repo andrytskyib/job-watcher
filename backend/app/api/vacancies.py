@@ -38,8 +38,12 @@ def filter_conditions(f: VacancyFilters) -> list[ColumnElement[bool]]:
     c += [not_(Vacancy.title.icontains(k, autoescape=True)) for k in f.exclude]
     if f.sources:
         c.append(Vacancy.source.in_(f.sources))
-    if f.remote is not None:
-        c.append(Vacancy.is_remote.is_(f.remote))
+    if f.remote:
+        # Same rows as the old is_remote filter: unknown (null) is dropped, which ADR 0001
+        # flags. Reworked when view filters retire (docs/UI_DESIGN.md, retired params).
+        c.append(Vacancy.work_format == "remote")
+    elif f.remote is False:  # not known to be remote, so unknown (null) stays in
+        c.append(or_(Vacancy.work_format.is_(None), Vacancy.work_format != "remote"))
     if f.location:
         c.append(Vacancy.location.icontains(f.location, autoescape=True))
     if f.salary_min is not None:

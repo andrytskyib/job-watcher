@@ -231,12 +231,16 @@ export interface components {
     };
     /** VacancyOut */
     VacancyOut: {
+      /** Closed At */
+      closed_at: string | null;
       /** Company */
       company: string;
       /** Dedupe Key */
       dedupe_key: string;
       /** Description */
       description: string;
+      /** Description Is Full */
+      description_is_full: boolean;
       /**
        * Duplicates
        * @default []
@@ -244,6 +248,10 @@ export interface components {
       duplicates: components['schemas']['DuplicateRef'][];
       /** Employment Type */
       employment_type: string | null;
+      /** English Level */
+      english_level: string | null;
+      /** Experience Years */
+      experience_years: number | null;
       /** External Id */
       external_id: string;
       /**
@@ -253,8 +261,8 @@ export interface components {
       first_seen_at: string;
       /** Id */
       id: number;
-      /** Is Remote */
-      is_remote: boolean;
+      /** Industry */
+      industry: string | null;
       /**
        * Last Seen At
        * Format: date-time
@@ -262,10 +270,18 @@ export interface components {
       last_seen_at: string;
       /** Location */
       location: string | null;
+      /** Missed Runs */
+      missed_runs: number;
       /** Notes */
       notes: string;
+      /** Provenance */
+      provenance: {
+        [key: string]: string;
+      };
       /** Published At */
       published_at: string | null;
+      /** Reposted From */
+      reposted_from: number | null;
       /** Salary Currency */
       salary_currency: string | null;
       /** Salary Max */
@@ -283,6 +299,8 @@ export interface components {
       title: string;
       /** Url */
       url: string;
+      /** Work Format */
+      work_format: ('remote' | 'hybrid' | 'office') | null;
     };
     /** VacancyPage */
     VacancyPage: {

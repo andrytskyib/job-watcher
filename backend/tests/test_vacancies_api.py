@@ -23,7 +23,7 @@ def test_structured_filters(client, add):
     a = add(
         "A",
         source="djinni",
-        is_remote=True,
+        work_format="remote",
         salary_min=3000,
         salary_max=4000,
         seniority="senior",
@@ -41,6 +41,18 @@ def test_structured_filters(client, add):
     assert ids(client, location="kyi") == [a.id]
     assert ids(client, days=3) == [a.id]
     assert ids(client, exclude_companies=["evil corp"]) == [a.id]
+
+
+def test_remote_filter_uses_work_format(client, add):
+    remote = add("R", company="R", work_format="remote")
+    hybrid = add("H", company="H", work_format="hybrid")
+    unknown = add("U", company="U")
+    assert ids(client, remote=True) == [remote.id]  # as before; ADR 0001 rework pending
+    assert ids(client, remote=False) == [hybrid.id, unknown.id]  # unknown is never dropped
+    item = client.get("/api/vacancies", params={"remote": True}).json()["items"][0]
+    assert item["work_format"] == "remote" and "is_remote" not in item
+    assert item["provenance"] == {} and item["missed_runs"] == 0
+    assert item["description_is_full"] is False and item["reposted_from"] is None
 
 
 def test_duplicates_grouped(client, add):

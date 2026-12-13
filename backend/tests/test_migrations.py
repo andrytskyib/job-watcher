@@ -81,3 +81,28 @@ def test_upgrade_keeps_sources_and_vacancies(engine: sa.Engine, cfg: Config) -> 
     assert _length(engine, "vacancies", "source") == _length(engine, "sources", "kind") == 20
     assert len(_rows(engine, "SELECT id FROM vacancies")) == 3
     assert len(_rows(engine, "SELECT id FROM sources")) == 2
+
+
+def test_is_remote_becomes_work_format_and_back(engine: sa.Engine, cfg: Config) -> None:
+    command.upgrade(cfg, BEFORE)
+    _seed_before(engine)
+    command.upgrade(cfg, "head")
+    # true -> remote; false used to encode "unknown", so it becomes null, never "office".
+    assert _rows(
+        engine,
+        "SELECT id, work_format, provenance, description_is_full, missed_runs, closed_at, "
+        "reposted_from FROM vacancies ORDER BY id",
+    ) == [
+        (1, "remote", "{}", 0, 0, None, None),
+        (2, None, "{}", 0, 0, None, None),
+        (3, None, "{}", 0, 0, None, None),
+    ]
+    with engine.begin() as c:
+        c.execute(sa.text("UPDATE vacancies SET work_format = 'hybrid' WHERE id = 3"))
+    command.downgrade(cfg, BEFORE)
+    assert _rows(engine, "SELECT id, is_remote, title FROM vacancies ORDER BY id") == [
+        (1, 1, "t"),
+        (2, 0, "t"),
+        (3, 0, "t"),
+    ]
+    assert "work_format" not in {c["name"] for c in sa.inspect(engine).get_columns("vacancies")}

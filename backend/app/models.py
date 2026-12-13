@@ -3,7 +3,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Enum, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Enum, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
 # Test hook: app.e2e swaps this to freeze the clock (FAKE_NOW, POST /__test__/clock).
@@ -40,6 +40,12 @@ def check_scraper_name(value: str) -> str:
     return value
 
 
+_CHOICES = {  # None = unknown, always allowed
+    "work_format": {"remote", "hybrid", "office"},
+    "english_level": {"A1", "A2", "B1", "B2", "C1", "C2", "none"},  # none = not required
+}
+
+
 class Vacancy(Base):
     __tablename__ = "vacancies"
     __table_args__ = (UniqueConstraint("source", "external_id"),)
@@ -51,7 +57,7 @@ class Vacancy(Base):
     title: Mapped[str] = mapped_column(String(500))
     company: Mapped[str] = mapped_column(String(300), default="")
     location: Mapped[str | None] = mapped_column(String(300))
-    is_remote: Mapped[bool] = mapped_column(default=False)
+    work_format: Mapped[str | None] = mapped_column(String(10))  # remote/hybrid/office, null
     employment_type: Mapped[str | None] = mapped_column(String(50))
     seniority: Mapped[str | None] = mapped_column(String(50))
     salary_min: Mapped[int | None]
@@ -65,10 +71,28 @@ class Vacancy(Base):
     status: Mapped[Status] = mapped_column(_enum(Status), default=Status.new, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str] = mapped_column(String(800), index=True)
+    # Enrichment: per-field provenance ("explicit" | "parsed" | "unknown") and derived facts.
+    provenance: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    experience_years: Mapped[float | None]
+    english_level: Mapped[str | None] = mapped_column(String(10))  # A1..C2, or "none"
+    industry: Mapped[str | None] = mapped_column(String(100))
+    description_is_full: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Lifecycle: closed after missing from 2+ runs; a repost links to its original.
+    closed_at: Mapped[datetime | None]
+    missed_runs: Mapped[int] = mapped_column(default=0, server_default="0")
+    reposted_from: Mapped[int | None] = mapped_column(
+        ForeignKey("vacancies.id", ondelete="SET NULL")
+    )
 
     @validates("source")
     def _check_source(self, _key: str, value: str) -> str:
         return check_scraper_name(value)
+
+    @validates("work_format", "english_level")
+    def _check_choice(self, key: str, value: str | None) -> str | None:
+        if value is not None and value not in _CHOICES[key]:
+            raise ValueError(f"invalid {key} {value!r}; expected one of {sorted(_CHOICES[key])}")
+        return value
 
 
 class Source(Base):

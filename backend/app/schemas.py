@@ -47,7 +47,7 @@ class VacancyOut(BaseModel):
     title: str
     company: str
     location: str | None
-    is_remote: bool
+    work_format: Literal["remote", "hybrid", "office"] | None  # None = unknown
     employment_type: str | None
     seniority: str | None
     salary_min: int | None
@@ -61,6 +61,14 @@ class VacancyOut(BaseModel):
     status: Status
     notes: str
     dedupe_key: str
+    provenance: dict[str, str]
+    experience_years: float | None
+    english_level: str | None
+    industry: str | None
+    description_is_full: bool
+    closed_at: datetime | None
+    missed_runs: int
+    reposted_from: int | None
     duplicates: list[DuplicateRef] = []
 
 

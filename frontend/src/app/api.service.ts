@@ -45,7 +45,7 @@ export interface Vacancy {
   title: string;
   company: string;
   location: string | null;
-  is_remote: boolean;
+  work_format: 'remote' | 'hybrid' | 'office' | null;
   employment_type: string | null;
   seniority: string | null;
   salary_min: number | null;
