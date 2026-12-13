@@ -45,12 +45,19 @@ if [ "$MODE" = all ]; then
 elif any_changed '^frontend/src/'; then
   # --include takes changed files (a source file pulls in its own spec) plus specs importing
   # them; coverage is limited to the changed sources, so angular.json's 75% applies to them.
+  # A source with no spec of its own and no spec importing it adds no --include (ng test fails
+  # on one that matches no tests), only --coverage-include. If no --include is left, the whole
+  # suite runs, so an untested file shows 0% and fails the threshold (type-only files: 0/0).
   inc=(); cov=()
   while read -r f; do
     [ -z "$f" ] && continue
-    rel=${f#frontend/}; stem=$(basename "${rel%.*}"); src=${rel%.html}.ts
-    inc+=(--include "${src#src/}")  # a template maps to its component
-    case "$rel" in *.spec.ts) ;; *) [ -f "frontend/$src" ] && cov+=(--coverage-include "$src") ;; esac
+    rel=${f#frontend/}; stem=$(basename "${rel%.*}"); src=${rel%.html}; src=${src%.ts}.ts
+    case "$rel" in
+      *.spec.ts) inc+=(--include "${src#src/}") ;;
+      *)  # a template maps to its component
+        if [ -f "frontend/${src%.ts}.spec.ts" ]; then inc+=(--include "${src#src/}"); fi
+        if [ -f "frontend/$src" ]; then cov+=(--coverage-include "$src"); fi ;;
+    esac
     while read -r s; do inc+=(--include "${s#src/}"); done < <(cd frontend && grep -rlE "/${stem}'" src --include='*.spec.ts' || true)
   done < <(changed_matching '^frontend/src/.*\.(ts|html)$')
   (cd frontend && npx --no-install ng test --watch=false --coverage ${inc[@]+"${inc[@]}"} ${cov[@]+"${cov[@]}"})

@@ -115,3 +115,40 @@ def test_hygiene_flags_staged_problems(repo: Path) -> None:
     assert r.returncode == 1
     for needle in ["debug leftover", "merge-conflict", "secret-like", "final newline", "focused"]:
         assert needle in r.stderr, needle
+
+
+def test_unit_gate_frontend_includes(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Regression: a changed .ts became `x.ts.ts`, and a spec-less file made ng test fail."""
+    app = repo / "frontend/src/app"
+    app.mkdir(parents=True)
+    for name in ["api.types.ts", "a.ts", "a.html", "a.spec.ts", "b.ts"]:
+        (app / name).write_text("export {};\n")
+    (app / "c.spec.ts").write_text("import { b } from './b';\n")
+    bin_dir = tmp_path_factory.mktemp("bin")
+    log = bin_dir / "npx.log"
+    npx = bin_dir / "npx"  # fake: records its args, writes the coverage file unit.sh copies
+    npx.write_text(
+        f'#!/bin/sh\necho "$@" > "{log}"\n'
+        "mkdir -p coverage/frontend && touch coverage/frontend/cobertura-coverage.xml\n"
+    )
+    npx.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(repo)}
+
+    def ng_args(*files: str) -> str:
+        subprocess.run(["git", "reset", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", *(f"frontend/src/app/{f}" for f in files)], cwd=repo)
+        r = subprocess.run(
+            ["bash", str(GATES / "unit.sh")], cwd=repo, env=env, capture_output=True, text=True
+        )
+        assert r.returncode == 0, r.stderr
+        return log.read_text().strip()
+
+    # No spec covers it: the whole suite runs with coverage on the file, so 0% fails there.
+    assert ng_args("api.types.ts").endswith(
+        "ng test --watch=false --coverage --coverage-include src/app/api.types.ts"
+    )
+    # Own spec; a template maps to its component; a spec importing the file; a staged spec.
+    assert "--include app/a.ts --coverage-include src/app/a.ts" in ng_args("a.ts")
+    assert "--include app/a.ts --coverage-include src/app/a.ts" in ng_args("a.html")
+    assert "--include app/c.spec.ts --coverage-include src/app/b.ts" in ng_args("b.ts")
+    assert ng_args("a.spec.ts").endswith("--coverage --include app/a.spec.ts")
