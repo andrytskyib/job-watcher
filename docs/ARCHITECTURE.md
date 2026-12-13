@@ -14,7 +14,7 @@ See [FILTERS.md](FILTERS.md) and [ADR 0001](decisions/0001-unknown-means-keep.md
 |---|---|
 | Frontend | Angular 22 (standalone components, signals), Angular Material, Vitest |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite |
-| Scheduling | APScheduler, in-process |
+| Scheduling | asyncio task in the FastAPI lifespan, in-process |
 | Scraping | httpx, selectolax (HTML), feedparser (RSS) |
 | Tooling | uv, ruff, mypy, pytest |
 
@@ -39,8 +39,17 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 
 ### Stages
 
-- **Scheduler**: interval from `config/sources.yaml` (`defaults.interval_minutes`, default 60)
-  plus random jitter `0..jitter_minutes`; per-source `interval_minutes` overrides the default.
+- **Scheduler** (`app/services/scheduler.py`): interval from `config/sources.yaml`
+  (`defaults.interval_minutes`, default 60) plus random jitter `0..jitter_minutes`; per-source
+  `interval_minutes` overrides the default. Only enabled sources are scheduled. A source is
+  first due at `max(last_run_at + interval, now) + jitter` (`now + jitter` if it never ran),
+  so a restart or `--reload` never scrapes at once, even when overdue. Every due source runs in one `run_once` call;
+  each is then rescheduled from the run's finish time. Runs never overlap within the server
+  process: the scheduler and the API share a busy guard (`run_sources`; `app.cli` runs in
+  another process are not guarded); a scheduled run that finds one going retries in
+  60 s. A failed run is logged and the loop goes on. A manual run pushes its sources' next
+  scheduled run back. The schedule is built at startup: changes to intervals or `enabled`
+  flags in `sources.yaml` take effect on restart. Off in `APP_ENV=e2e` (tests trigger runs).
 - **Scrapers** (`app/scrapers/`): `BaseScraper.parse(raw, params)` is pure (page text in,
   `VacancyDTO` list out). `fetch` goes through an injected `Fetcher`. `app/fetchers.py`:
   `PoliteFetcher` (robots.txt per host and per same-host redirect hop, clear User-Agent, ≥2 s

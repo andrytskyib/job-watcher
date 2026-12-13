@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import settings
 
@@ -22,14 +22,14 @@ class SourceConfig(BaseModel):
     scraper: str  # BaseScraper subclass name
     base_url: str
     params: dict[str, Any] = {}  # source-side filtering: broad category ONLY
-    interval_minutes: int | None = None  # None = defaults.interval_minutes
+    interval_minutes: int | None = Field(None, ge=1)  # None = defaults.interval_minutes
     rate_limit: RateLimit | None = None  # None = defaults.rate_limit
     fixture: str | None = None  # path under backend/tests/fixtures/
 
 
 class Defaults(BaseModel):
-    interval_minutes: int = 60
-    jitter_minutes: int = 5
+    interval_minutes: int = Field(60, ge=1)
+    jitter_minutes: int = Field(5, ge=0)
     user_agent: str
     rate_limit: RateLimit = RateLimit()
 

@@ -5,7 +5,7 @@
 - /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
 - Optional SPA serving of the Angular build (settings.frontend_dist), same origin as the API.
 
-The scheduler (not built yet) must stay OFF in e2e mode: tests trigger runs explicitly.
+The scheduler is OFF in e2e mode (main.py's lifespan skips it): tests trigger runs explicitly.
 """
 
 import json
