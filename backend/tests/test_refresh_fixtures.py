@@ -3,7 +3,8 @@
 import httpx
 import pytest
 
-from scripts.refresh_fixtures import fetch, robots_allows
+from app.fetchers import robots_allows
+from scripts.refresh_fixtures import fetch
 
 UA = "JobWatcher/0.1 (personal, non-commercial job monitor)"
 URL = "https://example.com/jobs?x=1"

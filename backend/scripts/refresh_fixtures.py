@@ -10,13 +10,13 @@ import argparse
 import re
 import sys
 import time
-import urllib.robotparser
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
+from app.fetchers import robots_allows
 from app.sources_config import load_sources
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
@@ -41,15 +41,6 @@ def sanitize_rss(xml: str, max_items: int = RSS_MAX_ITEMS) -> str:
     items = re.findall(r"<item>.*?</item>", xml, flags=re.S)
     head = xml[: xml.find("<item>")] if items else xml
     return head + "".join(items[:max_items]) + "</channel></rss>\n"
-
-
-def robots_allows(robots_txt: str | None, url: str, user_agent: str) -> bool:
-    """None = robots.txt is absent (404): everything is allowed, as urllib's parser does."""
-    if robots_txt is None:
-        return True
-    robots = urllib.robotparser.RobotFileParser()
-    robots.parse(robots_txt.splitlines())
-    return robots.can_fetch(user_agent, url)
 
 
 def fetch(url: str, user_agent: str, client: httpx.Client | None = None, delay: float = 2) -> str:
