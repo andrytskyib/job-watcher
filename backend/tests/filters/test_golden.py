@@ -68,11 +68,10 @@ def test_case_is_well_formed(case):
         assert f in FilterName.__members__
 
 
-# ---- the spec itself: xfail until the engine is implemented ----
+# ---- the spec itself ----
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
-@pytest.mark.xfail(raises=NotImplementedError, reason="filter engine not implemented yet")
 def test_golden(case):
     profile, vacancy = build(case)
     # ponytail: first_seen_at isn't a DTO field; pass it via published_at fallback until the

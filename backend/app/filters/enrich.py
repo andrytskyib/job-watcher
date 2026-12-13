@@ -60,7 +60,7 @@ def _rx(body: str) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
 
 
-def _clean(text: str) -> str:
+def clean_text(text: str) -> str:
     """Cap the length and collapse whitespace runs (one newline or one space): every text
     regex below may then assume single separators, which keeps them linear."""
     return re.sub(r"\s+", lambda m: "\n" if "\n" in m[0] else " ", text[:_MAX_TEXT]).strip()
@@ -97,7 +97,7 @@ _SYNONYMS["ts"] = _SYNONYMS["typescript"]
 
 
 @lru_cache(maxsize=1024)
-def _token_re(keyword: str) -> re.Pattern[str]:
+def token_re(keyword: str) -> re.Pattern[str]:
     kw = keyword.strip().casefold()
     if kw in _SYNONYMS:
         return _rx(_SYNONYMS[kw])
@@ -111,7 +111,7 @@ def has_token(text: str, keyword: str) -> bool:
     """Whole-token, case-insensitive match with synonyms; a trailing `*` makes a stem."""
     if not keyword.strip().rstrip("*").strip():
         return False
-    return _token_re(keyword).search(text) is not None
+    return token_re(keyword).search(text) is not None
 
 
 # ---- work format and remote regions
@@ -160,7 +160,7 @@ _CANDIDATE = _rx(r"you|candidates?|applicants?|must|should|need to|only|required
 _ORG = _rx(r"we|our|us|company|hq|headquarters|offices?|team|business|ми|наш\w*|компані\w*")
 
 
-def _regions_in(text: str) -> list[str]:
+def regions_in(text: str) -> list[str]:
     return [name for name, rx in _REGION_RES.items() if rx.search(text)]
 
 
@@ -171,7 +171,7 @@ def _restricted_regions(text: str) -> list[str]:
             subject = _last_words(text, m.start())
             if not _CANDIDATE.search(subject) or _ORG.search(subject):
                 continue
-        found += [r for r in _regions_in(m["a"] or m["b"]) if r not in found]
+        found += [r for r in regions_in(m["a"] or m["b"]) if r not in found]
     return found
 
 
@@ -366,8 +366,8 @@ def _employment(text: str) -> set[EmploymentType]:
 
 
 def enrich(v: VacancyDTO) -> Enriched:
-    title, desc, location = _clean(v.title), _clean(v.description), _clean(v.location or "")
-    tags = _clean(" ".join(v.tags))
+    title, desc = clean_text(v.title), clean_text(v.description)
+    location, tags = clean_text(v.location or ""), clean_text(" ".join(v.tags))
     title_desc = f"{title}\n{desc}"
     everything = f"{title}\n{location}\n{desc}\n{tags}"
     e = Enriched()
@@ -378,7 +378,7 @@ def enrich(v: VacancyDTO) -> Enriched:
     elif fmt := next((f for f, rx in _FORMATS if rx.search(everything)), None):
         e.work_format, prov["work_format"] = fmt, "parsed"
 
-    explicit_regions = _regions_in(location)
+    explicit_regions = regions_in(location)
     parsed_regions = [r for r in _restricted_regions(title_desc) if r not in explicit_regions]
     e.remote_regions = explicit_regions + parsed_regions
     if explicit_regions:
@@ -391,22 +391,27 @@ def enrich(v: VacancyDTO) -> Enriched:
     elif levels := _levels(title):
         e.seniority_levels, prov["seniority_levels"] = levels, "parsed"
 
+    # An implausible explicit number is treated as missing, with no text fallback: the source
+    # did state something, we just can't trust it.
     if v.experience_years is not None:
-        e.min_years, prov["min_years"] = v.experience_years, "explicit"
+        if math.isfinite(v.experience_years) and 0 <= v.experience_years <= _MAX_YEARS:
+            e.min_years, prov["min_years"] = v.experience_years, "explicit"
     elif (years := _min_years(title_desc)) is not None:
         e.min_years, prov["min_years"] = years, "parsed"
 
-    if v.salary_min is not None or v.salary_max is not None:
-        e.salary_min, e.salary_max = v.salary_min, v.salary_max
-        e.salary_currency = v.salary_currency.strip().upper() if v.salary_currency else None
-        e.salary_period, prov["salary"] = v.salary_period or "month", "explicit"
+    explicit_pay = [x for x in (v.salary_min, v.salary_max) if x is not None]
+    if explicit_pay:
+        if all(0 <= x <= _MAX_AMOUNT for x in explicit_pay):
+            e.salary_min, e.salary_max = v.salary_min, v.salary_max
+            e.salary_currency = v.salary_currency.strip().upper() if v.salary_currency else None
+            e.salary_period, prov["salary"] = v.salary_period or "month", "explicit"
     elif sal := _text_salary(title, title=True) or _text_salary(desc):
         e.salary_min, e.salary_max, e.salary_currency, e.salary_period, e.salary_gross = sal
         prov["salary"] = "parsed"
 
     if v.english_level and v.english_level.strip().casefold() == "none":
         e.english_level, prov["english_level"] = "none", "explicit"
-    elif v.english_level and (lvl := _lowest_english(f"English: {_clean(v.english_level)}")):
+    elif v.english_level and (lvl := _lowest_english(f"English: {clean_text(v.english_level)}")):
         e.english_level, prov["english_level"] = lvl, "explicit"
     elif lvl := _text_english(title_desc):
         e.english_level, prov["english_level"] = lvl, "parsed"

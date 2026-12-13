@@ -154,6 +154,15 @@ cases:
     expected_result: kept
     expected_reasons: { work_format: MATCH }
 
+  - id: wf-office-country-only
+    note: Core rule - a country is not a city. "Ukraine" vs my Kyiv is unknown, not a mismatch.
+    profile:
+      work_format: { remote_ok: false, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] }
+    vacancy: { location: Ukraine, work_format: office }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
   # ---------------------------------------------------------------- salary
   - id: sal-missing
     profile: { salary: { min: 3000 } }
@@ -459,6 +468,39 @@ cases:
     expected_result: dropped
     expected_reasons: { category: MISMATCH }
 
+  - id: cat-other-is-unknown
+    note: Core rule - an unrecognised category ("Other") is not explicitly something else.
+    profile: { categories: [frontend] }
+    vacancy: { title: Software Engineer, category: Other, description: Build internal tools. }
+    expected_result: kept
+    expected_reasons: { category: UNKNOWN }
+
+  - id: cat-compound-alias
+    note: A compound source category matches when any part maps to a selected category.
+    profile: { categories: [frontend] }
+    vacancy:
+      {
+        title: Software Engineer,
+        category: JavaScript / Front-End,
+        description: Build internal tools.,
+      }
+    expected_result: kept
+    expected_reasons: { category: MATCH }
+
+  - id: cat-js-overlaps-frontend
+    note: Core rule - JavaScript overlaps frontend; without a confirming stack it is unknown, not other.
+    profile: { categories: [frontend] }
+    vacancy: { title: Software Engineer, category: JavaScript, description: Build internal tools. }
+    expected_result: kept
+    expected_reasons: { category: UNKNOWN }
+
+  - id: cat-fullstack-overlaps-frontend
+    note: Core rule - fullstack overlaps frontend; unconfirmed overlap is unknown, not a mismatch.
+    profile: { categories: [frontend] }
+    vacancy: { title: Software Engineer, category: Fullstack, description: Build internal tools. }
+    expected_result: kept
+    expected_reasons: { category: UNKNOWN }
+
   # ---------------------------------------------------------------- exclude keywords
   - id: ex-in-description
     profile: { exclude_keywords: [gambling, betting] }
@@ -608,6 +650,27 @@ cases:
     expected_result: kept
     expected_reasons: { relocation: MATCH }
 
+  - id: rel-not-required
+    note: Core rule - a negated requirement is not a requirement.
+    profile: { accept_relocation: false }
+    vacancy: { description: Relocation is not required. }
+    expected_result: kept
+    expected_reasons: { relocation: MATCH }
+
+  - id: rel-no-relocation-required
+    note: Core rule - "no relocation required" is a negation, not a requirement.
+    profile: { accept_relocation: false }
+    vacancy: { description: 'Remote, no relocation required.' }
+    expected_result: kept
+    expected_reasons: { relocation: MATCH }
+
+  - id: rel-isnt-required
+    note: Core rule - a negated requirement (contraction) is not a requirement.
+    profile: { accept_relocation: false }
+    vacancy: { description: Relocation isn't required. }
+    expected_result: kept
+    expected_reasons: { relocation: MATCH }
+
   # ---------------------------------------------------------------- timezone
   - id: tz-pst-no-overlap
     note: 9-17 PST = 19-03 Kyiv; my hours 9-18 Kyiv -> 0 h overlap < 4.
@@ -633,6 +696,20 @@ cases:
     note: Exclusion-type filter - no stated hours means MATCH (see FILTERS.md Decisions #1).
     profile: { timezone: { tz: Europe/Kyiv } }
     vacancy: {}
+    expected_result: kept
+    expected_reasons: { timezone: MATCH }
+
+  - id: tz-clients-zone-not-a-requirement
+    note: Core rule - where the clients are is not my working time zone.
+    profile: { timezone: { tz: Europe/Kyiv, work_hours: [9, 18], min_overlap_hours: 4 } }
+    vacancy: { description: We work with clients in EST. }
+    expected_result: kept
+    expected_reasons: { timezone: MATCH }
+
+  - id: tz-no-overlap-required
+    note: Core rule - a negated working-time cue states no requirement.
+    profile: { timezone: { tz: Europe/Kyiv, work_hours: [9, 18], min_overlap_hours: 4 } }
+    vacancy: { description: No overlap with PST required. }
     expected_result: kept
     expected_reasons: { timezone: MATCH }
 
@@ -669,6 +746,27 @@ cases:
   - id: dom-none-detected
     profile: { excluded_domains: [gambling] }
     vacancy: { industry: saas }
+    expected_result: kept
+    expected_reasons: { domain: MATCH }
+
+  - id: dom-negated-gambling
+    note: Core rule - a negated domain ("No gambling") is not that domain.
+    profile: { excluded_domains: [gambling] }
+    vacancy: { description: No gambling or betting projects. }
+    expected_result: kept
+    expected_reasons: { domain: MATCH }
+
+  - id: dom-web-crypto-api
+    note: Core rule - cryptography libraries are not the crypto domain.
+    profile: { excluded_domains: [crypto] }
+    vacancy: { description: Encrypt data with the Web Crypto API and crypto-js. }
+    expected_result: kept
+    expected_reasons: { domain: MATCH }
+
+  - id: dom-negated-dont
+    note: Core rule - a negated domain (contraction "don't") is not that domain.
+    profile: { excluded_domains: [gambling] }
+    vacancy: { description: We don't work with gambling or betting. }
     expected_result: kept
     expected_reasons: { domain: MATCH }
 

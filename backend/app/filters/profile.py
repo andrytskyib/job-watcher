@@ -5,7 +5,7 @@ Missing or unknown data is never a reason to drop.
 """
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -53,17 +53,21 @@ class WorkFormatPrefs(BaseModel):
     my_country: str | None = None  # for "remote, US only" style restrictions
 
 
+MAX_SALARY = 10_000_000
+Hour = Annotated[int, Field(ge=0, le=24)]
+
+
 class SalaryPrefs(BaseModel):
-    min: int
-    max: int | None = None
+    min: int = Field(ge=0, le=MAX_SALARY)
+    max: int | None = Field(None, ge=0, le=MAX_SALARY)
     currency: str = "USD"
     period: Literal["hour", "month", "year"] = "month"
 
 
 class TimezonePrefs(BaseModel):
     tz: str = "Europe/Kyiv"
-    work_hours: tuple[int, int] = (9, 18)  # local hours
-    min_overlap_hours: int = 4
+    work_hours: tuple[Hour, Hour] = (9, 18)  # local hours
+    min_overlap_hours: int = Field(4, ge=0, le=24)
 
 
 class FilterProfile(BaseModel):

@@ -278,6 +278,25 @@ def test_huge_numbers_are_ignored() -> None:
     assert enrich(vac(description="99 years experience")).min_years is None
 
 
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"salary_min": 10**400, "description": "Salary $4000"},
+        {"salary_max": -1, "description": "Salary $4000"},
+        {"salary_min": 3000, "salary_max": 10**12},
+    ],
+)
+def test_implausible_explicit_salary_is_missing(kw: dict[str, Any]) -> None:
+    e = enrich(vac(**kw))  # no text fallback either
+    assert (e.salary_min, e.salary_max, e.provenance["salary"]) == (None, None, "unknown")
+
+
+@pytest.mark.parametrize("years", [float("nan"), float("inf"), -1.0, 51.0, 1e300])
+def test_implausible_explicit_years_are_missing(years: float) -> None:
+    e = enrich(vac(experience_years=years, description="3+ years of experience"))
+    assert (e.min_years, e.provenance["min_years"]) == (None, "unknown")
+
+
 def test_long_whitespace_is_linear() -> None:
     text = "a" + " " * 100_000 + "x"
     start = time.perf_counter()

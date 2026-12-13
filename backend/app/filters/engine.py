@@ -3,16 +3,673 @@
 Contract (docs/FILTERS.md): pure function, no DB, no network. `rates` converts any currency to
 USD (1 unit = rates[cur] USD); `now` is naive UTC, injected for deterministic tests.
 Golden table: tests/filters/golden_cases.yaml. Every rule change adds or updates a row there.
+
+Requirement filters give UNKNOWN without data; exclusion filters need positive evidence and
+give MATCH when nothing is found. Text cues are narrow on purpose: a false positive is a drop.
 """
 
-from datetime import datetime
+import math
+import re
+from collections.abc import Callable
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.filters.profile import Decision, FilterProfile
+from app.filters.enrich import (
+    CEFR,
+    SENIORITY_ORDER,
+    Enriched,
+    _rx,
+    clean_text,
+    enrich,
+    has_token,
+    regions_in,
+    token_re,
+)
+from app.filters.profile import Decision, FilterName, FilterProfile, FilterResult, Verdict
 from app.scrapers.base import VacancyDTO
+
+MATCH, UNKNOWN, MISMATCH = Verdict.MATCH, Verdict.UNKNOWN, Verdict.MISMATCH
+HOURS_PER_MONTH = 160
+
+
+def _r(f: FilterName, verdict: Verdict, reason: str, *, hard: bool = True) -> FilterResult:
+    return FilterResult(filter=f, verdict=verdict, hard=hard, reason=reason)
+
+
+def _clip(s: str, n: int = 120) -> str:
+    """Untrusted text in a reason (UI, trace) stays short."""
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+_NEGATORS = frozenset({"no", "not", "without", "never", "не", "без", "немає", "нет"})
+
+
+_CONTRACTIONS = (
+    (re.compile(r"won['’]t", re.I), "will not"),
+    (re.compile(r"can['’]t", re.I), "can not"),
+    (re.compile(r"n['’]t(?!\w)", re.I), " not"),
+)
+
+
+def _negated(text: str, start: int) -> bool:
+    """A negator within 5 words before `start`, in the same sentence: "No gambling or betting",
+    "we don't work with gambling or betting". Over-negating only ever keeps a vacancy."""
+    before = re.split(r"[.!?;\n]", text[max(0, start - 80) : start])[-1]
+    for rx, repl in _CONTRACTIONS:
+        before = rx.sub(repl, before)
+    return any(w in _NEGATORS for w in re.findall(r"\w+", before.casefold())[-5:])
+
+
+class _V:
+    """Cleaned vacancy text, computed once per evaluation."""
+
+    def __init__(self, v: VacancyDTO, now: datetime, rates: dict[str, float]) -> None:
+        self.dto, self.now, self.rates, self.e = v, now, rates, enrich(v)
+        self.title, self.desc = clean_text(v.title), clean_text(v.description)
+        self.tags, self.company = clean_text(" ".join(v.tags)), clean_text(v.company)
+        self.location = clean_text(v.location or "")
+        self.industry = clean_text(v.industry or "")
+        self.category = clean_text(v.category or "")
+
+    def where(self, keyword: str, fields: tuple[str, ...]) -> str | None:
+        """Name of the first field that contains the keyword (whole token)."""
+        return next((f for f in fields if has_token(getattr(self, f), keyword)), None)
+
+
+_TEXT = ("title", "tags", "desc")
+_FIELD_NAMES = {"desc": "description", "tags": "tags", "title": "title"}
+
+
+# ---- category
+
+_CATEGORY_ALIASES: dict[str, str] = {
+    "front end": "frontend", "front-end": "frontend", "frontend": "frontend",
+    "back end": "backend", "back-end": "backend", "backend": "backend",
+    "fullstack": "fullstack", "full stack": "fullstack", "full-stack": "fullstack",
+    "javascript": "javascript", "js": "javascript", "typescript": "typescript",
+    "node.js": "javascript", "nodejs": "javascript",
+}  # fmt: skip
+# Explicitly something else: only these may MISMATCH. Unrecognised ("Other") → UNKNOWN.
+_OTHER_CATEGORIES = frozenset({
+    "qa", "manual qa", "qa automation", "design", "ui", "ux", "java", ".net", "c#", "c++",
+    "python", "php", "ruby", "go", "golang", "scala", "kotlin", "swift", "rust", "mobile",
+    "ios", "android", "flutter", "devops", "sysadmin", "data", "data science",
+    "data engineering", "big data", "ml", "ai", "pm", "project manager", "product manager",
+    "project management", "product management", "marketing", "sales", "hr", "recruiter",
+    "support", "technical support", "1c", "erp", "sap", "salesforce", "security", "embedded",
+    "gamedev", "unity", "unreal", "ba", "business analyst", "analyst", "seo", "copywriting", "dba",
+})  # fmt: skip
+_DISJOINT = {("backend", "frontend"), ("frontend", "backend")}
+# What counts as "the stack fits a selected category" (title, tags, description).
+_CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "javascript": ("javascript",),
+    "typescript": ("typescript",),
+    "frontend": ("frontend", "front-end", "front end", "angular", "react", "vue", "svelte"),
+    "backend": ("backend", "back-end", "back end", "node.js", "nestjs"),
+    "fullstack": ("fullstack", "full-stack", "full stack"),
+}
+
+
+def _category(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.categories:
+        return None
+    f, shown = FilterName.category, _clip(v.category)
+    parts = [x.strip().casefold() for x in re.split(r"[/,]", v.category) if x.strip()]
+    ours = [a for x in parts if (a := _CATEGORY_ALIASES.get(x))]
+    if hit := next((a for a in ours if a in p.categories), None):
+        return _r(f, MATCH, f"category '{shown}' is {hit}")
+    for cat in p.categories:
+        for kw in _CATEGORY_KEYWORDS[cat]:
+            if field := v.where(kw, _TEXT):
+                return _r(f, MATCH, f"'{kw}' in {_FIELD_NAMES[field]} fits {cat}")
+    # Our categories overlap (JavaScript/TypeScript/Fullstack vs frontend…): unconfirmed, not
+    # other. Only backend vs frontend are disjoint.
+    if any(not all((a, sel) in _DISJOINT for sel in p.categories) for a in ours):
+        return _r(f, UNKNOWN, f"category '{shown}' overlaps, stack not confirmed")
+    if ours or any(x in _OTHER_CATEGORIES for x in parts):
+        selected = ", ".join(p.categories)
+        return _r(f, MISMATCH, f"category '{shown}', no {selected} keyword found")
+    if v.category:
+        return _r(f, UNKNOWN, f"category '{shown}' not recognised")
+    return _r(f, UNKNOWN, "no category, and title/stack don't decide it")
+
+
+# ---- keywords
+
+
+def _hits(keywords: list[str], v: _V) -> list[str]:
+    return [kw for kw in keywords if v.where(kw, _TEXT)]
+
+
+def _must_have(p: FilterProfile, v: _V) -> FilterResult | None:
+    kws = p.must_have.keywords
+    if not kws:
+        return None
+    f, hits = FilterName.must_have, _hits(kws, v)
+    missing = [kw for kw in kws if kw not in hits]
+    ok = bool(hits) if p.must_have.mode == "any" else not missing
+    if ok:
+        return _r(f, MATCH, f"found {', '.join(hits)}")
+    want = ", ".join(missing) if p.must_have.mode == "all" else " or ".join(kws)
+    if not v.dto.description_is_full:
+        return _r(f, UNKNOWN, f"{want} not in the snippet; full description not available")
+    return _r(f, MISMATCH, f"{want} not found")
+
+
+def _nice_to_have(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.nice_to_have:
+        return None
+    f, hits = FilterName.nice_to_have, _hits(p.nice_to_have, v)
+    if hits:
+        return _r(f, MATCH, f"found {', '.join(hits)}", hard=False)
+    return _r(f, MISMATCH, f"none of {', '.join(p.nice_to_have)} found", hard=False)
+
+
+def _exclude_keywords(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.exclude_keywords:
+        return None
+    f = FilterName.exclude_keywords
+    for kw in p.exclude_keywords:
+        if field := v.where(kw, ("title", "desc")):
+            return _r(f, MISMATCH, f"excluded keyword '{kw}' in {_FIELD_NAMES[field]}")
+    return _r(f, MATCH, "no excluded keyword found")
+
+
+# ---- work format
+
+_CITY_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (  # (country, aliases)
+    ("Ukraine", ("kyiv", "kiev", "київ", "києв*", "киев*")),
+    ("Ukraine", ("lviv", "lvov", "львів", "львов*")),
+    ("Ukraine", ("kharkiv", "kharkov", "харків", "харков*", "харьков*")),
+    ("Ukraine", ("odesa", "odessa", "одеса", "одес*")),
+    ("Ukraine", ("dnipro", "dnepr", "дніпро", "дніпр*", "днепр*")),
+    ("Ukraine", ("zaporizhzhia", "zaporozhye", "запоріжжя", "запоріжж*", "запорож*")),
+    ("Ukraine", ("ivano-frankivsk", "івано-франківськ*", "ивано-франковск*")),
+    ("Ukraine", ("vinnytsia", "vinnitsa", "вінниц*", "винниц*")),
+    ("Ukraine", ("ternopil", "тернопіл*", "тернопол*")),
+    ("Ukraine", ("uzhhorod", "ужгород*")),
+    ("Ukraine", ("chernivtsi", "чернівц*", "черновц*")),
+    ("Poland", ("warsaw", "warszawa", "варшав*")),
+    ("Poland", ("krakow", "kraków", "краків", "кракові", "краков*")),
+)
+# Oblast forms ("Київська область"): the region of my city, the city itself not stated.
+_OBLASTS: dict[str, tuple[str, ...]] = {
+    "kyiv": ("київськ*", "киевск*"),
+    "lviv": ("львівськ*", "львовск*"),
+    "kharkiv": ("харківськ*", "харьковск*"),
+    "odesa": ("одеськ*", "одесск*"),
+    "dnipro": ("дніпропетровськ*", "дніпровськ*", "днепропетровск*"),
+    "zaporizhzhia": ("запорізьк*", "запорожск*"),
+    "vinnytsia": ("вінницьк*", "винницк*"),
+    "ternopil": ("тернопільськ*", "тернопольск*"),
+    "uzhhorod": ("закарпатськ*", "закарпатск*"),
+    "chernivtsi": ("чернівецьк*", "черновицк*"),
+}
+# Europe contains these (for "remote, Europe" restrictions).
+_REGION_PARENTS = {"Europe": {"Ukraine", "Poland", "Germany", "UK"}}
+
+
+def _city_group(mine: str) -> tuple[str | None, tuple[str, ...]]:
+    key = mine.strip().casefold()
+    return next(((c, g) for c, g in _CITY_ALIASES if key in g or f"{key}*" in g), (None, (mine,)))
+
+
+def _names_city(location: str, aliases: tuple[str, ...]) -> bool:
+    return any(has_token(location, alias) for alias in aliases)
+
+
+def _country_only(location: str, my_locations: list[str]) -> bool:
+    """Location is only my cities' oblast, country or its region ("Київська область",
+    "Ukraine", "Europe"): the city isn't stated."""
+    if any(_names_city(location, g) for _, g in _CITY_ALIASES):
+        return False
+    groups = [_city_group(x) for x in my_locations]
+    if any(_names_city(location, _OBLASTS.get(g[0], ())) for _, g in groups):
+        return True
+    mine = {c for c, _ in groups if c}
+    mine |= {parent for parent, kids in _REGION_PARENTS.items() if mine & kids}
+    stated = set(regions_in(location))
+    return bool(stated) and stated <= mine
+
+
+def _work_format(p: FilterProfile, v: _V) -> FilterResult | None:
+    prefs = p.work_format
+    if prefs is None:
+        return None
+    f, fmt = FilterName.work_format, v.e.work_format
+    if fmt is None:
+        return _r(f, UNKNOWN, "work format not stated")
+    if fmt == "remote":
+        if not prefs.remote_ok:
+            return _r(f, MISMATCH, "remote, but remote is not accepted")
+        regions = v.e.remote_regions
+        where = _clip(", ".join(regions))
+        if not regions or "Worldwide" in regions:
+            return _r(f, MATCH, "remote, no location restriction")
+        if not prefs.my_country:
+            return _r(f, MATCH, f"remote ({where}); my country not set")
+        mine = set(regions_in(prefs.my_country))
+        mine |= {parent for parent, kids in _REGION_PARENTS.items() if mine & kids}
+        if not mine:
+            mc = _clip(prefs.my_country)
+            return _r(f, UNKNOWN, f"remote limited to {where}; can't place {mc}")
+        if mine & set(regions):
+            return _r(f, MATCH, f"remote, {where} includes {prefs.my_country}")
+        return _r(f, MISMATCH, f"remote limited to {where}, not {prefs.my_country}")
+    if not (prefs.hybrid_ok if fmt == "hybrid" else prefs.office_ok):
+        return _r(f, MISMATCH, f"{fmt}, but {fmt} is not accepted")
+    if not prefs.my_locations:
+        return _r(f, MATCH, f"{fmt}, any city is fine")
+    if not v.location:
+        return _r(f, UNKNOWN, f"{fmt}, location not stated")
+    where = _clip(v.location)
+    for mine_city in prefs.my_locations:
+        if _names_city(v.location, _city_group(mine_city)[1]):
+            return _r(f, MATCH, f"{fmt} in {where}")
+    if _country_only(v.location, prefs.my_locations):
+        return _r(f, UNKNOWN, f"{fmt} in {where}, city not stated")
+    return _r(f, MISMATCH, f"{fmt} in {where}, not in {', '.join(prefs.my_locations)}")
+
+
+# ---- seniority
+
+_YEARS_TO_LEVEL = ((8, "lead"), (5, "senior"), (3, "middle"), (1, "junior"), (0, "intern"))
+
+
+def _seniority(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.seniority:
+        return None
+    f = FilterName.seniority
+    accepted = set(p.seniority) | ({"lead"} if "senior" in p.seniority else set())
+    levels = v.e.seniority_levels
+    if levels:
+        found = "/".join(lvl for lvl in SENIORITY_ORDER if lvl in levels)
+        if levels & accepted:
+            return _r(f, MATCH, f"{found} fits")
+        return _r(f, MISMATCH, f"{found}, not {', '.join(p.seniority)}")
+    if v.e.min_years is not None:
+        years = v.e.min_years
+        need = next((lvl for n, lvl in _YEARS_TO_LEVEL if years >= n), None)
+        if need is None:
+            return _r(f, UNKNOWN, f"{years:g} years is not a usable requirement")
+        top = max(SENIORITY_ORDER.index(lvl) for lvl in accepted)
+        msg = f"{years:g}+ years = {need} or above"
+        if top >= SENIORITY_ORDER.index(need):
+            return _r(f, MATCH, msg)
+        return _r(f, MISMATCH, f"{msg}, above {', '.join(p.seniority)}")
+    return _r(f, UNKNOWN, "seniority not stated")
+
+
+# ---- salary
+
+
+def _usable(rate: float | None) -> bool:
+    return rate is not None and math.isfinite(rate) and rate > 0
+
+
+def _salary_range(
+    p: FilterProfile, e: Enriched, rates: dict[str, float]
+) -> tuple[float | None, float | None, float] | None:
+    """Vacancy (lo, hi) and my min, all monthly in my currency; None if not comparable."""
+    s, cur = p.salary, e.salary_currency
+    if s is None or cur is None or not (_usable(rates.get(cur)) and _usable(rates.get(s.currency))):
+        return None
+    to_month = {"hour": HOURS_PER_MONTH, "month": 1.0, "year": 1 / 12}
+
+    def conv(x: int | None) -> float | None:
+        if x is None:
+            return None
+        return x * to_month[e.salary_period or "month"] * rates[cur] / rates[s.currency]
+
+    return conv(e.salary_min), conv(e.salary_max), s.min * to_month[s.period]
+
+
+def _salary(p: FilterProfile, v: _V) -> FilterResult | None:
+    s = p.salary
+    if s is None:
+        return None
+    f, e = FilterName.salary, v.e
+    if e.salary_min is None and e.salary_max is None:
+        return _r(f, UNKNOWN, "salary not stated")
+    rng = _salary_range(p, e, v.rates)
+    if rng is None:
+        cur = _clip(e.salary_currency or "no currency", 12)
+        return _r(f, UNKNOWN, f"salary in {cur}: can't convert to {s.currency}")
+    lo, hi, my_min = rng
+    top = hi if hi is not None else lo
+    shown = "–".join(f"{x:.0f}" for x in (lo, hi) if x is not None)
+    msg = f"salary {shown} {s.currency}/month"
+    if top is not None and top < my_min:
+        return _r(f, MISMATCH, f"{msg} < min {my_min:.0f}")
+    return _r(f, MATCH, f"{msg}, min {my_min:.0f}")
+
+
+# ---- company, employment, English, age
+
+
+_LEGAL = _rx(r"llc|ltd|inc|corp|gmbh|llp|plc|sp\. ?z ?o\. ?o\.|тов|фоп|пп")
+
+
+def _company_tokens(name: str) -> set[str]:
+    return set(re.findall(r"\w+", _LEGAL.sub(" ", name).casefold()))
+
+
+def _listed(company: str, entries: list[str]) -> str | None:
+    have = _company_tokens(company)
+    return next((x for x in entries if (want := _company_tokens(x)) and want <= have), None)
+
+
+def _company(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.company_blacklist and not p.company_whitelist:
+        return None
+    f, name = FilterName.company, _clip(v.company)
+    if hit := _listed(v.company, p.company_blacklist):
+        return _r(f, MISMATCH, f"company '{name}' is blacklisted ({_clip(hit)})")
+    if hit := _listed(v.company, p.company_whitelist):
+        return _r(f, MATCH, f"company '{name}' is whitelisted ({_clip(hit)})", hard=False)
+    if p.company_blacklist:
+        return _r(f, MATCH, "company not blacklisted")
+    return _r(f, MISMATCH, "company not on the whitelist", hard=False)
+
+
+def _employment(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.employment_types:
+        return None
+    f, types = FilterName.employment_type, v.e.employment_types
+    if not types:
+        return _r(f, UNKNOWN, "employment type not stated")
+    found = ", ".join(sorted(types))
+    if types & set(p.employment_types):
+        return _r(f, MATCH, f"{found}")
+    return _r(f, MISMATCH, f"{found}, not {', '.join(p.employment_types)}")
+
+
+def _english(p: FilterProfile, v: _V) -> FilterResult | None:
+    mine = p.english_level
+    if mine is None:
+        return None
+    f, need = FilterName.english, v.e.english_level
+    if need is None:
+        return _r(f, UNKNOWN, "English level not stated")
+    if need == "none":
+        return _r(f, MATCH, "English not required")
+    if CEFR.index(need) <= CEFR.index(mine):
+        return _r(f, MATCH, f"English {need} required, mine {mine}")
+    return _r(f, MISMATCH, f"English {need} required, mine {mine}")
+
+
+def _age_days(v: _V) -> float | None:
+    published = v.dto.published_at
+    if published is None:
+        return None
+    if published.tzinfo is not None:
+        published = published.astimezone(UTC).replace(tzinfo=None)
+    return (v.now - published).total_seconds() / 86400
+
+
+def _age(p: FilterProfile, v: _V) -> FilterResult | None:
+    if p.max_age_days is None:
+        return None
+    f, days = FilterName.age, _age_days(v)
+    if days is None:
+        return _r(f, MATCH, "publication date unknown")
+    if days > p.max_age_days:
+        return _r(f, MISMATCH, f"{days:.0f} days old > max {p.max_age_days}")
+    return _r(f, MATCH, f"{days:.0f} days old")
+
+
+# ---- relocation
+
+_RELOCATION = _rx(r"relocat\w*|релокац\w*|переїзд\w*|переезд\w*")
+_REQUIRED = _rx(r"required|mandatory|obligatory|must|обов.язков\w*|необхідн\w*|обязательн\w*")
+_OFFERED = _rx(
+    r"package|support|assistance|bonus|help|optional|if you want|possible|available|offer\w*"
+    r"|пакет\w*|допомог\w*|підтримк\w*|можлив\w*|помощ\w*"
+)
+
+
+def _relocation(p: FilterProfile, v: _V) -> FilterResult | None:
+    if p.accept_relocation is None:
+        return None
+    f = FilterName.relocation
+    if p.accept_relocation:
+        return _r(f, MATCH, "relocation accepted")
+    for sentence in re.split(r"[.!?;\n]", f"{v.title}\n{v.desc}"):
+        rel, req = _RELOCATION.search(sentence), _REQUIRED.search(sentence)
+        if not rel or not req or _OFFERED.search(sentence):
+            continue
+        if _negated(sentence, rel.start()) or _negated(sentence, req.start()):
+            continue  # "no relocation required", "relocation is not required"
+        return _r(f, MISMATCH, f"relocation required: '{_clip(sentence.strip())}'")
+    return _r(f, MATCH, "no relocation requirement found")
+
+
+# ---- time zone
+
+# ponytail: fixed whole-hour offsets, standard time (no DST for vacancy zones); a summer-time
+# zone name (PDT, CEST…) carries its own offset. Use zoneinfo per zone if this proves too coarse.
+_ZONES: dict[str, int] = {
+    "PST": -8, "PDT": -7, "MST": -7, "MDT": -6, "EST": -5, "EDT": -4,
+    "GMT": 0, "UTC": 0, "WET": 0, "BST": 1, "CET": 1, "CEST": 2, "EET": 2, "EEST": 3,
+}  # fmt: skip
+_ZONE = r"(?P<zone>(?-i:PST|PDT|MST|MDT|EST|EDT|GMT|UTC|WET|BST|CET|CEST|EET|EEST))"
+_OFFSET = r"(?: ?(?P<sign>[+\-−]) ?(?P<off>\d{1,2})(?!\d))?"
+_H = r"(?<!\d)(?P<{0}>\d{{1,2}})(?::[0-5]\d)? ?(?P<{0}ap>am|pm)?"
+_HOURS_ZONE = re.compile(
+    rf"{_H.format('h1')} ?(?:-|–|—|to|до) ?{_H.format('h2')} ?\(?{_ZONE}{_OFFSET}(?!\w)",
+    re.IGNORECASE,
+)
+# A zone alone counts only as the working time zone: a cue right before it ("work in the PST",
+# "overlap with CET", "time zone: EET") or right after it ("PST time zone", "CET hours").
+_ZONE_AFTER_CUE = re.compile(
+    r"(?<!\w)(?:time ?zones?|timezones?|overlap|working hours|hours|works? (?:in|within)"
+    rf"|working (?:in|within)|schedule|shift):? (?:with )?(?:in )?(?:the )?{_ZONE}{_OFFSET}(?!\w)",
+    re.IGNORECASE,
+)
+_ZONE_BEFORE_CUE = re.compile(
+    rf"(?<!\w){_ZONE}{_OFFSET} (?:time ?zones?|timezones?|working hours|hours|time)(?!\w)",
+    re.IGNORECASE,
+)
+# "clients in EST" is where they are, not when I work. Checked on a short window before the zone.
+_NOT_MY_ZONE = re.compile(
+    r"(?<!\w)(?:clients?|customers?|users?|partners?|offices?) (?:in|across|from) (?:the )?$",
+    re.IGNORECASE,
+)
+# Without a work/overlap verb, a zone after a mention of clients is theirs: "Our clients are
+# from the US (EST time zone)".
+_CLIENTS = _rx(r"clients?|customers?|users?|partners?")
+_WORK_VERB = re.compile(r"overlap|work", re.IGNORECASE)
+_DEFAULT_HOURS = (9, 18)  # Decisions #6: a zone without hours means 9–18 there
+
+
+def _to24(h: int, ap: str | None) -> int:
+    if not ap or h > 12:  # 24-hour clock
+        return h
+    return h % 12 + (12 if ap.casefold() == "pm" else 0)
+
+
+def _utc_hours(start: int, end: int, offset: int) -> set[int]:
+    length = (end - start) % 24 or 24
+    return {(h - offset) % 24 for h in range(start, start + length)}
+
+
+def _zone_offset(m: re.Match[str]) -> int:
+    sign = -1 if m["sign"] in ("-", "−") else 1
+    return _ZONES[m["zone"].upper()] + (sign * int(m["off"]) if m["off"] else 0)
+
+
+def _stated_windows(text: str) -> list[tuple[str, set[int]]]:
+    """(label, UTC hours) for each stated working window."""
+    out: list[tuple[str, set[int]]] = []
+    for sentence in re.split(r"[.!?;\n]", text):
+        found = False
+        for m in _HOURS_ZONE.finditer(sentence):
+            h1, h2 = int(m["h1"]), int(m["h2"])
+            if h1 > 24 or h2 > 24 or _negated(sentence, m.start()):
+                continue
+            ap1, ap2 = m["h1ap"], m["h2ap"]
+            if not ap1 and ap2:  # "9-5pm": 9 is am; "1-5pm": 1 is pm
+                ap1 = ap2 if h1 <= h2 else {"am": "pm", "pm": "am"}[ap2.casefold()]
+            a, b = _to24(h1, ap1), _to24(h2, ap2)
+            out.append((m[0].strip(), _utc_hours(a, b, _zone_offset(m))))
+            found = True
+        if found:
+            continue
+        for rx in (_ZONE_AFTER_CUE, _ZONE_BEFORE_CUE):
+            for m in rx.finditer(sentence):
+                z = m.start("zone")
+                if _negated(sentence, m.start()) or _NOT_MY_ZONE.search(
+                    sentence[max(0, z - 40) : z]
+                ):
+                    continue  # "No overlap with PST required", "clients in EST"
+                if not _WORK_VERB.search(m[0]) and _CLIENTS.search(sentence[max(0, z - 200) : z]):
+                    continue
+                label = f"{m['zone']} (9–18 assumed)"
+                out.append((label, _utc_hours(*_DEFAULT_HOURS, _zone_offset(m))))
+    return out
+
+
+def _timezone(p: FilterProfile, v: _V) -> FilterResult | None:
+    tz = p.timezone
+    if tz is None:
+        return None
+    f = FilterName.timezone
+    windows = _stated_windows(f"{v.title}\n{v.desc}")
+    if not windows:
+        return _r(f, MATCH, "no working hours or time zone stated")
+    try:
+        local = v.now.replace(tzinfo=UTC).astimezone(ZoneInfo(tz.tz))
+    except (ZoneInfoNotFoundError, ValueError):
+        return _r(f, UNKNOWN, f"unknown time zone '{_clip(tz.tz, 40)}' in my profile")
+    offset = local.utcoffset()
+    my_offset = round(offset.total_seconds() / 3600) if offset else 0
+    mine = _utc_hours(*tz.work_hours, my_offset)
+    # Several stated windows (e.g. "EST or CET"): the best one decides.
+    label, hours = max(windows, key=lambda w: len(w[1] & mine))
+    overlap = len(hours & mine)
+    msg = f"{overlap} h overlap with {label}, need {tz.min_overlap_hours}"
+    return _r(f, MATCH if overlap >= tz.min_overlap_hours else MISMATCH, msg)
+
+
+# ---- agency and domain
+
+# Whole words only: "HR" as the last word ("HR Tech" may be a product), no bare "recruit"
+# stem ("Recruitee" is a product).
+_AGENCY_COMPANY = _rx(
+    r"hr(?=$)|recruiting(?: (?:agency|company))?|recruitment(?: (?:agency|company))?"
+    r"|recruiters?|staffing|headhunt\w*|кадров\w* агенц\w*|рекрутингов\w*"
+)
+_AGENCY_TEXT = re.compile(
+    r"(?<!\w)(?:our client(?=,| is| —| -)|on behalf of (?:our )?client"
+    r"|наш клієнт|нашого клієнта|наш клиент|нашего клиента)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def _agency(p: FilterProfile, v: _V) -> FilterResult | None:
+    if p.agency_mode == "show":
+        return None
+    f, hard = FilterName.agency, p.agency_mode == "hide"
+    if m := _AGENCY_COMPANY.search(v.company):
+        return _r(f, MISMATCH, f"agency: '{m[0]}' in company '{_clip(v.company)}'", hard=hard)
+    if m := _AGENCY_TEXT.search(f"{v.title}\n{v.desc}"):
+        return _r(f, MISMATCH, f"agency: '{m[0]}' in description", hard=hard)
+    return _r(f, MATCH, "not an agency posting", hard=hard)
+
+
+# Phrases, not bare words: "we support the military" is not a defense employer.
+_DOMAINS: dict[str, re.Pattern[str]] = {
+    "gambling": _rx(
+        r"gambling|igaming|casino\w*|betting|bookmaker\w*|sportsbook|гемблінг\w*|казино"
+        r"|букмекер\w*|беттінг\w*"
+    ),
+    # No bare "crypto": Web Crypto API and crypto-js are cryptography.
+    "crypto": _rx(
+        r"cryptocurrenc\w*|crypto[- ](?:exchange|wallet|trading|project|company|startup|market"
+        r"|platform|fund)s?|blockchain|web3|defi|nft|криптовалют\w*|блокчейн\w*|криптобірж\w*"
+    ),
+    "defense": _rx(
+        r"defen[cs]e[- ](?:tech\w*|industry|sector|contractor|company)|military[- ]"
+        r"(?:tech\w*|industry|grade|contractor)|оборонн\w* (?:технолог|промисл|галуз|сектор"
+        r"|компан|підприєм|продукт|рішен)\w*|військов\w* (?:служб|техн|технолог|продукт)\w*"
+    ),
+    "adult": _rx(r"adult (?:content|entertainment)|nsfw|onlyfans|18\+ content"),
+}
+_DOMAIN_FIELDS = ("industry", "company", "title", "desc")
+
+
+def _domain(p: FilterProfile, v: _V) -> FilterResult | None:
+    if not p.excluded_domains:
+        return None
+    f = FilterName.domain
+    for domain in p.excluded_domains:
+        if not domain.strip().rstrip("*").strip():
+            continue
+        phrases = _DOMAINS.get(domain.strip().casefold())
+        for field in _DOMAIN_FIELDS:
+            text = getattr(v, field)
+            # the bare name counts in the industry field, or for a domain without a phrase list
+            rxs = [x for x in (phrases,) if x is not None]
+            if field == "industry" or phrases is None:
+                rxs.append(token_re(domain))
+            for rx in rxs:
+                if m := next((m for m in rx.finditer(text) if not _negated(text, m.start())), None):
+                    where = _FIELD_NAMES.get(field, field)
+                    return _r(f, MISMATCH, f"domain {domain}: '{_clip(m[0], 60)}' in {where}")
+    return _r(f, MATCH, f"none of {', '.join(p.excluded_domains)} detected")
+
+
+# ---- decide and score
+
+_FILTERS: tuple[Callable[[FilterProfile, _V], FilterResult | None], ...] = (
+    _category,
+    _must_have,
+    _nice_to_have,
+    _work_format,
+    _seniority,
+    _salary,
+    _exclude_keywords,
+    _company,
+    _employment,
+    _english,
+    _age,
+    _relocation,
+    _timezone,
+    _agency,
+    _domain,
+)
+_UNKNOWN_COST = {FilterName.salary: 10, FilterName.english: 2}
+
+
+def _score(p: FilterProfile, v: _V, results: list[FilterResult]) -> int:
+    by = {r.filter: r for r in results}
+    score = 50.0
+    score += 8 * min(len(_hits(p.must_have.keywords, v)), 3)
+    score += 5 * min(len(_hits(p.nice_to_have, v)), 3)
+    sal = by.get(FilterName.salary)
+    rng = _salary_range(p, v.e, v.rates)
+    if sal and sal.verdict is MATCH and rng and rng[0] is not None and rng[0] >= rng[2]:
+        score += 10  # the whole range is at or above my min
+    if (sen := by.get(FilterName.seniority)) and sen.verdict is MATCH:
+        score += 5
+    if (co := by.get(FilterName.company)) and co.verdict is MATCH and not co.hard:
+        score += 10
+    if (days := _age_days(v)) is not None:
+        window = p.max_age_days or 14
+        score += 10 * max(0.0, min(1.0, 1 - days / window))
+    for r in results:
+        if r.verdict is UNKNOWN:
+            score -= _UNKNOWN_COST.get(r.filter, 5)
+    if (ag := by.get(FilterName.agency)) and ag.verdict is MISMATCH and not ag.hard:
+        score -= 10
+    return max(0, min(100, math.floor(score + 0.5)))
 
 
 def evaluate(
     profile: FilterProfile, vacancy: VacancyDTO, *, rates: dict[str, float], now: datetime
 ) -> Decision:
-    # TODO(next task): implement test-first against the golden table (tests are xfail now).
-    raise NotImplementedError
+    v = _V(vacancy, now, rates)
+    results = [r for fn in _FILTERS if (r := fn(profile, v)) is not None]
+    visible = not any(r.hard and r.verdict is MISMATCH for r in results)
+    score = _score(profile, v, results) if visible else 0
+    return Decision(visible=visible, score=score, results=results)

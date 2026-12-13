@@ -7,7 +7,7 @@ A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UN
 the vacancy visible with an `unverified: <field>` badge.
 
 - Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
-- Executable spec: `backend/tests/filters/golden_cases.yaml` (98 cases). **Every rule change
+- Executable spec: `backend/tests/filters/golden_cases.yaml` (111 cases). **Every rule change
   adds or updates a row there first.** Case ids are cited below in `[brackets]`.
 - Changing these semantics needs the user's approval.
 
@@ -50,6 +50,12 @@ Several named profiles can exist (e.g. "Angular remote", "Fullstack Kyiv hybrid"
 - `MISMATCH` only if the category is explicitly something else (QA, Design, Java…) **and** no
   selected tech keyword appears anywhere [cat-qa-no-tech, cat-design, cat-java-vs-javascript];
   a selected keyword rescues it [cat-qa-with-selected-tech].
+- An unrecognised category ("Other", "Інше") is `UNKNOWN`, not "something else"
+  [cat-other-is-unknown]; a compound category ("JavaScript / Front-End") matches if any part
+  maps to a selected category [cat-compound-alias].
+- One of our categories that overlaps a selected one (JavaScript, TypeScript, Fullstack vs
+  frontend, and the reverse) is `UNKNOWN` unless the stack confirms it [cat-js-overlaps-frontend,
+  cat-fullstack-overlaps-frontend]; only backend vs frontend are disjoint and stay `MISMATCH`.
 
 ### 2. Technology keywords: `must_have {keywords, mode: any|all}` (hard), `nice_to_have` (soft)
 - Searched in title, tags and description, matching **whole tokens** via a synonyms map:
@@ -79,6 +85,9 @@ Classify the vacancy as `remote | hybrid | office | unknown` (explicit field fir
 Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv = Львів, …
 [wf-office-alias-kiev]. Empty `my_locations` = any city is fine: hybrid/office → `MATCH` when
 hybrid_ok/office_ok allows that format [wf-office-any-city]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
+A country-only location ("Ukraine") for my Ukrainian city is `UNKNOWN` (city not stated); a
+different known city or a foreign country stays `MISMATCH` [wf-office-country-only]. The same
+holds for an oblast of my city ("Київська область") or the country's region ("Europe").
 
 ### 4. Seniority: `seniority: [intern|junior|middle|senior|lead|principal]`
 - Precedence: explicit field > title > "N+ years" [sen-title-beats-years].
@@ -133,19 +142,28 @@ Age from `published_at`, falling back to `first_seen_at`; older → `MISMATCH` [
 
 ### Relocation: `accept_relocation`
 `False` + relocation **required** → `MISMATCH`. An offered relocation package is not a
-requirement [rel-offered-not-required].
+requirement [rel-offered-not-required]. A negated requirement ("Relocation is not required",
+"no relocation required", "isn't required") is not a requirement [rel-not-required,
+rel-no-relocation-required, rel-isnt-required].
 
 ### Time zone: `timezone {tz, work_hours, min_overlap_hours}`
 If the vacancy states hours or a time zone, compute the overlap with my hours; below the
 minimum → `MISMATCH` [tz-pst-no-overlap, tz-cet-overlap]. A zone without hours ("PST") means
-9–18 in that zone [tz-zone-only-assumes-office-hours].
+9–18 in that zone [tz-zone-only-assumes-office-hours]. A zone alone counts only as the
+working time zone ("work in the PST time zone", "overlap with CET"), not "clients in EST"
+[tz-clients-zone-not-a-requirement]. A negated cue ("No overlap with PST required") states no
+requirement [tz-no-overlap-required].
 
 ### Agency: `agency_mode: show|penalize|hide`
-Detect agency postings (company names like "… HR", "our client is…"). `penalize`: soft
+Detect agency postings (company names like "… HR", "… Recruiting", "our client is…"; a product
+named "Recruitee" is not an agency). `penalize`: soft
 `MISMATCH` (score only); `hide`: hard [agency-*].
 
 ### Domain: `excluded_domains` (e.g. gambling, crypto, defense, adult)
 From the source industry field or text, including Ukrainian terms (оборонн-, військов-) [dom-*].
+Negated hits ("No gambling", "we don't work with gambling") don't count [dom-negated-gambling,
+dom-negated-dont]; cryptography (Web Crypto,
+crypto-js) is not the crypto domain [dom-web-crypto-api].
 
 ## Score (0–100), only for visible vacancies
 Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary
