@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     fake_now: datetime | None = None  # frozen clock for app.models.utcnow (e2e only)
     sources_file: Path | None = None  # None = config/sources.yaml
     frontend_dist: Path | None = None  # serve this Angular build at "/" (e2e only)
+    # Salary conversion for the filter engine: 1 unit = N USD. Env: RATES='{"USD": 1, ...}'.
+    rates: dict[str, float] = {"USD": 1.0, "EUR": 1.08, "GBP": 1.27, "PLN": 0.25, "UAH": 0.024}
 
 
 settings = Settings()

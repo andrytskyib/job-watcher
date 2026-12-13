@@ -1,12 +1,27 @@
 """One full run: scrapers -> normalize -> enrich -> dedupe -> store -> filter engine.
 See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e test."""
 
+import logging
 from dataclasses import dataclass
+from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.scrapers.base import Fetcher
+from app.config import settings
+from app.filters.engine import evaluate
+from app.filters.enrich import SENIORITY_ORDER, enrich
+from app.filters.profile import FilterProfile
+from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy, utcnow
+from app.scrapers.base import Fetcher, VacancyDTO
+from app.scrapers.registry import all_scrapers
+from app.services.dedupe import dedupe_key
 from app.sources_config import SourcesFile
+
+CLOSE_AFTER_MISSED_RUNS = 2
+MAX_ERROR_CHARS = 500  # errors come from untrusted pages: one bounded line
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -18,5 +33,148 @@ class RunSummary:
 
 
 async def run_once(db: Session, sources: SourcesFile, fetcher: Fetcher) -> RunSummary:
-    # TODO(next task): implement; tests/e2e/test_pipeline.py is the spec (xfail now).
-    raise NotImplementedError
+    scrapers = all_scrapers()
+    per_source: dict[str, tuple[int, int]] = {}
+    errors: dict[str, str] = {}
+    seen: dict[int, tuple[Vacancy, VacancyDTO]] = {}  # vacancy id -> row, what was scraped
+    # scraper name -> every source of it succeeded, non-empty. A disabled source of a kind
+    # means nobody looked for its vacancies (unknown != missing), so that kind never closes.
+    # ponytail: vacancies don't record their source, so the kind is the finest scope we have.
+    complete = {scrapers[s.scraper].name: False for s in sources.sources if not s.enabled}
+    for src in (s for s in sources.sources if s.enabled):
+        cls = scrapers[src.scraper]
+        row = db.scalar(select(Source).where(Source.name == src.name)) or Source(name=src.name)
+        row.kind, row.config = cls.name, src.params
+        db.add(row)
+        db.flush()
+        run = ScrapeRun(source_id=row.id)
+        db.add(run)
+        db.commit()
+        try:
+            dtos = {d.external_id: d for d in await cls(fetcher).fetch(src.base_url, src.params)}
+            new, rows = _store(db, cls.name, dtos, set(seen))
+            seen.update({v.id: (v, dtos[v.external_id]) for v in rows})
+            row.last_status, row.last_error = "ok", None
+            run.found_count, run.new_count = len(dtos), new
+            per_source[src.name] = (len(dtos), new)
+        except Exception as exc:
+            log.exception("source %s failed", src.name)
+            db.rollback()  # drop this source's partial work; Source/ScrapeRun are committed
+            msg = " ".join((str(exc) or type(exc).__name__).split())[:MAX_ERROR_CHARS]
+            errors[src.name] = run.error = row.last_error = msg
+            row.last_status = "error"
+            dtos = {}
+        complete[cls.name] = complete.get(cls.name, True) and src.name not in errors and bool(dtos)
+        row.last_run_at = run.finished_at = utcnow()
+        db.commit()
+
+    for kind in (k for k, ok in complete.items() if ok):
+        _mark_missing(db, kind, seen)
+    visible = _evaluate(db, seen)
+    db.commit()
+    return RunSummary(per_source, errors, visible, len(seen) - visible)
+
+
+def _store(
+    db: Session, source: str, dtos: dict[str, VacancyDTO], seen_before: set[int]
+) -> tuple[int, list[Vacancy]]:
+    """Upsert every DTO; returns (new count, stored rows)."""
+    now, new, rows = utcnow(), 0, []
+    for dto in dtos.values():
+        v = db.scalar(
+            select(Vacancy).where(Vacancy.source == source, Vacancy.external_id == dto.external_id)
+        )
+        fields = _columns(dto)
+        if v is None:
+            new += 1
+            v = Vacancy(source=source, external_id=dto.external_id, first_seen_at=now)
+            original = _repost_original(db, source, fields["dedupe_key"], dtos, seen_before)
+            if original is not None:
+                v.reposted_from, v.first_seen_at = original.id, original.first_seen_at
+            db.add(v)
+        for k, val in fields.items():
+            setattr(v, k, val)
+        v.last_seen_at, v.missed_runs, v.closed_at = now, 0, None
+        rows.append(v)
+    db.flush()  # DB errors surface here, inside the caller's per-source try
+    return new, rows
+
+
+def _repost_original(
+    db: Session, source: str, key: str, batch: dict[str, VacancyDTO], seen: set[int]
+) -> Vacancy | None:
+    """An earlier row with the same key that is gone from this run. Two live postings with
+    the same key are separate jobs, so a row seen in this run (or in this batch) never counts."""
+    q = (
+        select(Vacancy)
+        .where(Vacancy.source == source, Vacancy.dedupe_key == key)
+        .where(Vacancy.external_id.not_in(batch))
+        .order_by(Vacancy.first_seen_at, Vacancy.id)
+    )
+    return next((v for v in db.scalars(q) if v.id not in seen), None)
+
+
+def _columns(dto: VacancyDTO) -> dict[str, Any]:
+    e = enrich(dto)
+    levels = [s for s in SENIORITY_ORDER if s in e.seniority_levels]
+    return {
+        "url": dto.url,
+        "title": dto.title,
+        "company": dto.company,
+        "location": dto.location,
+        "description": dto.description,
+        "description_is_full": dto.description_is_full,
+        "tags": dto.tags,
+        "industry": dto.industry,
+        "published_at": dto.published_at,
+        "work_format": e.work_format,
+        "english_level": e.english_level,
+        "experience_years": e.min_years,
+        "salary_min": e.salary_min,
+        "salary_max": e.salary_max,
+        "salary_currency": e.salary_currency,
+        "seniority": ", ".join(levels) or None,
+        "employment_type": ", ".join(sorted(e.employment_types)) or None,
+        "provenance": e.provenance,
+        "dedupe_key": dedupe_key(dto.company, dto.title),
+    }
+
+
+def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> None:
+    """Only called when every source of `kind` answered with items: unknown != missing."""
+    now = utcnow()
+    open_rows = select(Vacancy).where(Vacancy.source == kind, Vacancy.closed_at.is_(None))
+    for v in db.scalars(open_rows):
+        if v.id not in seen:
+            v.missed_runs += 1
+            if v.missed_runs >= CLOSE_AFTER_MISSED_RUNS:
+                v.closed_at = now
+
+
+def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
+    """Stores one FilterDecision per (seen vacancy, active profile); returns the visible count:
+    visible under at least one active profile, or every seen vacancy when none is active."""
+    profiles = db.scalars(select(FilterProfileRow).where(FilterProfileRow.is_active)).all()
+    if not profiles:
+        return len(seen)
+    now, visible = utcnow(), 0
+    parsed = [(p.id, FilterProfile.model_validate(p.profile)) for p in profiles]
+    for v, dto in seen.values():
+        shown = False
+        for pid, profile in parsed:
+            d = evaluate(profile, dto, rates=settings.rates, now=now, first_seen_at=v.first_seen_at)
+            shown |= d.visible
+            db.merge(
+                FilterDecision(
+                    vacancy_id=v.id,
+                    profile_id=pid,
+                    visible=d.visible,
+                    score=d.score,
+                    results=[r.model_dump(mode="json") for r in d.results],
+                    evaluated_at=now,
+                    # TODO(#14): profile_version comparison target is decided in #14
+                    profile_version=1,
+                )
+            )
+        visible += shown
+    return visible

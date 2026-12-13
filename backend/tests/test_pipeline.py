@@ -1,0 +1,170 @@
+"""run_once behaviour beyond the e2e spec: lifecycle, reposts, decisions, source state.
+Unmarked (not e2e) so the unit gate covers app/pipeline.py."""
+
+import asyncio
+import re
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+
+from app import fetchers, models
+from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
+from app.pipeline import run_once
+from app.sources_config import SourcesFile, load_sources
+
+DOU_ITEM = "382544"  # Preply, "Senior II Full-Stack Engineer (Front-end Heavy)"
+
+
+class FixtureFetcher(fetchers.FixtureFetcher):
+    """`broken` sources fail; `edit` rewrites a source's page (drop an item, change an id)."""
+
+    def __init__(self, cfg: SourcesFile, broken: set[str] = frozenset(), edit=None) -> None:  # type: ignore[assignment]
+        super().__init__(cfg)
+        self.names = {fetchers._key(s.base_url, s.params): s.name for s in cfg.sources}
+        self.broken, self.edit = broken, edit or {}
+
+    async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
+        name = self.names[fetchers._key(url, params)]
+        if name in self.broken:
+            raise RuntimeError("layout changed")
+        text = await super().get_text(url, params)
+        return self.edit[name](text) if name in self.edit else text
+
+
+def drop_item(ext_id: str):
+    return lambda xml: re.sub(rf"<item>(?:(?!</item>).)*?/{ext_id}/.*?</item>", "", xml, flags=re.S)
+
+
+def run(db, cfg: SourcesFile | None = None, **kw):
+    cfg = cfg or load_sources()
+    return asyncio.run(run_once(db, cfg, FixtureFetcher(cfg, **kw)))
+
+
+def with_second_dou(enabled: bool = True) -> SourcesFile:
+    """sources.yaml plus a second DouScraper source, listed first (so it runs first)."""
+    cfg = load_sources()
+    dou_src = next(s for s in cfg.sources if s.name == "dou-frontend")
+    extra = dou_src.model_copy(update={"name": "dou-python", "params": {"category": "Python"}})
+    extra.enabled = enabled
+    return cfg.model_copy(update={"sources": [extra, *cfg.sources]})
+
+
+def dou(db, ext_id: str) -> Vacancy:
+    return db.scalar(select(Vacancy).where(Vacancy.source == "dou", Vacancy.external_id == ext_id))
+
+
+def test_failing_source_is_recorded_and_penalises_nothing(db):
+    run(db)
+    run(db, broken={"dou-frontend"})
+    run(db, broken={"dou-frontend"})
+    assert all(v.missed_runs == 0 and v.closed_at is None for v in db.scalars(select(Vacancy)))
+    src = db.scalar(select(Source).where(Source.name == "dou-frontend"))
+    assert (src.kind, src.last_status, src.last_error) == ("dou", "error", "layout changed")
+    assert src.last_run_at is not None
+    runs = db.scalars(
+        select(ScrapeRun).where(ScrapeRun.source_id == src.id).order_by(ScrapeRun.id)
+    ).all()
+    assert [r.error for r in runs] == [None, "layout changed", "layout changed"]
+    assert all(r.finished_at for r in runs) and runs[0].found_count == 12
+    ok = db.scalar(select(Source).where(Source.name == "djinni-javascript"))
+    assert (ok.last_status, ok.last_error) == ("ok", None)
+
+
+def test_vacancy_missing_two_runs_is_closed(db):
+    run(db)
+    gone = {"dou-frontend": drop_item(DOU_ITEM)}
+    assert run(db, edit=gone).per_source["dou-frontend"] == (11, 0)
+    v = dou(db, DOU_ITEM)
+    assert (v.missed_runs, v.closed_at) == (1, None)
+    run(db, edit=gone)
+    v = dou(db, DOU_ITEM)
+    assert v.missed_runs == 2 and v.closed_at is not None
+    assert db.scalar(select(func.count()).where(Vacancy.closed_at.is_not(None))) == 1
+    run(db)  # seen again: reopened
+    v = dou(db, DOU_ITEM)
+    assert (v.missed_runs, v.closed_at) == (0, None)
+
+
+def test_empty_source_penalises_nothing(db):
+    run(db)
+    summary = run(
+        db, edit={"dou-frontend": lambda xml: re.sub(r"<item>.*</item>", "", xml, flags=re.S)}
+    )
+    assert summary.per_source["dou-frontend"] == (0, 0) and "dou-frontend" not in summary.errors
+    assert all(v.missed_runs == 0 for v in db.scalars(select(Vacancy)))
+
+
+def test_failed_sibling_source_of_the_same_kind_penalises_nothing(db):
+    cfg = with_second_dou()
+    run(db, cfg)
+    gone = {"dou-frontend": drop_item(DOU_ITEM)}
+    for _ in range(2):  # the failing sibling runs first; the last source alone must not decide
+        summary = run(db, cfg, broken={"dou-python"}, edit=gone)
+        assert "dou-python" in summary.errors
+    assert (dou(db, DOU_ITEM).missed_runs, dou(db, DOU_ITEM).closed_at) == (0, None)
+
+
+def test_disabled_source_of_the_same_kind_penalises_nothing(db):
+    run(db)
+    for _ in range(2):  # nobody looked for the disabled source's vacancies: unknown, not gone
+        run(db, with_second_dou(enabled=False), edit={"dou-frontend": drop_item(DOU_ITEM)})
+    assert dou(db, DOU_ITEM).missed_runs == 0
+
+
+def test_error_is_one_bounded_line(db):
+    class Noisy(FixtureFetcher):
+        async def get_text(self, url, params=None):
+            raise RuntimeError("bad page\n" + "x" * 2000)
+
+    cfg = load_sources()
+    summary = asyncio.run(run_once(db, cfg, Noisy(cfg)))
+    err = summary.errors["dou-frontend"]
+    assert "\n" not in err and len(err) <= 500 and err.startswith("bad page")
+
+
+def test_repost_keeps_original_first_seen(db, monkeypatch):
+    t0 = datetime(2026, 12, 1, 9)
+    monkeypatch.setattr(models, "fake_now", lambda: t0)
+    run(db)
+    monkeypatch.setattr(models, "fake_now", lambda: t0 + timedelta(days=3))
+    summary = run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "999999")})
+    assert summary.per_source["dou-frontend"] == (12, 1)
+    original, repost = dou(db, DOU_ITEM), dou(db, "999999")
+    assert repost.reposted_from == original.id
+    assert repost.first_seen_at == original.first_seen_at == t0
+    assert repost.last_seen_at == t0 + timedelta(days=3)
+
+
+def test_live_postings_with_same_key_are_not_linked(db):
+    run(db)
+    both = {"dou-frontend": lambda xml: xml.replace("</channel>", _copy(xml) + "</channel>")}
+    run(db, edit=both)
+    assert dou(db, "999999").reposted_from is None
+
+
+def test_duplicate_item_in_one_run_is_stored_once(db):
+    twice = {
+        "dou-frontend": lambda xml: xml.replace("</channel>", _copy(xml, DOU_ITEM) + "</channel>")
+    }
+    assert run(db, edit=twice).per_source["dou-frontend"] == (12, 12)
+
+
+def _copy(xml: str, new_id: str = "999999") -> str:
+    item = re.search(rf"<item>(?:(?!</item>).)*?/{DOU_ITEM}/.*?</item>", xml, flags=re.S)
+    assert item
+    return item[0].replace(DOU_ITEM, new_id)
+
+
+def test_active_profile_stores_decisions_and_hides_mismatches(db):
+    db.add(FilterProfileRow(name="backend", profile={"categories": ["backend"]}, is_active=True))
+    db.add(FilterProfileRow(name="off", profile={}, is_active=False))
+    db.commit()
+    summary = run(db)
+    decisions = db.scalars(select(FilterDecision)).all()
+    assert len(decisions) == 23 and {d.profile_id for d in decisions} == {1}
+    assert summary.hidden > 0 and summary.visible + summary.hidden == 23
+    assert summary.hidden == sum(not d.visible for d in decisions)
+    assert all(d.results and d.profile_version == 1 for d in decisions)
+    run(db)  # re-evaluation updates in place
+    assert db.scalar(select(func.count()).select_from(FilterDecision)) == 23
