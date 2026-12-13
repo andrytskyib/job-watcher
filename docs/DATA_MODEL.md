@@ -4,7 +4,10 @@ SQLAlchemy 2 models in `backend/app/models.py`; migrations via Alembic. All date
 naive UTC ([ADR 0002](decisions/0002-sqlite-first.md)). Enums are stored as strings
 (`native_enum=False`).
 
-## Existing tables
+## Tables
+
+Schema approved in [ADR 0005](decisions/0005-filter-and-schema-decisions.md); migrations
+`36ce0cf84b95` (source kind), `e106e929c738` (vacancy columns), `70bda7258306` (profiles).
 
 ### `vacancies` (`Vacancy`)
 
@@ -13,23 +16,33 @@ Unique on `(source, external_id)`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| source | `SourceKind` enum (`dou`, `djinni`, `linkedin`) | |
+| source | str(50) | scraper `name` (`dou`, `djinni`, `linkedin`), see *Source kind* |
 | external_id | str(200) | id at the source |
 | url | str(1000) | |
 | title | str(500) | |
 | company | str(300) | default `""` |
 | location | str(300) \| null | raw |
-| is_remote | bool | default `False` (see planned `work_format`) |
+| work_format | str(10) \| null | `remote`/`hybrid`/`office`; null = unknown. Replaced `is_remote`: `true` → `remote`, `false` → null (it encoded unknown) |
 | employment_type, seniority | str(50) \| null | |
 | salary_min, salary_max | int \| null | |
 | salary_currency | str(10) \| null | |
 | description | text | default `""` |
+| description_is_full | bool | default `False` = snippet; must-have can't `MISMATCH` on it |
 | tags | JSON list[str] | |
+| provenance | JSON dict | per field: `explicit` / `parsed` / `unknown`; default `{}` |
+| experience_years | float \| null | enrichment |
+| english_level | str(10) \| null | `A1`..`C2`, or `none` = explicitly not required |
+| industry | str(100) \| null | enrichment |
 | published_at | datetime \| null | |
 | first_seen_at, last_seen_at | datetime | default now |
+| closed_at | datetime \| null | set after missing from 2+ runs |
+| missed_runs | int | consecutive runs it was missing from; default 0 |
+| reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
 | status | `Status` enum | `new`/`saved`/`applied`/`interview`/`rejected`/`hidden`, indexed |
 | notes | text | |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |
+
+`work_format` and `english_level` are checked on write (`@validates`); null is always allowed.
 
 ### `sources` (`Source`)
 
@@ -38,7 +51,7 @@ Runtime state for a source; the declarative list lives in `config/sources.yaml`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| kind | `SourceKind` enum | which scraper runs it |
+| kind | str(50) | scraper `name`: which scraper runs it |
 | name | str(100), unique | e.g. `dou-frontend` |
 | enabled | bool | UI toggle |
 | config | JSON | |
@@ -46,9 +59,47 @@ Runtime state for a source; the declarative list lives in `config/sources.yaml`.
 | last_status | str(20) \| null | |
 | last_error | text \| null | |
 
+### Source kind
+
+`Vacancy.source` and `Source.kind` are free strings validated against the scraper registry
+(`scraper_names()` in `app/scrapers/registry.py`): the value must be a scraper's `name`, so
+adding a source needs no model or enum change. Keys today: `dou`, `djinni`, `linkedin`
+(`LinkedInEmailScraper`, module `linkedin_email.py`).
+
+### `filter_profiles` (`FilterProfileRow`)
+
+Named `FilterProfileRow` so it doesn't clash with the pydantic `FilterProfile`.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | int PK | |
+| name | str(100) | e.g. "Angular remote" |
+| profile | JSON | `FilterProfile` from `app/filters/profile.py` |
+| notify | bool | Telegram notifications for this profile |
+| is_active | bool | default `False` |
+
+Migration `70bda7258306` copied every `saved_filters` row here (inactive), mapped as in
+`docs/UI_DESIGN.md` *Retired and changed params*. `q`, `sources`, `status` and
+`show_duplicates` have no `FilterProfile` field and were dropped.
+
+### `filter_decisions` (`FilterDecision`)
+
+The decision trace behind `/explain-vacancy`. One row per (vacancy, profile).
+
+| Column | Type | Notes |
+|---|---|---|
+| vacancy_id | FK → vacancies, PK | cascade on delete |
+| profile_id | FK → filter_profiles, PK | cascade on delete |
+| visible | bool | False iff some hard filter returned `MISMATCH` |
+| score | int 0..100 | |
+| results | JSON | list of `{filter, verdict, hard, reason}` (`FilterResult`) |
+| evaluated_at | datetime | default now |
+| profile_version | int | stale when the profile changes → re-evaluate. What it is compared with (a profile version column or a hash of `profile`) is decided in #14 |
+
 ### `saved_filters` (`SavedFilter`)
 
-`id`, `name` str(100), `criteria` JSON (view-filter params), `notify` bool.
+`id`, `name` str(100), `criteria` JSON (view-filter params), `notify` bool. Kept, with
+`/api/filters`, until #16 moves the UI to `filter_profiles` and drops it.
 
 ### `scrape_runs` (`ScrapeRun`)
 
@@ -79,46 +130,3 @@ Defined in `backend/app/scrapers/base.py`. A parser fills only facts the source 
 | published_at | datetime \| None | naive UTC |
 
 See the source of truth for any fields added after this doc.
-
-## Planned (approved 2026-12-12, ADR 0005; migrations land with the tickets that need them)
-
-### `filter_profiles` (`FilterProfile` table)
-
-Replaces/extends `SavedFilter`.
-
-| Column | Type | Notes |
-|---|---|---|
-| id | int PK | |
-| name | str | e.g. "Angular remote" |
-| profile | JSON | `FilterProfile` from `app/filters/profile.py` |
-| notify | bool | Telegram notifications for this profile |
-| is_active | bool | |
-
-### `filter_decisions` (`FilterDecision`)
-
-The decision trace behind `/explain-vacancy`. One row per (vacancy, profile).
-
-| Column | Type | Notes |
-|---|---|---|
-| vacancy_id | FK → vacancies | |
-| profile_id | FK → filter_profiles | |
-| visible | bool | False iff some hard filter returned `MISMATCH` |
-| score | int 0..100 | |
-| results | JSON | list of `{filter, verdict, hard, reason}` (`FilterResult`) |
-| evaluated_at | datetime | |
-| profile_version | str/int | stale when the profile changes → re-evaluate |
-
-### Enrichment fields on `Vacancy`
-
-- `work_format`: `remote`\|`hybrid`\|`office`\|null, replacing `is_remote`. Current non-null
-  `is_remote` defaulting to `False` wrongly encodes unknown as "not remote".
-- Per-field provenance/confidence JSON (`explicit` / `parsed` / `unknown`).
-- `experience_years`, `english_level`, `industry`, `description_is_full`.
-- `closed_at` / `missed_runs`: closed after missing from 2+ runs.
-- `reposted_from`: link to the original vacancy of a repost.
-
-### Source kind as a free string
-
-`Source.kind` and `Vacancy.source` become free strings validated against the scraper registry
-(`app/scrapers/registry.py`) instead of the `SourceKind` enum, so adding a source needs no
-model/enum change.

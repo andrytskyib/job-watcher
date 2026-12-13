@@ -16,12 +16,12 @@ Filter semantics (each pinned by golden cases in `backend/tests/filters/golden_c
 5. Score: unknown salary −10, unknown English −2, other `UNKNOWN` −5
    [score-unknown-salary-weighs-10, score-unknown-english-weighs-2].
 
-Schema: the "Planned" section of docs/DATA_MODEL.md is approved: `filter_profiles` and
+Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against
-the scraper registry. Each migration lands with the ticket that first needs it.
+the scraper registry. Done in #4 (migrations `36ce0cf84b95`, `e106e929c738`, `70bda7258306`).
 
 ## Consequences
 
 - The filter engine and enricher tickets are unblocked; the golden table is their spec.
-- `is_remote` goes away in the migration that adds `work_format` (unknown stays null).
+- Done: `is_remote` went away in the migration that added `work_format` (unknown stays null).

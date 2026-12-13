@@ -29,5 +29,7 @@ Semantics per filter: [FILTERS.md](../FILTERS.md).
 - Every hard drop has an explicit, human-readable reason (decision trace).
 - Snippet-only descriptions (`description_is_full = false`) cannot produce `MISMATCH` for
   must-have keywords.
-- The existing `GET /api/vacancies` filters that drop unknowns (`salary_min`, `remote`) and
-  `Vacancy.is_remote` defaulting to `False` violate this and must be reworked.
+- The existing `GET /api/vacancies` filters that drop unknowns (`salary_min`, `remote`) violate
+  this and must be reworked. Done for the data in #4: `Vacancy.is_remote` (unknown stored as
+  `False`) became `work_format` with null = unknown. `remote=true` still drops unknowns until
+  the view filters retire.

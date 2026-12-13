@@ -76,8 +76,8 @@ scheduler, `make run-once` and the e2e test.
   page). They only narrow what the user is looking at right now.
 
 Caveat: the current `GET /api/vacancies` filters (`app/api/vacancies.py`) predate the engine.
-Some of them drop unknowns, e.g. `salary_min` excludes vacancies with no salary and `remote`
-compares against `is_remote`, which defaults to `False` for unknown. This conflicts with the
+Some of them drop unknowns, e.g. `salary_min` excludes vacancies with no salary and
+`remote=true` keeps only `work_format = 'remote'`, dropping unknown (null). This conflicts with the
 core principle and will be reworked: profile-like criteria move to the engine, the endpoint
 keeps only view filters.
 
