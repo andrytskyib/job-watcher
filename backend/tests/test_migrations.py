@@ -1,5 +1,6 @@
 """Alembic migrations keep the data of a DB created before ADR 0005 (main at dbefcfdb4289)."""
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from alembic.config import Config
 
 from alembic import command
 from app.config import settings
+from app.filters.profile import FilterProfile, KeywordRule, WorkFormatPrefs
 
 BEFORE = "dbefcfdb4289"  # last revision before the ADR 0005 schema
 ALEMBIC_DIR = Path(__file__).parents[1] / "alembic"
@@ -106,3 +108,63 @@ def test_is_remote_becomes_work_format_and_back(engine: sa.Engine, cfg: Config) 
         (3, 0, "t"),
     ]
     assert "work_format" not in {c["name"] for c in sa.inspect(engine).get_columns("vacancies")}
+
+
+FULL = {
+    "q": "python",
+    "include": ["angular", "rxjs"],
+    "exclude": ["php"],
+    "sources": ["dou"],
+    "remote": True,
+    "location": "Kyiv",
+    "salary_min": 3000,
+    "seniority": ["senior", "Senior++"],
+    "employment_type": ["full-time", "gig"],
+    "status": ["new"],
+    "days": 7,
+    "exclude_companies": ["Evil Corp"],
+    "show_duplicates": True,
+}
+
+
+def test_saved_filters_copied_into_filter_profiles(engine: sa.Engine, cfg: Config) -> None:
+    command.upgrade(cfg, BEFORE)
+    with engine.begin() as c:
+        c.execute(
+            sa.text(
+                "INSERT INTO saved_filters (id, name, criteria, notify) VALUES (:i, :n, :c, :t)"
+            ),
+            [
+                {"i": 1, "n": "Angular remote", "c": json.dumps(FULL), "t": 1},
+                {"i": 2, "n": "Empty", "c": "{}", "t": 0},
+                {"i": 3, "n": "Not remote", "c": json.dumps({"remote": False}), "t": 0},
+            ],
+        )
+    command.upgrade(cfg, "head")
+    rows = _rows(engine, "SELECT name, profile, notify, is_active FROM filter_profiles ORDER BY id")
+    assert [(r.name, r.notify, r.is_active) for r in rows] == [
+        ("Angular remote", 1, 0),
+        ("Empty", 0, 0),
+        ("Not remote", 0, 0),
+    ]
+    full, empty, not_remote = (json.loads(r.profile) for r in rows)
+    assert not {"q", "sources", "status", "show_duplicates"} & full.keys()  # no profile field
+    p = FilterProfile.model_validate(full)
+    assert p.name == "Angular remote" and p.notify
+    assert p.must_have == KeywordRule(keywords=["angular", "rxjs"], mode="any")
+    assert p.exclude_keywords == ["php"]
+    assert p.company_blacklist == ["Evil Corp"]
+    assert p.work_format == WorkFormatPrefs(
+        remote_ok=True, hybrid_ok=False, office_ok=False, my_locations=["Kyiv"]
+    )
+    assert p.seniority == ["senior"] and p.employment_types == ["full-time"]
+    assert p.salary is not None and p.salary.min == 3000
+    assert p.max_age_days == 7
+    # Nothing configured: every filter unset, so nothing is hidden.
+    for blank in (empty, not_remote):
+        assert FilterProfile.model_validate(blank) == FilterProfile(name=blank["name"])
+    # saved_filters is untouched (dropped in #16); downgrade removes only the new tables.
+    assert len(_rows(engine, "SELECT id FROM saved_filters")) == 3
+    command.downgrade(cfg, BEFORE)
+    assert len(_rows(engine, "SELECT id FROM saved_filters")) == 3
+    assert not {"filter_profiles", "filter_decisions"} & set(sa.inspect(engine).get_table_names())

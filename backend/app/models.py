@@ -121,6 +121,36 @@ class SavedFilter(Base):
     notify: Mapped[bool] = mapped_column(default=False)
 
 
+class FilterProfileRow(Base):
+    """A stored `app.filters.profile.FilterProfile` (named *Row* to avoid the clash)."""
+
+    __tablename__ = "filter_profiles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    profile: Mapped[dict[str, Any]] = mapped_column(default=dict)  # FilterProfile JSON
+    notify: Mapped[bool] = mapped_column(default=False)
+    is_active: Mapped[bool] = mapped_column(default=False)
+
+
+class FilterDecision(Base):
+    """The decision trace of one vacancy against one profile (`Decision` + bookkeeping)."""
+
+    __tablename__ = "filter_decisions"
+
+    vacancy_id: Mapped[int] = mapped_column(
+        ForeignKey("vacancies.id", ondelete="CASCADE"), primary_key=True
+    )
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("filter_profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    visible: Mapped[bool]  # False iff some hard filter returned MISMATCH
+    score: Mapped[int]  # 0..100
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)  # FilterResult
+    evaluated_at: Mapped[datetime] = mapped_column(default=utcnow)
+    profile_version: Mapped[int]  # stale when the profile changes -> re-evaluate
+
+
 class ScrapeRun(Base):
     __tablename__ = "scrape_runs"
 
