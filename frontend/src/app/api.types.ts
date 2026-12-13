@@ -57,6 +57,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Runs */
+    get: operations['list_runs_api_runs_get'];
+    put?: never;
+    /** Run All */
+    post: operations['run_all_api_runs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Sources */
+    get: operations['list_sources_api_sources_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/{name}/run': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Run Source */
+    post: operations['run_source_api_sources__name__run_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/vacancies': {
     parameters: {
       query?: never;
@@ -108,6 +160,21 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
+    };
+    /** RunSummaryOut */
+    RunSummaryOut: {
+      /** Errors */
+      errors: {
+        [key: string]: string;
+      };
+      /** Hidden */
+      hidden: number;
+      /** Per Source */
+      per_source: {
+        [key: string]: components['schemas']['SourceCounts'];
+      };
+      /** Visible */
+      visible: number;
     };
     /** SavedFilterIn */
     SavedFilterIn: {
@@ -164,6 +231,48 @@ export interface components {
       name?: string | null;
       /** Notify */
       notify?: boolean | null;
+    };
+    /** ScrapeRunOut */
+    ScrapeRunOut: {
+      /** Error */
+      error: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      /** Found Count */
+      found_count: number;
+      /** Id */
+      id: number;
+      /** New Count */
+      new_count: number;
+      /** Source */
+      source: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+    };
+    /** SourceCounts */
+    SourceCounts: {
+      /** Found */
+      found: number;
+      /** New */
+      new: number;
+    };
+    /** SourceStatusOut */
+    SourceStatusOut: {
+      /** Enabled */
+      enabled: boolean;
+      /** Last Error */
+      last_error: string | null;
+      /** Last Run At */
+      last_run_at: string | null;
+      /** Last Status */
+      last_status: string | null;
+      /** Name */
+      name: string;
+      /** Scraper */
+      scraper: string;
     };
     /**
      * Status
@@ -476,6 +585,108 @@ export interface operations {
           'application/json': {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  list_runs_api_runs_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ScrapeRunOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  run_all_api_runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunSummaryOut'];
+        };
+      };
+    };
+  };
+  list_sources_api_sources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SourceStatusOut'][];
+        };
+      };
+    };
+  };
+  run_source_api_sources__name__run_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunSummaryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

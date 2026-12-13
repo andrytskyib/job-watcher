@@ -27,6 +27,7 @@ from app import models
 from app.config import settings
 from app.db import get_db, make_engine
 from app.models import Base, Source, Vacancy
+from app.services import scheduler
 from app.services.dedupe import dedupe_key
 
 REPO = Path(__file__).resolve().parents[2]
@@ -147,7 +148,9 @@ def mount_e2e(app: FastAPI) -> None:
     models.fake_now = _now
 
     @app.post("/__test__/reset", status_code=204)
-    def reset() -> None:
+    async def reset() -> None:
+        # The shared fetcher's response cache would keep serving a fake source set to fail.
+        await scheduler.close_shared_fetcher()
         Base.metadata.drop_all(_engine())
         Base.metadata.create_all(_engine())
         _clocks.pop(_worker.get(), None)

@@ -29,6 +29,7 @@ def robots_allows(robots_txt: str | None, url: str, user_agent: str) -> bool:
 
 Key = tuple[str, tuple[tuple[str, str], ...]]
 MAX_REDIRECTS = 5
+ROBOTS_TTL = 24 * 3600.0  # seconds: a new Disallow is honoured within a day
 
 
 def _key(url: str, params: dict[str, Any] | None) -> Key:
@@ -38,8 +39,8 @@ def _key(url: str, params: dict[str, Any] | None) -> Key:
 class PoliteFetcher:
     """robots.txt per host, >= min_delay between requests to a host, a TTL cache, a size cap.
 
-    robots.txt is cached for the fetcher's lifetime: create one fetcher per run (the CLI and
-    the scheduler do)."""
+    One fetcher per process (scheduler.shared_fetcher), so delays and caches hold across runs;
+    robots.txt is re-read every ROBOTS_TTL (24 h)."""
 
     def __init__(
         self,
@@ -60,7 +61,8 @@ class PoliteFetcher:
         # answer is refused below: the size cap then counts the bytes actually received.
         self._headers = {"User-Agent": user_agent, "Accept-Encoding": "identity"}
         self._sleep, self._clock = sleep, clock
-        self._robots: dict[str, str | None] = {}  # robots.txt URL -> body (None = 404)
+        # robots.txt URL -> (clock() when fetched, body; None = 404)
+        self._robots: dict[str, tuple[float, str | None]] = {}
         self._last: dict[str, float] = {}  # host -> clock() at the end of the last request
         # ponytail: in-memory cache; disk cache if runs restart often
         self._cache: dict[Key, tuple[float, str]] = {}
@@ -111,14 +113,15 @@ class PoliteFetcher:
     async def _check_robots(self, url: httpx.URL) -> None:
         robots = url.copy_with(path="/robots.txt", query=None, fragment=None)
         robots_url = str(robots)
-        if robots_url not in self._robots:
+        hit = self._robots.get(robots_url)
+        if hit is None or self._clock() - hit[0] >= ROBOTS_TTL:
             resp, body = await self._follow(robots, robots=False)
             if resp.status_code not in (200, 404):
                 raise RuntimeError(
                     f"{robots_url} returned {resp.status_code}: refusing to fetch {url}"
                 )
-            self._robots[robots_url] = body if resp.status_code == 200 else None
-        if not robots_allows(self._robots[robots_url], str(url), self.user_agent):
+            self._robots[robots_url] = (self._clock(), body if resp.status_code == 200 else None)
+        if not robots_allows(self._robots[robots_url][1], str(url), self.user_agent):
             raise PermissionError(f"robots.txt disallows {url}")
 
     async def _download(self, url: httpx.URL) -> tuple[httpx.Response, str]:

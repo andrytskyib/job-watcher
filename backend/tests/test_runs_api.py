@@ -1,0 +1,126 @@
+import asyncio
+from collections.abc import Iterator
+from datetime import datetime
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.runs import get_fetcher
+from app.fetchers import FixtureFetcher
+from app.main import app
+from app.models import ScrapeRun, Source
+from app.services import scheduler
+from app.sources_config import load_sources
+
+
+@pytest.fixture
+def api(client: TestClient) -> Iterator[TestClient]:
+    app.dependency_overrides[get_fetcher] = lambda: FixtureFetcher(load_sources())
+    yield client  # `client` clears the overrides
+
+
+def test_run_all(api, db: Session):
+    r = api.post("/api/runs")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body["per_source"]) == {"dou-frontend", "djinni-javascript"}
+    assert body["per_source"]["dou-frontend"]["found"] > 0
+    assert body["errors"] == {}
+    assert body["visible"] + body["hidden"] > 0
+    assert len(db.scalars(select(ScrapeRun)).all()) == 2
+
+
+def test_run_one_source(api, db: Session):
+    r = api.post("/api/sources/dou-frontend/run")
+    assert r.status_code == 200
+    assert set(r.json()["per_source"]) == {"dou-frontend"}
+    assert [s.name for s in db.scalars(select(Source))] == ["dou-frontend"]
+
+
+def test_run_unknown_source_404(api):
+    assert api.post("/api/sources/nope/run").status_code == 404
+
+
+def test_run_disabled_source_409(api, db: Session):
+    r = api.post("/api/sources/linkedin-alerts/run")
+    assert r.status_code == 409
+    assert "disabled" in r.json()["detail"]
+    assert db.scalars(select(ScrapeRun)).all() == []
+
+
+@pytest.mark.parametrize("url", ["/api/runs", "/api/sources/dou-frontend/run"])
+def test_busy_409(api, db: Session, url):
+    with scheduler.exclusive():
+        r = api.post(url)
+    assert r.status_code == 409
+    assert "in progress" in r.json()["detail"]
+    assert db.scalars(select(ScrapeRun)).all() == []
+
+
+def test_list_runs_newest_first_and_limit(api, db: Session):
+    src = Source(name="dou-frontend", kind="dou")
+    db.add(src)
+    db.flush()
+    t = datetime(2026, 1, 1)
+    db.add_all(
+        [
+            ScrapeRun(source_id=src.id, started_at=t, found_count=1),
+            ScrapeRun(source_id=src.id, started_at=t, found_count=2),  # same time: id breaks tie
+            ScrapeRun(source_id=src.id, started_at=datetime(2026, 2, 1), error="boom"),
+        ]
+    )
+    db.commit()
+    rows = api.get("/api/runs").json()
+    assert [(r["found_count"], r["error"]) for r in rows] == [(0, "boom"), (2, None), (1, None)]
+    assert rows[0]["source"] == "dou-frontend"
+    assert len(api.get("/api/runs", params={"limit": 1}).json()) == 1
+
+
+@pytest.mark.parametrize("limit", [0, 201])
+def test_list_runs_limit_bounds(api, limit):
+    assert api.get("/api/runs", params={"limit": limit}).status_code == 422
+
+
+def test_list_sources_before_and_after_a_run(api):
+    before = {s["name"]: s for s in api.get("/api/sources").json()}
+    assert set(before) == {"dou-frontend", "djinni-javascript", "linkedin-alerts"}
+    assert before["linkedin-alerts"]["enabled"] is False
+    assert before["dou-frontend"]["scraper"] == "DouScraper"
+    assert all(s["last_run_at"] is None and s["last_status"] is None for s in before.values())
+
+    api.post("/api/sources/dou-frontend/run")
+    after = {s["name"]: s for s in api.get("/api/sources").json()}
+    assert after["dou-frontend"]["last_run_at"] is not None
+    assert after["dou-frontend"]["last_status"] == "ok"
+    assert after["dou-frontend"]["last_error"] is None
+    assert after["djinni-javascript"]["last_run_at"] is None
+
+
+def test_get_fetcher_is_the_shared_fetcher(monkeypatch):
+    monkeypatch.setattr(scheduler, "_fetcher", None)
+    assert get_fetcher() is scheduler.shared_fetcher()
+    asyncio.run(scheduler.close_shared_fetcher())
+
+
+@pytest.mark.parametrize("url", ["/api/runs", "/api/sources/dou-frontend/run"])
+def test_foreign_origin_403(api, db: Session, url):
+    r = api.post(url, headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+    assert db.scalars(select(ScrapeRun)).all() == []
+
+
+@pytest.mark.parametrize(
+    "headers", [{"Origin": "http://localhost:4200"}, {"Origin": "http://testserver"}, {}]
+)
+def test_allowed_same_or_no_origin_200(api, headers):
+    assert api.post("/api/runs", headers=headers).status_code == 200
+
+
+def test_rebinding_host_is_rejected(api, db: Session):
+    host = "evil.example:8000"
+    r = api.post("/api/runs", headers={"Host": host, "Origin": f"http://{host}"})
+    assert r.status_code == 400
+    assert db.scalars(select(ScrapeRun)).all() == []
+    assert api.get("/api/runs", headers={"Host": "127.0.0.1:8100"}).status_code == 200

@@ -170,16 +170,6 @@ def test_manual_run_reschedules_the_sources_it_ran(db: Session, monkeypatch: pyt
 
 
 def test_scheduled_run_and_build_scheduler_wiring(db: Session, monkeypatch: pytest.MonkeyPatch):
-    closed: list[bool] = []
-
-    class Fake(fetchers.FixtureFetcher):
-        @classmethod
-        def from_config(cls, cfg: SourcesFile) -> "Fake":
-            return cls(cfg)
-
-        async def aclose(self) -> None:
-            closed.append(True)
-
     class NoClose:  # SessionLocal() stand-in: the test still needs `db` afterwards
         def __enter__(self) -> Session:
             return db
@@ -187,11 +177,10 @@ def test_scheduled_run_and_build_scheduler_wiring(db: Session, monkeypatch: pyte
         def __exit__(self, *_: object) -> None:
             pass
 
-    monkeypatch.setattr(scheduler, "PoliteFetcher", Fake)
+    monkeypatch.setattr(scheduler, "_fetcher", fetchers.FixtureFetcher(load_sources()))
     monkeypatch.setattr(scheduler, "SessionLocal", NoClose)
     summary = asyncio.run(scheduler.scheduled_run({"dou-frontend"}))
     assert set(summary.per_source) == {"dou-frontend"}
-    assert closed == [True]
 
     ran = db.query(Source).filter_by(name="dou-frontend").one().last_run_at
     s = scheduler.build_scheduler()
@@ -230,3 +219,16 @@ def test_lifespan_survives_a_scheduler_that_cannot_start(
     with TestClient(main.app) as c:
         assert c.get("/api/health").status_code == 200
     assert "scheduler not started" in caplog.text and "no such table" in caplog.text
+
+
+def test_shared_fetcher_is_one_instance_until_closed(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(scheduler, "_fetcher", None)
+    first = scheduler.shared_fetcher()
+    assert isinstance(first, fetchers.PoliteFetcher)
+    assert scheduler.shared_fetcher() is first
+    asyncio.run(scheduler.close_shared_fetcher())
+    assert scheduler._fetcher is None
+    asyncio.run(scheduler.close_shared_fetcher())  # nothing to close: no error
+    second = scheduler.shared_fetcher()
+    assert second is not first
+    asyncio.run(scheduler.close_shared_fetcher())

@@ -99,3 +99,34 @@ class SavedFilterPatch(BaseModel):
 class SavedFilterOut(SavedFilterIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+
+
+class SourceCounts(BaseModel):
+    found: int
+    new: int
+
+
+class RunSummaryOut(BaseModel):
+    per_source: dict[str, SourceCounts]
+    errors: dict[str, str]  # untrusted page text: render as text, never innerHTML
+    visible: int
+    hidden: int
+
+
+class ScrapeRunOut(BaseModel):
+    id: int
+    source: str
+    started_at: datetime
+    finished_at: datetime | None
+    found_count: int
+    new_count: int
+    error: str | None  # untrusted page text: render as text, never innerHTML
+
+
+class SourceStatusOut(BaseModel):
+    name: str
+    scraper: str
+    enabled: bool  # from sources.yaml
+    last_run_at: datetime | None  # null = never ran
+    last_status: str | None
+    last_error: str | None  # untrusted page text: render as text, never innerHTML

@@ -1,7 +1,8 @@
 """In-process scheduler: one asyncio task (started by main.py's lifespan) runs due sources.
 
-Each enabled source is due at max(last_run_at + interval, now) + jitter, so a restart or
-`--reload` never scrapes at once, even when overdue. Due sources run together in one run_once call.
+Each enabled source is due at max(last_run_at + interval, now) + jitter, so after a restart
+or `--reload` it waits 0..jitter_minutes before scraping, even when overdue. Due sources run
+together in one run_once call.
 Runs never overlap within the server process: the scheduler and the API both go through
 run_sources(). CLI runs (another process) are not guarded."""
 
@@ -37,6 +38,26 @@ class RunInProgress(Exception):
 # a DB or file lock if that ever matters.
 _busy = False
 _current: "Scheduler | None" = None  # the app's scheduler, set by start()
+_fetcher: PoliteFetcher | None = None  # see shared_fetcher()
+
+
+def shared_fetcher() -> PoliteFetcher:
+    """One fetcher per process, so its per-host delay, robots and response caches hold across
+    scheduled and API runs. Built on first use: User-Agent / delay changes apply on restart."""
+    global _fetcher
+    if _fetcher is None:
+        _fetcher = PoliteFetcher.from_config(load_sources())
+        log.info(
+            "fetcher: User-Agent %r, %s s between requests", _fetcher.user_agent, _fetcher.min_delay
+        )
+    return _fetcher
+
+
+async def close_shared_fetcher() -> None:
+    global _fetcher
+    if _fetcher is not None:
+        await _fetcher.aclose()
+        _fetcher = None
 
 
 @contextmanager
@@ -56,8 +77,8 @@ async def run_sources(
 ) -> RunSummary:
     with exclusive():
         summary = await run_once(db, cfg, fetcher, only)
-    if _current is not None:  # a manual run pushes those sources' next scheduled run back
-        _current.reschedule(set(only) if only is not None else {s.name for s in cfg.sources})
+    if _current is not None:  # push back these sources' next run; tick also does after a failure
+        _current.reschedule(only if only is not None else {s.name for s in cfg.sources})
     return summary
 
 
@@ -104,7 +125,7 @@ class Scheduler:
                 return BUSY_RETRY_SECONDS
             except Exception:
                 log.exception("scheduled run of %s failed", sorted(names))
-            self.reschedule(names)
+            self.reschedule(names)  # also after a failed run; run_sources covers manual runs
         if not self.due:
             return BUSY_RETRY_SECONDS  # nothing enabled; just idle
         return max(0.0, (min(self.due.values()) - self.now()).total_seconds())
@@ -115,14 +136,9 @@ class Scheduler:
 
 
 async def scheduled_run(names: set[str]) -> RunSummary:
-    """Production `run`: fresh config, DB session and fetcher per run."""
-    cfg = load_sources()
-    fetcher = PoliteFetcher.from_config(cfg)
-    try:
-        with SessionLocal() as db:
-            return await run_sources(db, cfg, fetcher, only=names)
-    finally:
-        await fetcher.aclose()
+    """Production `run`: fresh config and DB session per run, the shared fetcher."""
+    with SessionLocal() as db:
+        return await run_sources(db, load_sources(), shared_fetcher(), only=names)
 
 
 async def start() -> None:

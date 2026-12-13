@@ -1,5 +1,6 @@
 """APP_ENV=e2e wiring (app/e2e.py): test routes exist only in e2e mode."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from app import e2e, models
 from app.api import vacancies
 from app.config import settings
 from app.main import app as dev_app
+from app.services import scheduler
 from app.sources_config import CONFIG_PATH, load_sources
 
 
@@ -113,3 +115,12 @@ def test_fake_source_status_is_bounded(client):
 def test_test_routes_are_loopback_only(client):
     remote = TestClient(client.app, client=("10.0.0.5", 1234), headers={"x-e2e-worker": "0"})
     assert remote.post("/__test__/reset").status_code == 403
+
+
+def test_reset_drops_the_shared_fetcher(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(scheduler, "_fetcher", None)
+    first = scheduler.shared_fetcher()
+    assert client.post("/__test__/reset").status_code == 204
+    assert scheduler._fetcher is None  # its response cache is gone with it
+    assert scheduler.shared_fetcher() is not first
+    asyncio.run(scheduler.close_shared_fetcher())

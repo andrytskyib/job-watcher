@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable
 import httpx
 import pytest
 
-from app.fetchers import FIXTURES, FixtureFetcher, PoliteFetcher, ResponseTooLarge
+from app.fetchers import FIXTURES, ROBOTS_TTL, FixtureFetcher, PoliteFetcher, ResponseTooLarge
 from app.sources_config import SourcesFile, load_sources
 
 UA = "job-watcher-test/1.0"
@@ -97,6 +97,24 @@ def test_robots_fetched_once_per_host_and_delay_enforced() -> None:
     env.get(PAGE, "https://example.com/other")
     assert env.paths() == ["/robots.txt", "/jobs", "/other"]
     assert env.sleeps == [2, 2]  # no clock movement between requests: full delay each time
+
+
+def test_robots_reread_after_ttl() -> None:
+    robots = ["User-agent: *\nDisallow:\n"]
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=robots[0] if req.url.path == "/robots.txt" else "ok")
+
+    env = Env(handle)
+    fetched_at = env.now
+    env.get(PAGE)
+    robots[0] = "User-agent: *\nDisallow: /jobs\n"
+    env.now = fetched_at + ROBOTS_TTL - 10
+    env.get("https://example.com/jobs?x=1")  # robots.txt still cached: allowed
+    env.now = fetched_at + ROBOTS_TTL
+    with pytest.raises(PermissionError, match="disallows"):
+        env.get("https://example.com/jobs?x=2")
+    assert env.paths().count("/robots.txt") == 2
 
 
 def test_no_sleep_after_enough_time() -> None:

@@ -43,7 +43,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   (`defaults.interval_minutes`, default 60) plus random jitter `0..jitter_minutes`; per-source
   `interval_minutes` overrides the default. Only enabled sources are scheduled. A source is
   first due at `max(last_run_at + interval, now) + jitter` (`now + jitter` if it never ran),
-  so a restart or `--reload` never scrapes at once, even when overdue. Every due source runs in one `run_once` call;
+  so after a restart or `--reload` it waits `0..jitter_minutes` before scraping, even when overdue. Every due source runs in one `run_once` call;
   each is then rescheduled from the run's finish time. Runs never overlap within the server
   process: the scheduler and the API share a busy guard (`run_sources`; `app.cli` runs in
   another process are not guarded); a scheduled run that finds one going retries in
@@ -73,7 +73,12 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now) -> Decision`. No DB, no network; `rates` and `now`
   injected. The result is stored as a `FilterDecision` trace ([DATA_MODEL.md](DATA_MODEL.md)).
-- **API** (`app/api/`): FastAPI routers under `/api`.
+- **API** (`app/api/`): FastAPI routers under `/api`: vacancies, saved filters and runs
+  (`POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
+  `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run).
+  A run is awaited inside the request, and returns 409 while another run is going.
+  The run POSTs answer 403 to a foreign `Origin` (not in `cors_origins`, not the app's own; no
+  `Origin` is allowed), and API and scheduled runs share one process-wide `PoliteFetcher`.
 - **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard.
 
 ## Config split: YAML vs DB

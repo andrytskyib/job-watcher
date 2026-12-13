@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./jobwatcher.db"
     cors_origins: list[str] = ["http://localhost:4200"]
+    # Host header allowlist (TrustedHostMiddleware): blocks DNS rebinding. testserver = TestClient.
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1", "testserver"]
     # e2e = Playwright harness (app/e2e.py): per-worker DBs, /__test__ routes, fake sources.
     app_env: Literal["dev", "e2e", "prod"] = "dev"
     fake_now: datetime | None = None  # frozen clock for app.models.utcnow (e2e only)
