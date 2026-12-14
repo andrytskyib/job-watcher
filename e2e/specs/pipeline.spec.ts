@@ -1,20 +1,19 @@
 import { expect, test } from '../fixtures/test-fixtures';
 
-// TODO(pipeline page): kanban board at /pipeline with one column per status.
 test.describe('pipeline', () => {
-  test.fixme('drag saved → applied → interview persists', async ({ pipeline }) => {
+  test('drag saved → applied → interview persists', async ({ pipeline }) => {
     await pipeline.goto();
     const card = () => pipeline.page.getByRole('listitem').filter({ hasText: 'Saved Co' });
     await expect(pipeline.card('saved', 'Saved Co')).toBeVisible();
-    await card().dragTo(pipeline.column('applied'));
+    await pipeline.drag(card(), 'applied');
     await expect(pipeline.card('applied', 'Saved Co')).toBeVisible();
-    await card().dragTo(pipeline.column('interview'));
+    await pipeline.drag(card(), 'interview');
     await expect(pipeline.card('interview', 'Saved Co')).toBeVisible();
     await pipeline.page.reload();
     await expect(pipeline.card('interview', 'Saved Co')).toBeVisible();
   });
 
-  test.fixme('keyboard alternative moves a card between columns', async ({ page, pipeline }) => {
+  test('keyboard alternative moves a card between columns', async ({ page, pipeline }) => {
     await pipeline.goto();
     const card = pipeline.card('saved', 'Saved Co');
     await card.focus();
@@ -24,5 +23,17 @@ test.describe('pipeline', () => {
     await expect(pipeline.card('applied', 'Saved Co')).toBeVisible();
     await page.reload();
     await expect(pipeline.card('applied', 'Saved Co')).toBeVisible();
+  });
+
+  test('arrow buttons move a card and announce it', async ({ page, pipeline }) => {
+    await pipeline.goto();
+    await pipeline
+      .card('applied', 'Applied Labs')
+      .getByRole('button', { name: 'Move to interview' })
+      .click();
+    await expect(pipeline.card('interview', 'Applied Labs')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('moved to interview');
+    await page.reload();
+    await expect(pipeline.card('interview', 'Applied Labs')).toBeVisible();
   });
 });

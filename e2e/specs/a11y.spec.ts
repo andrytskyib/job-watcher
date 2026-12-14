@@ -48,11 +48,7 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
-    // TODO(pipeline page): enable once /pipeline exists.
-    test.fixme(`pipeline page has no serious violations (${theme}) @a11y`, async ({
-      page,
-      pipeline,
-    }) => {
+    test(`pipeline page has no serious violations (${theme}) @a11y`, async ({ page, pipeline }) => {
       await setTheme(page, theme);
       await pipeline.goto();
       expect(await seriousViolations(page)).toEqual([]);
