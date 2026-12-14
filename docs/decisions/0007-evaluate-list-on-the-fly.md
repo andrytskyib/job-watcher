@@ -31,7 +31,10 @@
 7. **Schema**: `vacancies.salary_period` and `vacancies.category` (nullable, migration
    `b4d2f6a8c901`). Re-evaluating a stored row otherwise reads $40/h as $40/month (a wrong drop).
    Old rows stay null: null period = monthly (ADR 0005 #8), null category = UNKNOWN.
-8. Retired view params (`include`, `exclude`, `exclude_companies`, `location`, `remote`) map to
+8. **Detail** (`GET /api/vacancies/{id}`, #15): the same params evaluate one row, uncached, with
+   the full trace. No profile param → the saved `profile` id, else the active profile, else
+   an empty profile (all visible).
+9. Retired view params (`include`, `exclude`, `exclude_companies`, `location`, `remote`) map to
    profile params as in `docs/UI_DESIGN.md`, so old links and today's frontend keep working.
 
 ## Consequences

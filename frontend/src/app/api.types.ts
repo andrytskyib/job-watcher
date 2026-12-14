@@ -133,7 +133,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Get Vacancy */
+    get: operations['get_vacancy_api_vacancies__vacancy_id__get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -147,6 +148,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * DecisionOut
+     * @description The decision trace for one vacancy, evaluated at request time (ADR 0007).
+     */
+    DecisionOut: {
+      /**
+       * Evaluated At
+       * Format: date-time
+       */
+      evaluated_at: string;
+      /**
+       * Profile
+       * @description Base profile name; null = none (URL params only)
+       */
+      profile: string | null;
+      /**
+       * Results
+       * @description Configured filters only
+       */
+      results: components['schemas']['FilterResult'][];
+      /** Score */
+      score: number;
+      /** Visible */
+      visible: boolean;
+    };
     /** DuplicateRef */
     DuplicateRef: {
       /** Id */
@@ -254,6 +280,15 @@ export interface components {
       seniority: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
       timezone?: components['schemas']['TimezonePrefs'] | null;
       work_format?: components['schemas']['WorkFormatPrefs'] | null;
+    };
+    /** FilterResult */
+    FilterResult: {
+      filter: components['schemas']['FilterName'];
+      /** Hard */
+      hard: boolean;
+      /** Reason */
+      reason: string;
+      verdict: components['schemas']['Verdict'];
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -483,6 +518,102 @@ export interface components {
        */
       work_hours: [number, number];
     };
+    /** VacancyDetail */
+    VacancyDetail: {
+      /** Closed At */
+      closed_at: string | null;
+      /** Company */
+      company: string;
+      decision: components['schemas']['DecisionOut'];
+      /** Dedupe Key */
+      dedupe_key: string;
+      /** Description */
+      description: string;
+      /** Description Is Full */
+      description_is_full: boolean;
+      /**
+       * Duplicates
+       * @default []
+       */
+      duplicates: components['schemas']['DuplicateRef'][];
+      /** Employment Type */
+      employment_type: string | null;
+      /** English Level */
+      english_level: string | null;
+      /** Experience Years */
+      experience_years: number | null;
+      /** External Id */
+      external_id: string;
+      /**
+       * First Seen At
+       * Format: date-time
+       */
+      first_seen_at: string;
+      /** Id */
+      id: number;
+      /** Industry */
+      industry: string | null;
+      /**
+       * Last Seen At
+       * Format: date-time
+       */
+      last_seen_at: string;
+      /** Location */
+      location: string | null;
+      /**
+       * Match Reasons
+       * @default []
+       */
+      match_reasons: string[];
+      /**
+       * Mismatch Reasons
+       * @description Hard MISMATCH reasons (filtered tab)
+       * @default []
+       */
+      mismatch_reasons: string[];
+      /** Missed Runs */
+      missed_runs: number;
+      /** Notes */
+      notes: string;
+      /** Provenance */
+      provenance: {
+        [key: string]: string;
+      };
+      /** Published At */
+      published_at: string | null;
+      /** Reposted From */
+      reposted_from: number | null;
+      /** Salary Currency */
+      salary_currency: string | null;
+      /** Salary Max */
+      salary_max: number | null;
+      /** Salary Min */
+      salary_min: number | null;
+      /**
+       * Score
+       * @description 0..100; null on the filtered tab (hidden)
+       */
+      score?: number | null;
+      /** Seniority */
+      seniority: string | null;
+      /** Source */
+      source: string;
+      status: components['schemas']['Status'];
+      /** Tags */
+      tags: string[];
+      /** Title */
+      title: string;
+      /**
+       * Unverified
+       * @description Filters that returned UNKNOWN
+       * @default []
+       */
+      unverified: components['schemas']['FilterName'][];
+      /** Url */
+      url: string;
+      /** Work Format */
+      work_format: ('remote' | 'hybrid' | 'office') | null;
+    };
     /** VacancyOut */
     VacancyOut: {
       /** Closed At */
@@ -609,6 +740,11 @@ export interface components {
       /** Error Type */
       type: string;
     };
+    /**
+     * Verdict
+     * @enum {string}
+     */
+    Verdict: 'MATCH' | 'UNKNOWN' | 'MISMATCH';
     /** WorkFormatPrefs */
     WorkFormatPrefs: {
       /**
@@ -887,7 +1023,7 @@ export interface operations {
   list_vacancies_api_vacancies_get: {
     parameters: {
       query?: {
-        /** @description Base profile id: the Save target, loads nothing */
+        /** @description Base profile id: the Save target; the detail loads it if no other param */
         profile?: number | null;
         categories?: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
         must?: string[];
@@ -951,6 +1087,79 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['VacancyPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_vacancy_api_vacancies__vacancy_id__get: {
+    parameters: {
+      query?: {
+        /** @description Base profile id: the Save target; the detail loads it if no other param */
+        profile?: number | null;
+        categories?: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
+        must?: string[];
+        must_mode?: 'any' | 'all';
+        nice?: string[];
+        exclude_kw?: string[];
+        remote_ok?: boolean | null;
+        hybrid_ok?: boolean | null;
+        office_ok?: boolean | null;
+        locations?: string[];
+        country?: string | null;
+        seniority?: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
+        employment_type?: ('full-time' | 'part-time' | 'contract' | 'b2b' | 'freelance')[];
+        salary_min?: number | null;
+        /** @description Ignored without salary_min */
+        salary_max?: number | null;
+        currency?: string;
+        period?: 'hour' | 'month' | 'year';
+        english?: ('A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2') | null;
+        tz?: string | null;
+        work_from?: number;
+        work_to?: number;
+        overlap?: number;
+        blacklist?: string[];
+        whitelist?: string[];
+        domains?: string[];
+        agency?: 'show' | 'penalize' | 'hide';
+        relocation?: 'hide' | null;
+        /** @description Published within N days (1, 3, 7…) */
+        days?: number | null;
+        /** @description Retired: must with must_mode=any */
+        include?: string[];
+        /** @description Retired: exclude_kw */
+        exclude?: string[];
+        /** @description Retired: blacklist */
+        exclude_companies?: string[];
+        /** @description Retired: locations */
+        location?: string | null;
+        /** @description Retired: true = remote_ok only; false ignored */
+        remote?: boolean | null;
+      };
+      header?: never;
+      path: {
+        vacancy_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VacancyDetail'];
         };
       };
       /** @description Validation Error */

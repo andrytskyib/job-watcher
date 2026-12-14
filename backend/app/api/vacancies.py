@@ -8,13 +8,17 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import ColumnElement, func, or_, select
 
+from app.config import settings
 from app.db import DB
-from app.filters.engine import TO_MONTH
-from app.filters.profile import Decision, Verdict
-from app.models import Status, Vacancy, utcnow
+from app.filters.engine import TO_MONTH, evaluate
+from app.filters.profile import Decision, FilterProfile, Verdict
+from app.models import FilterProfileRow, Status, Vacancy, utcnow
 from app.schemas import (
+    DecisionOut,
     DuplicateRef,
+    ProfileQuery,
     TabCounts,
+    VacancyDetail,
     VacancyOut,
     VacancyPage,
     VacancyQuery,
@@ -105,6 +109,39 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
         page=params.page,
         page_size=params.page_size,
     )
+
+
+def _profile(params: ProfileQuery, db: DB) -> tuple[FilterProfile, str | None]:
+    """URL params win (name = the base profile's); else the saved `profile`, else the active one;
+    else an empty profile (everything visible)."""
+    base = None
+    if params.profile is not None and not (base := db.get(FilterProfileRow, params.profile)):
+        raise HTTPException(404, "Profile not found")
+    if params.model_fields_set - {"profile"}:
+        return params.to_profile(), base.name if base else None
+    base = base or db.scalar(select(FilterProfileRow).where(FilterProfileRow.is_active))
+    if base is None:
+        return FilterProfile(), None
+    return FilterProfile.model_validate(base.profile), base.name
+
+
+@router.get("/{vacancy_id}", response_model=VacancyDetail)
+def get_vacancy(vacancy_id: int, params: Annotated[ProfileQuery, Query()], db: DB) -> VacancyDetail:
+    v = db.get(Vacancy, vacancy_id)
+    if not v:
+        raise HTTPException(404, "Vacancy not found")
+    profile, name = _profile(params, db)
+    now = utcnow()  # one row: no cache, so evaluated_at is exact
+    d = evaluate(
+        profile,
+        decision_cache.row_dto(v),
+        rates=settings.rates,
+        now=now,
+        first_seen_at=v.first_seen_at,
+    )
+    dupes = list(db.scalars(select(Vacancy).where(Vacancy.dedupe_key == v.dedupe_key)))
+    decision = DecisionOut(**d.model_dump(), profile=name, evaluated_at=now)
+    return VacancyDetail(**_out(v, d, dupes).model_dump(), decision=decision)
 
 
 @router.patch("/{vacancy_id}", response_model=VacancyOut)

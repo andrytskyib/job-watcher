@@ -10,6 +10,7 @@ from app.filters.profile import (
     EnglishLevel,
     FilterName,
     FilterProfile,
+    FilterResult,
     Hour,
     KeywordRule,
     SalaryPrefs,
@@ -32,15 +33,17 @@ def _no_blanks(v: list[str]) -> list[str]:
 Kws = Annotated[list[Kw], Field(max_length=50), AfterValidator(_no_blanks)]
 
 
-class VacancyQuery(BaseModel):
-    """Query params for GET /api/vacancies: a FilterProfile working copy plus view params.
+class ProfileQuery(BaseModel):
+    """Query params for a FilterProfile working copy (the list and the detail endpoint).
 
     Names and rules: docs/UI_DESIGN.md (*URL query params*). An absent param = filter not
     configured. Retired params still map to their new names, so old links keep working.
     """
 
     # profile fields
-    profile: int | None = Field(None, description="Base profile id: the Save target, loads nothing")
+    profile: int | None = Field(
+        None, description="Base profile id: the Save target; the detail loads it if no other param"
+    )
     categories: list[Category] = []
     must: Kws = []
     must_mode: Literal["any", "all"] = "any"
@@ -76,17 +79,6 @@ class VacancyQuery(BaseModel):
     exclude_companies: Kws = Field([], description="Retired: blacklist")
     location: Text | None = Field(None, description="Retired: locations")
     remote: bool | None = Field(None, description="Retired: true = remote_ok only; false ignored")
-    # view
-    q: Text | None = None
-    sources: list[Annotated[str, AfterValidator(check_scraper_name)]] = []
-    status: list[Status] = []
-    show_duplicates: bool = False
-    tab: Literal["matches", "filtered"] = "matches"
-    sort: Literal["-score", "date", "-date", "salary", "-salary"] | None = Field(
-        None, description="Default -score on matches, -date on filtered (-score there = -date)"
-    )
-    page: int = Field(1, ge=1)
-    page_size: int = Field(20, ge=1, le=100)
 
     def to_profile(self) -> FilterProfile:
         flags = (self.remote_ok, self.hybrid_ok, self.office_ok)
@@ -135,6 +127,21 @@ class VacancyQuery(BaseModel):
             agency_mode=self.agency,
             excluded_domains=self.domains,
         )
+
+
+class VacancyQuery(ProfileQuery):
+    """Query params for GET /api/vacancies: a FilterProfile working copy plus view params."""
+
+    q: Text | None = None
+    sources: list[Annotated[str, AfterValidator(check_scraper_name)]] = []
+    status: list[Status] = []
+    show_duplicates: bool = False
+    tab: Literal["matches", "filtered"] = "matches"
+    sort: Literal["-score", "date", "-date", "salary", "-salary"] | None = Field(
+        None, description="Default -score on matches, -date on filtered (-score there = -date)"
+    )
+    page: int = Field(1, ge=1)
+    page_size: int = Field(20, ge=1, le=100)
 
 
 class DuplicateRef(BaseModel):
@@ -195,6 +202,20 @@ class VacancyPage(BaseModel):
     counts: TabCounts
     page: int
     page_size: int
+
+
+class DecisionOut(BaseModel):
+    """The decision trace for one vacancy, evaluated at request time (ADR 0007)."""
+
+    visible: bool
+    score: int
+    results: list[FilterResult] = Field(description="Configured filters only")
+    profile: str | None = Field(description="Base profile name; null = none (URL params only)")
+    evaluated_at: datetime
+
+
+class VacancyDetail(VacancyOut):
+    decision: DecisionOut
 
 
 class VacancyUpdate(BaseModel):

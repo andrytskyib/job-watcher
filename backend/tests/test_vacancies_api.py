@@ -301,3 +301,74 @@ def test_cache_keeps_the_last_8_profiles(client, add):
     assert next(reversed(decision_cache._cache)) == first
     get(client, nice=["kw8"])
     assert len(decision_cache._cache) == 8 and first in decision_cache._cache
+
+
+# --- GET /api/vacancies/{id}: the decision trace (UI_DESIGN screen 3) ---
+
+
+def detail(client, vid: int, **params) -> dict[str, Any]:
+    r = client.get(f"/api/vacancies/{vid}", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.fixture
+def saved(db):
+    from app.models import FilterProfileRow
+
+    def _saved(name: str, active: bool = False, **profile) -> int:
+        p = FilterProfileRow(name=name, profile=profile, is_active=active)
+        db.add(p)
+        db.commit()
+        return p.id
+
+    return _saved
+
+
+def test_detail_visible_for_the_active_profile(client, add, saved):
+    saved("other", seniority=["junior"])
+    saved("main", active=True, seniority=["senior"])
+    v = add("Senior Dev", "A", seniority="senior", notes="call Monday")
+    dupe = add("Senior Dev", "A", source="djinni", seniority="senior")
+    body = detail(client, v.id)
+    d = body["decision"]
+    assert d["visible"] and d["profile"] == "main" and d["evaluated_at"]
+    [r] = d["results"]
+    assert (r["filter"], r["verdict"], r["hard"]) == ("seniority", "MATCH", True) and r["reason"]
+    assert body["score"] == d["score"] and body["notes"] == "call Monday"
+    assert body["duplicates"] == [{"id": dupe.id, "source": "djinni", "url": "https://x"}]
+
+
+def test_detail_hidden_by_url_params_named_after_the_base_profile(client, add, saved):
+    pid = saved("main", active=True)
+    v = add("Junior Dev", "A", seniority="junior")
+    body = detail(client, v.id, seniority="senior", profile=pid)
+    d = body["decision"]
+    assert not d["visible"] and d["profile"] == "main" and body["score"] is None
+    [r] = d["results"]
+    assert (r["filter"], r["verdict"], r["hard"]) == ("seniority", "MISMATCH", True)
+    assert body["mismatch_reasons"] == [r["reason"]]
+    assert detail(client, v.id, seniority="senior")["decision"]["profile"] is None
+
+
+def test_detail_profile_id_alone_loads_that_profile(client, add, saved):
+    saved("main", active=True)
+    pid = saved("strict", seniority=["senior"])
+    v = add("Junior Dev", "A", seniority="junior")
+    assert detail(client, v.id)["decision"]["visible"]
+    d = detail(client, v.id, profile=pid)["decision"]
+    assert not d["visible"] and d["profile"] == "strict"
+
+
+def test_detail_without_profiles_hides_nothing(client, add):
+    d = detail(client, add().id)["decision"]
+    assert d["visible"] and d["results"] == [] and d["profile"] is None
+
+
+def test_detail_unknown_ids_are_404(client, add):
+    v = add()
+    r = client.get("/api/vacancies/999")
+    assert r.status_code == 404 and r.json() == {"detail": "Vacancy not found"}
+    r = client.get(f"/api/vacancies/{v.id}", params={"profile": 999})
+    assert r.status_code == 404 and r.json() == {"detail": "Profile not found"}
+    assert client.get(f"/api/vacancies/{v.id}", params={"english": "Z9"}).status_code == 422
