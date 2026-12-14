@@ -133,6 +133,16 @@ def test_item_carries_reasons_and_filtered_tab_carries_mismatch_reasons(client, 
     assert any("gambling" in r for r in f["mismatch_reasons"]), f
 
 
+def test_non_usd_salary_carries_its_usd_value(client, add):
+    add("A", "Euro", salary_min=3000, salary_max=4000, salary_currency="EUR")
+    add("B", "Dollar", salary_min=3000, salary_currency="USD")
+    add("C", "Odd", salary_min=3000, salary_currency="XYZ")
+    items = {i["company"]: i for i in get(client)["items"]}
+    assert (items["Euro"]["salary_usd_min"], items["Euro"]["salary_usd_max"]) == (3240, 4320)
+    for c in ("Dollar", "Odd"):
+        assert items[c]["salary_usd_min"] is None
+
+
 def test_counts_and_status(client, add):
     keep = add("A", "A")
     hidden_by_me = add("B", "B", status=Status.hidden)

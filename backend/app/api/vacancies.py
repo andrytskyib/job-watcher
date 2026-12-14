@@ -55,6 +55,12 @@ def _sorted(rows: list[Vacancy], sort: str, d: dict[int, Decision]) -> list[Vaca
     return rows
 
 
+def _usd(x: int | None, cur: str | None) -> int | None:
+    """For display next to a non-USD salary (the card's "≈ $X USD"); same rates as the engine."""
+    rate = settings.rates.get(cur or "")
+    return None if x is None or rate is None or cur == "USD" else round(x * rate)
+
+
 def _out(r: Vacancy, d: Decision, dupes: list[Vacancy]) -> VacancyOut:
     out = VacancyOut.model_validate(r)
     out.duplicates = [DuplicateRef.model_validate(x) for x in dupes if x.id != r.id]
@@ -62,6 +68,8 @@ def _out(r: Vacancy, d: Decision, dupes: list[Vacancy]) -> VacancyOut:
     out.match_reasons = [x.reason for x in d.results if x.verdict is Verdict.MATCH]
     out.unverified = d.unverified
     out.mismatch_reasons = [x.reason for x in d.results if x.hard and x.verdict is Verdict.MISMATCH]
+    out.salary_usd_min = _usd(r.salary_min, r.salary_currency)
+    out.salary_usd_max = _usd(r.salary_max, r.salary_currency)
     return out
 
 

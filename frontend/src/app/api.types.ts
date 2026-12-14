@@ -590,6 +590,16 @@ export interface components {
       /** Salary Min */
       salary_min: number | null;
       /**
+       * Salary Usd Max
+       * @description salary_max in USD; null if USD/unknown
+       */
+      salary_usd_max?: number | null;
+      /**
+       * Salary Usd Min
+       * @description salary_min in USD; null if USD/unknown
+       */
+      salary_usd_min?: number | null;
+      /**
        * Score
        * @description 0..100; null on the filtered tab (hidden)
        */
@@ -684,6 +694,16 @@ export interface components {
       salary_max: number | null;
       /** Salary Min */
       salary_min: number | null;
+      /**
+       * Salary Usd Max
+       * @description salary_max in USD; null if USD/unknown
+       */
+      salary_usd_max?: number | null;
+      /**
+       * Salary Usd Min
+       * @description salary_min in USD; null if USD/unknown
+       */
+      salary_usd_min?: number | null;
       /**
        * Score
        * @description 0..100; null on the filtered tab (hidden)

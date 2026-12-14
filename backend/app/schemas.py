@@ -187,6 +187,8 @@ class VacancyOut(BaseModel):
     match_reasons: list[str] = []
     unverified: list[FilterName] = Field([], description="Filters that returned UNKNOWN")
     mismatch_reasons: list[str] = Field([], description="Hard MISMATCH reasons (filtered tab)")
+    salary_usd_min: int | None = Field(None, description="salary_min in USD; null if USD/unknown")
+    salary_usd_max: int | None = Field(None, description="salary_max in USD; null if USD/unknown")
 
 
 class TabCounts(BaseModel):

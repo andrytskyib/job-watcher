@@ -104,7 +104,8 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 
 `GET /api/vacancies?tab=matches|filtered` returns the page, `total` (in the tab) and
 `counts: {matches, filtered}`; each item carries `score` (null when hidden), `match_reasons`,
-`unverified` and `mismatch_reasons` (hard MISMATCH reasons). Param names: `docs/UI_DESIGN.md`.
+`unverified`, `mismatch_reasons` (hard MISMATCH reasons) and `salary_usd_min/max` (a non-USD
+salary converted with the engine's rates, for display). Param names: `docs/UI_DESIGN.md`.
 
 ## Testing strategy
 
