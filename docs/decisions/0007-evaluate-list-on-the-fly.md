@@ -20,7 +20,9 @@
    JSON; LRU of 8): vacancy id → decision, reused while the row's `last_seen_at` is unchanged (the pipeline bumps
    it on every rewrite). Paging, tab and sort changes are warm. Scores are frozen per day: the
    freshness term drifts by at most a day within one entry. The DB URL is in the key because e2e
-   workers have separate DBs with overlapping ids; `/__test__/reset` clears the cache.
+   workers have separate DBs with overlapping ids. The pipeline clears the cache after each
+   run's lifecycle commit, and so does `/__test__/reset` (`app/services/decision_cache.py`):
+   under a frozen clock `last_seen_at` alone may not move.
 6. **Budget** (`tests/test_vacancies_speed.py`): warm ≤ 300 ms on 5,000 rows; cold ≤ 2 s on 1,000
    rows narrowed by `days`. Measured (3 KB descriptions, M-series laptop): `evaluate()` ≈ 1 ms per
    vacancy, half of it enrichment; 5,000 rows cold 5.1 s, warm 36 ms; 1,000 rows cold 1.0 s.
@@ -38,4 +40,6 @@
   (about half the cost); then load light columns first. Stored decisions are the last resort.
 - Stored decisions stay for Telegram alerts (#11, new vacancies × saved profiles per scrape) and
   profile stats. `profile_version` is not needed by the list; it stays `1` until #11 needs it.
-- The cache is per process: more than one uvicorn worker means one cache each (still correct).
+- The cache is per process: more than one uvicorn worker means one cache each. A clear from
+  another process (CLI `run-once`, another worker) does not reach it, so there entries are
+  invalidated only by `last_seen_at` moving, which the real clock always does.
