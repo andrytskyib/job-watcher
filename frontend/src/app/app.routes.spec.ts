@@ -6,7 +6,12 @@ describe('routes', () => {
     const pages = routes.filter((r): r is Route & { loadComponent: () => Promise<unknown> } =>
       Boolean(r.loadComponent),
     );
-    expect(pages.map((r) => r.path)).toEqual(['vacancies', 'vacancies/:id', 'profiles']);
+    expect(pages.map((r) => r.path)).toEqual([
+      'vacancies',
+      'vacancies/:id',
+      'pipeline',
+      'profiles',
+    ]);
     for (const r of pages) expect(await r.loadComponent()).toBeTruthy();
   });
 });

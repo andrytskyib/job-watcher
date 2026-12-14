@@ -8,6 +8,7 @@ const NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'syst
 /** Screen 8 of docs/UI_DESIGN.md. Each page's ticket adds its item with its route. */
 const NAV = [
   { path: '/vacancies', label: 'Vacancies', icon: 'work' },
+  { path: '/pipeline', label: 'Pipeline', icon: 'view_kanban' },
   { path: '/profiles', label: 'Filter profiles', icon: 'tune' },
 ];
 

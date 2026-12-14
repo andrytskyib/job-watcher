@@ -14,6 +14,11 @@ export const routes: Routes = [
       import('./vacancy-detail/vacancy-detail.page').then((m) => m.VacancyDetailPage),
   },
   {
+    path: 'pipeline',
+    title: 'Pipeline',
+    loadComponent: () => import('./pipeline/pipeline.page').then((m) => m.PipelinePage),
+  },
+  {
     path: 'profiles',
     title: 'Filter profiles',
     loadComponent: () => import('./profiles/profiles.page').then((m) => m.ProfilesPage),
