@@ -196,6 +196,14 @@ class TabCounts(BaseModel):
     filtered: int
 
 
+class Summary(BaseModel):
+    """Global counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied."""
+
+    by_source: dict[str, int]
+    by_status: dict[Status, int] = Field(description="Every status, zeros included")
+    new_24h: int = Field(description="Posted (published_at, else first seen) within 24 h")
+
+
 class VacancyPage(BaseModel):
     items: list[VacancyOut]
     total: int  # items in the requested tab

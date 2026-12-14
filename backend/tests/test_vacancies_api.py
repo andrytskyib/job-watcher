@@ -382,3 +382,24 @@ def test_detail_unknown_id_is_404(client, add):
     r = client.get("/api/vacancies/999")
     assert r.status_code == 404 and r.json() == {"detail": "Vacancy not found"}
     assert client.get(f"/api/vacancies/{v.id}", params={"english": "Z9"}).status_code == 422
+
+
+def test_summary_counts_every_row_by_source_status_and_age(client, add):
+    old = utcnow() - timedelta(hours=25)
+    add("A", "A", source="djinni")
+    add("B", "B", status=Status.saved, published_at=old)
+    add("C", "C", status=Status.hidden, published_at=old, first_seen_at=utcnow())
+    r = client.get("/api/vacancies/summary")
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "by_source": {"djinni": 1, "dou": 2},
+        "by_status": {
+            "new": 1,
+            "saved": 1,
+            "applied": 0,
+            "interview": 0,
+            "rejected": 0,
+            "hidden": 1,
+        },
+        "new_24h": 1,  # published_at wins over first_seen_at
+    }

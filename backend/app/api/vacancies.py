@@ -17,6 +17,7 @@ from app.schemas import (
     DecisionOut,
     DuplicateRef,
     ProfileQuery,
+    Summary,
     TabCounts,
     VacancyDetail,
     VacancyOut,
@@ -116,6 +117,23 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
         counts=TabCounts(matches=len(matches), filtered=len(filtered)),
         page=params.page,
         page_size=params.page_size,
+    )
+
+
+@router.get("/summary", response_model=Summary)
+def summary(db: DB) -> Summary:
+    count = func.count()
+    by_source = {
+        k: n for k, n in db.execute(select(Vacancy.source, count).group_by(Vacancy.source))
+    }
+    by_status = {
+        k: n for k, n in db.execute(select(Vacancy.status, count).group_by(Vacancy.status))
+    }
+    fresh = db.scalar(select(count).where(_posted >= utcnow() - timedelta(hours=24)))
+    return Summary(
+        by_source=by_source,
+        by_status={s: by_status.get(s, 0) for s in Status},
+        new_24h=fresh or 0,
     )
 
 

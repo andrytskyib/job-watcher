@@ -143,6 +143,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/vacancies/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Summary */
+    get: operations['summary_api_vacancies_summary_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/vacancies/{vacancy_id}': {
     parameters: {
       query?: never;
@@ -514,6 +531,28 @@ export interface components {
      * @enum {string}
      */
     Status: 'new' | 'saved' | 'applied' | 'interview' | 'rejected' | 'hidden';
+    /**
+     * Summary
+     * @description Global counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied.
+     */
+    Summary: {
+      /** By Source */
+      by_source: {
+        [key: string]: number;
+      };
+      /**
+       * By Status
+       * @description Every status, zeros included
+       */
+      by_status: {
+        [key: string]: number;
+      };
+      /**
+       * New 24H
+       * @description Posted (published_at, else first seen) within 24 h
+       */
+      new_24h: number;
+    };
     /** TabCounts */
     TabCounts: {
       /** Filtered */
@@ -1175,6 +1214,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  summary_api_vacancies_summary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Summary'];
         };
       };
     };
