@@ -167,4 +167,8 @@ def test_unit_gate_frontend_includes(repo: Path, tmp_path_factory: pytest.TempPa
     assert "--include app/a.ts --coverage-include src/app/a.ts" in ng_args("a.ts")
     assert "--include app/a.ts --coverage-include src/app/a.ts" in ng_args("a.html")
     assert "--include app/c.spec.ts --coverage-include src/app/b.ts" in ng_args("b.ts")
-    assert ng_args("a.spec.ts").endswith("--coverage --include app/a.spec.ts")
+    # A staged spec is measured on its own source (ADR 0008); without one, on everything.
+    assert ng_args("a.spec.ts").endswith(
+        "--coverage --include app/a.spec.ts --coverage-include src/app/a.ts"
+    )
+    assert ng_args("c.spec.ts").endswith("--coverage --include app/c.spec.ts")

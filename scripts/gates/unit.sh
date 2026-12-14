@@ -53,7 +53,9 @@ elif any_changed '^frontend/src/'; then
     [ -z "$f" ] && continue
     rel=${f#frontend/}; stem=$(basename "${rel%.*}"); src=${rel%.html}; src=${src%.ts}.ts
     case "$rel" in
-      *.spec.ts) inc+=(--include "${src#src/}") ;;
+      *.spec.ts)  # coverage is measured on the source it tests (ADR 0008)
+        inc+=(--include "${src#src/}")
+        if [ -f "frontend/${src%.spec.ts}.ts" ]; then cov+=(--coverage-include "${src%.spec.ts}.ts"); fi ;;
       *)  # a template maps to its component
         if [ -f "frontend/${src%.ts}.spec.ts" ]; then inc+=(--include "${src#src/}"); fi
         if [ -f "frontend/$src" ]; then cov+=(--coverage-include "$src"); fi ;;

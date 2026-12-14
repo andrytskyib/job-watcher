@@ -113,6 +113,12 @@ describe('PipelinePage', () => {
     press(card(), 'ArrowRight');
     await settle();
     expect(live()).toBe('Over interview');
+    press(card(), 'ArrowRight');
+    press(card(), 'ArrowRight'); // already last: stays, and says so
+    await settle();
+    expect(live()).toBe('Already over rejected, the last column');
+    press(card(), 'ArrowLeft');
+    await settle();
     expect(col('interview').classList).toContain('target');
     press(card(), ' ');
     await settle();
