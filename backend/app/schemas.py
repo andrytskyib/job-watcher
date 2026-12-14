@@ -1,34 +1,140 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.filters.profile import FilterProfile
+from app.filters.profile import (
+    MAX_SALARY,
+    Category,
+    EmploymentType,
+    EnglishLevel,
+    FilterName,
+    FilterProfile,
+    Hour,
+    KeywordRule,
+    SalaryPrefs,
+    Seniority,
+    TimezonePrefs,
+    WorkFormatPrefs,
+)
 from app.models import Status, check_scraper_name
 
+Text = Annotated[str, StringConstraints(max_length=200)]
+Kw = Annotated[str, StringConstraints(max_length=100)]
 
-class VacancyFilters(BaseModel):
-    """Query params for GET /api/vacancies."""
 
-    q: str | None = None
-    include: list[str] = []
-    exclude: list[str] = []
+def _no_blanks(v: list[str]) -> list[str]:
+    """`?must=` is no keyword, not a keyword "" that nothing contains (that would drop all)."""
+    return [s.strip() for s in v if s.strip()]
+
+
+# bounded: per-request engine work and the cache grow with these
+Kws = Annotated[list[Kw], Field(max_length=50), AfterValidator(_no_blanks)]
+
+
+class VacancyQuery(BaseModel):
+    """Query params for GET /api/vacancies: a FilterProfile working copy plus view params.
+
+    Names and rules: docs/UI_DESIGN.md (*URL query params*). An absent param = filter not
+    configured. Retired params still map to their new names, so old links keep working.
+    """
+
+    # profile fields
+    profile: int | None = Field(None, description="Base profile id: the Save target, loads nothing")
+    categories: list[Category] = []
+    must: Kws = []
+    must_mode: Literal["any", "all"] = "any"
+    nice: Kws = []
+    exclude_kw: Kws = []
+    remote_ok: bool | None = None
+    hybrid_ok: bool | None = None
+    office_ok: bool | None = None
+    locations: Kws = []
+    country: Text | None = None
+    seniority: list[Seniority] = []
+    employment_type: list[EmploymentType] = []
+    salary_min: int | None = Field(None, ge=0, le=MAX_SALARY)
+    salary_max: int | None = Field(
+        None, ge=0, le=MAX_SALARY, description="Ignored without salary_min"
+    )
+    currency: str = Field("USD", min_length=3, max_length=3)
+    period: Literal["hour", "month", "year"] = "month"
+    english: EnglishLevel | None = None
+    tz: str | None = Field(None, max_length=64)
+    work_from: Hour = 9
+    work_to: Hour = 18
+    overlap: int = Field(4, ge=0, le=24)
+    blacklist: Kws = []
+    whitelist: Kws = []
+    domains: Kws = []
+    agency: Literal["show", "penalize", "hide"] = "show"
+    relocation: Literal["hide"] | None = None
+    days: int | None = Field(None, ge=1, le=3650, description="Published within N days (1, 3, 7…)")
+    # retired (docs/UI_DESIGN.md, *Retired and changed params*)
+    include: Kws = Field([], description="Retired: must with must_mode=any")
+    exclude: Kws = Field([], description="Retired: exclude_kw")
+    exclude_companies: Kws = Field([], description="Retired: blacklist")
+    location: Text | None = Field(None, description="Retired: locations")
+    remote: bool | None = Field(None, description="Retired: true = remote_ok only; false ignored")
+    # view
+    q: Text | None = None
     sources: list[Annotated[str, AfterValidator(check_scraper_name)]] = []
-    remote: bool | None = None
-    location: str | None = None
-    salary_min: int | None = Field(None, ge=0)
-    seniority: list[str] = []
-    employment_type: list[str] = []
     status: list[Status] = []
-    days: int | None = Field(None, ge=1, description="Published within N days (1, 3, 7…)")
-    exclude_companies: list[str] = []
     show_duplicates: bool = False
-
-
-class VacancyQuery(VacancyFilters):
+    tab: Literal["matches", "filtered"] = "matches"
+    sort: Literal["-score", "date", "-date", "salary", "-salary"] | None = Field(
+        None, description="Default -score on matches, -date on filtered (-score there = -date)"
+    )
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
-    sort: Literal["date", "-date", "salary", "-salary"] = "-date"
+
+    def to_profile(self) -> FilterProfile:
+        flags = (self.remote_ok, self.hybrid_ok, self.office_ok)
+        if self.remote and flags == (None, None, None):
+            flags = (True, False, False)
+        locations = self.locations or ([self.location] if self.location else [])
+        work_format = None
+        if flags != (None, None, None) or locations or self.country:
+            remote_ok, hybrid_ok, office_ok = (f is not False for f in flags)
+            work_format = WorkFormatPrefs(
+                remote_ok=remote_ok,
+                hybrid_ok=hybrid_ok,
+                office_ok=office_ok,
+                my_locations=locations,
+                my_country=self.country,
+            )
+        must, mode = (self.must, self.must_mode) if self.must else (self.include, "any")
+        return FilterProfile(
+            categories=self.categories,
+            must_have=KeywordRule(keywords=must, mode=mode),
+            nice_to_have=self.nice,
+            work_format=work_format,
+            seniority=self.seniority,
+            salary=None
+            if self.salary_min is None
+            else SalaryPrefs(
+                min=self.salary_min,
+                max=self.salary_max,
+                currency=self.currency.upper(),
+                period=self.period,
+            ),
+            exclude_keywords=self.exclude_kw or self.exclude,
+            company_blacklist=self.blacklist or self.exclude_companies,
+            company_whitelist=self.whitelist,
+            employment_types=self.employment_type,
+            english_level=self.english,
+            max_age_days=self.days,
+            accept_relocation=False if self.relocation else None,
+            timezone=None
+            if self.tz is None
+            else TimezonePrefs(
+                tz=self.tz,
+                work_hours=(self.work_from, self.work_to),
+                min_overlap_hours=self.overlap,
+            ),
+            agency_mode=self.agency,
+            excluded_domains=self.domains,
+        )
 
 
 class DuplicateRef(BaseModel):
@@ -71,11 +177,22 @@ class VacancyOut(BaseModel):
     missed_runs: int
     reposted_from: int | None
     duplicates: list[DuplicateRef] = []
+    # Evaluated against the request's working copy (ADR 0007)
+    score: int | None = Field(None, description="0..100; null on the filtered tab (hidden)")
+    match_reasons: list[str] = []
+    unverified: list[FilterName] = Field([], description="Filters that returned UNKNOWN")
+    mismatch_reasons: list[str] = Field([], description="Hard MISMATCH reasons (filtered tab)")
+
+
+class TabCounts(BaseModel):
+    matches: int
+    filtered: int
 
 
 class VacancyPage(BaseModel):
     items: list[VacancyOut]
-    total: int
+    total: int  # items in the requested tab
+    counts: TabCounts
     page: int
     page_size: int
 
@@ -100,7 +217,7 @@ class ProfilePatch(BaseModel):
 
 class ProfileStats(BaseModel):
     """From the last pipeline run's stored decisions: a profile edited since then shows its old
-    counts until the next run (staleness via profile_version is #14)."""
+    counts until the next run (the vacancy list itself is evaluated on the fly, ADR 0007)."""
 
     matches: int = 0
     filtered_out: int = 0

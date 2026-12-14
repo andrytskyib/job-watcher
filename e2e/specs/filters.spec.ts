@@ -112,7 +112,8 @@ test.describe('filters @filters', () => {
     await expect(vacancies.filters.excludeCompanies).toHaveValue('Shady Outsourcing LLC');
     await expect(vacancies.filters.remoteOnly).toBeChecked();
     await vacancies.filters.searchFor('Angular');
-    await expect(vacancies.card('Kashtan Labs').root).toHaveCount(0); // not remote
+    // remote=true maps to remote_ok only: an unstated work format is UNKNOWN and stays (ADR 0001)
+    await expect(vacancies.card('Kashtan Labs').root).toBeVisible();
     await expect(vacancies.card('Lucky Spin').root).toHaveCount(0);
     await expect(vacancies.card('Shady Outsourcing').root).toHaveCount(0);
     await expect(vacancies.card('Budget Soft').root).toBeVisible();

@@ -1,74 +1,271 @@
+"""GET /api/vacancies evaluates against the working copy in the query params (ADR 0007).
+Filter semantics live in the golden table; these tests pin the URL -> profile mapping, tabs,
+counts, sorting and the retired params."""
+
 from datetime import timedelta
+from typing import Any
+
+import pytest
 
 from app.models import Status, utcnow
 
+FULL = {"description_is_full": True}
+
+
+def get(client, **params) -> dict[str, Any]:
+    r = client.get("/api/vacancies", params={"page_size": 100, **params})
+    assert r.status_code == 200, r.text
+    return r.json()
+
 
 def ids(client, **params) -> list[int]:
-    r = client.get("/api/vacancies", params=params)
-    assert r.status_code == 200, r.text
-    return sorted(i["id"] for i in r.json()["items"])
+    return sorted(i["id"] for i in get(client, **params)["items"])
 
 
-def test_text_include_exclude(client, add):
-    a = add("Senior Python Developer", description="FastAPI")
-    b = add("Розробник Python", company="B")
-    c = add("Java Developer", company="C", description="some python too")
+def tabs(client, **params) -> tuple[list[int], list[int]]:
+    return ids(client, **params), ids(client, tab="filtered", **params)
+
+
+# param -> (vacancy it keeps, vacancy it hides, vacancy with unknown data: kept + unverified)
+CASES: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]] = [
+    ("categories", {"categories": ["frontend"]},
+     {"title": "Angular Developer"}, {"title": "QA Engineer", "category": "QA"},
+     {"title": "Developer"}),
+    ("must", {"must": ["angular"]},
+     {"description": "angular", **FULL}, {"description": "react only", **FULL},
+     {"description": "react only"}),  # a snippet can't prove absence
+    ("must_mode", {"must": ["angular", "rxjs"], "must_mode": "all"},
+     {"description": "angular rxjs", **FULL}, {"description": "angular", **FULL}, None),
+    ("exclude_kw", {"exclude_kw": ["gambling"]},
+     {"description": "fintech"}, {"description": "a gambling platform"}, None),
+    ("remote_ok", {"remote_ok": True, "hybrid_ok": False, "office_ok": False},
+     {"work_format": "remote"}, {"work_format": "office", "location": "Kyiv"}, {}),
+    ("locations", {"locations": ["Kyiv"]},
+     {"work_format": "office", "location": "Kyiv"}, {"work_format": "office", "location": "Lviv"},
+     {"work_format": "office"}),
+    ("country", {"country": "Ukraine"},
+     {"work_format": "remote"},
+     {"work_format": "remote", "title": "Dev (Remote, US only)",
+      "description": "Candidates must be located in the US."}, None),
+    ("seniority", {"seniority": ["senior"]},
+     {"seniority": "senior"}, {"seniority": "junior"}, {"title": "Developer"}),
+    ("employment_type", {"employment_type": ["full-time"]},
+     {"employment_type": "full-time"}, {"employment_type": "part-time"}, {}),
+    ("salary_min", {"salary_min": 3000},
+     {"salary_min": 3500, "salary_currency": "USD"},
+     {"salary_min": 1000, "salary_max": 1500, "salary_currency": "USD"}, {}),
+    ("salary_period", {"salary_min": 3000},  # 40 USD/h = 6400/month: an hourly rate is not dropped
+     {"salary_min": 40, "salary_currency": "USD", "salary_period": "hour"},
+     {"salary_min": 10, "salary_currency": "USD", "salary_period": "hour"}, None),
+    ("currency_period", {"salary_min": 20, "currency": "usd", "period": "hour"},
+     {"salary_min": 4000, "salary_currency": "USD"},
+     {"salary_min": 2000, "salary_currency": "USD"}, None),
+    ("english", {"english": "B1"},
+     {"english_level": "B1"}, {"english_level": "C1"}, {}),
+    ("tz", {"tz": "Europe/Kyiv"},
+     {"description": "At least 4 hours overlap with CET."},
+     {"description": "You must work 9am-5pm PST."}, None),
+    ("blacklist", {"blacklist": ["Evil Corp"]},
+     {"company": "Good Co"}, {"company": "Evil Corp LLC"}, None),
+    ("domains", {"domains": ["crypto"]},
+     {"industry": "fintech"}, {"industry": "crypto"}, None),
+    ("agency", {"agency": "hide"},
+     {"company": "Product Co"},
+     {"company": "GoodWill HR", "description": "Our client, a product company, is hiring."}, None),
+    ("relocation", {"relocation": "hide"},
+     {"description": "Remote."},
+     {"description": "Relocation to Warsaw is required within 3 months."}, None),
+    ("days", {"days": 3},  # SQL narrowing: older rows are in neither tab
+     {}, {"published_at": utcnow() - timedelta(days=5)}, None),
+]  # fmt: skip
+
+
+UNKNOWN_FILTER = {
+    "categories": "category", "must": "must_have", "remote_ok": "work_format",
+    "locations": "work_format", "seniority": "seniority", "employment_type": "employment_type",
+    "salary_min": "salary", "english": "english",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("name", "params", "keep", "hide", "unknown"), CASES, ids=[c[0] for c in CASES]
+)
+def test_each_profile_param_hides_only_a_mismatch(client, add, name, params, keep, hide, unknown):
+    def row(n: str, kw: dict[str, Any]):
+        kw = {"company": f"{name}-{n}", **kw}
+        return add(kw.pop("title", "Engineer"), kw.pop("company"), **kw)
+
+    k, h = row("keep", keep), row("hide", hide)
+    u = row("unknown", unknown) if unknown is not None else None
+    matches, filtered = tabs(client, **params)
+    assert matches == sorted([k.id] + ([u.id] if u else []))
+    assert filtered == ([] if name == "days" else [h.id])
+    if u:
+        item = next(i for i in get(client, **params)["items"] if i["id"] == u.id)
+        assert UNKNOWN_FILTER[name] in item["unverified"], item
+
+
+def test_no_params_hides_nothing(client, add):
+    a, b = add("A", "A"), add("B", "B", work_format="office")
+    assert tabs(client) == ([a.id, b.id], [])
+
+
+def test_soft_params_only_change_the_score(client, add):
+    plain = add("Dev", "Plain Co")
+    nice = add("Dev", "Nice Co", description="rxjs")
+    white = add("Dev", "Good Co")
+    params = {"nice": ["rxjs"], "whitelist": ["Good Co"], "agency": "penalize"}
+    agency = add("Dev", "GoodWill HR", description="Our client, a product company, is hiring.")
+    items = {i["id"]: i["score"] for i in get(client, **params)["items"]}
+    assert set(items) == {plain.id, nice.id, white.id, agency.id}
+    assert items[nice.id] > items[plain.id] and items[white.id] > items[plain.id]
+    assert items[agency.id] < items[plain.id]
+
+
+def test_item_carries_reasons_and_filtered_tab_carries_mismatch_reasons(client, add):
+    add("Angular Developer", "Ok Co", description="angular", **FULL)
+    add("QA", "Bad Co", description="gambling")
+    params = {"must": ["angular"], "exclude_kw": ["gambling"]}
+    m = get(client, **params)["items"][0]
+    assert m["score"] is not None and m["match_reasons"] and m["mismatch_reasons"] == []
+    f = get(client, tab="filtered", **params)["items"][0]
+    assert f["score"] is None
+    assert any("gambling" in r for r in f["mismatch_reasons"]), f
+
+
+def test_counts_and_status(client, add):
+    keep = add("A", "A")
+    hidden_by_me = add("B", "B", status=Status.hidden)
+    saved = add("C", "C", status=Status.saved, description="gambling")
+    dropped_and_hidden = add("D", "D", status=Status.hidden, description="gambling")
+    p = {"exclude_kw": ["gambling"]}
+    r = get(client, **p)
+    assert [i["id"] for i in r["items"]] == [keep.id]
+    # filtered ignores the default "all but hidden" exclusion
+    assert r["counts"] == {"matches": 1, "filtered": 2} and r["total"] == 1
+    assert ids(client, tab="filtered", **p) == [saved.id, dropped_and_hidden.id]
+    r = get(client, status=["hidden"], **p)
+    assert [i["id"] for i in r["items"]] == [hidden_by_me.id]
+    assert r["counts"] == {"matches": 1, "filtered": 1}
+
+
+def test_view_params_narrow_both_tabs(client, add):
+    a = add("Python Dev", "A", source="djinni", description="FastAPI")
+    add("Розробник Python", "B")
     assert ids(client, q="fastapi") == [a.id]
-    assert ids(client, q="РОЗРОБНИК") == [b.id]  # Cyrillic case-insensitive on SQLite
-    assert ids(client, include=["fastapi", "розробник"]) == [a.id, b.id]
-    assert ids(client, q="python", exclude=["senior"]) == [b.id, c.id]
-
-
-def test_structured_filters(client, add):
-    a = add(
-        "A",
-        source="djinni",
-        work_format="remote",
-        salary_min=3000,
-        salary_max=4000,
-        seniority="senior",
-        location="Kyiv",
-    )
-    b = add("B", salary_min=1000, published_at=utcnow() - timedelta(days=5), company="Evil Corp")
-    add("C", status=Status.hidden)
-    assert ids(client) == [a.id, b.id]  # hidden excluded by default
-    assert len(ids(client, status=["hidden"])) == 1
+    assert len(ids(client, q="РОЗРОБНИК")) == 1  # Cyrillic case-insensitive on SQLite
     assert ids(client, sources=["djinni"]) == [a.id]
     assert client.get("/api/vacancies", params={"sources": ["nope"]}).status_code == 422
-    assert ids(client, remote=True) == [a.id]
-    assert ids(client, salary_min=2000) == [a.id]
-    assert ids(client, seniority=["senior"]) == [a.id]
-    assert ids(client, location="kyi") == [a.id]
-    assert ids(client, days=3) == [a.id]
-    assert ids(client, exclude_companies=["evil corp"]) == [a.id]
 
 
-def test_remote_filter_uses_work_format(client, add):
-    remote = add("R", company="R", work_format="remote")
-    hybrid = add("H", company="H", work_format="hybrid")
-    unknown = add("U", company="U")
-    assert ids(client, remote=True) == [remote.id]  # as before; ADR 0001 rework pending
-    assert ids(client, remote=False) == [hybrid.id, unknown.id]  # unknown is never dropped
-    item = client.get("/api/vacancies", params={"remote": True}).json()["items"][0]
-    assert item["work_format"] == "remote" and "is_remote" not in item
-    assert item["provenance"] == {} and item["missed_runs"] == 0
-    assert item["description_is_full"] is False and item["reposted_from"] is None
+def test_score_is_the_default_sort_with_date_then_id_ties(client, add):
+    now = utcnow()
+    old = add("Dev", "Old", published_at=now - timedelta(days=3), description="rxjs")
+    new = add("Dev", "New", published_at=now - timedelta(days=1))
+    tie_a = add("Dev", "TieA", published_at=now - timedelta(days=1))
+    order = [i["id"] for i in get(client, nice=["rxjs"])["items"]]
+    assert order[0] == old.id  # nice-to-have hit outweighs freshness
+    assert order[1:] == [tie_a.id, new.id]  # same score and date: -id
+    assert [i["id"] for i in get(client, sort="-date")["items"]] == [tie_a.id, new.id, old.id]
+    assert [i["id"] for i in get(client, sort="date")["items"]] == [old.id, tie_a.id, new.id]
 
 
-def test_duplicates_grouped(client, add):
+def test_filtered_tab_sorts_by_date_even_when_score_is_asked(client, add):
+    now = utcnow()
+    a = add("Dev", "A", published_at=now - timedelta(days=2), description="gambling")
+    b = add("Dev", "B", published_at=now - timedelta(days=1), description="gambling")
+    for sort in (None, "-score"):
+        params = {"tab": "filtered", "exclude_kw": ["gambling"], **({"sort": sort} if sort else {})}
+        assert [i["id"] for i in get(client, **params)["items"]] == [b.id, a.id]
+
+
+def test_salary_sort_and_pagination(client, add):
+    vs = [add(f"V{i}", company=f"C{i}", salary_max=i * 1000) for i in range(1, 5)]
+    none = add("N", "N")
+    r = get(client, sort="-salary", page=2, page_size=2)
+    assert r["total"] == 5
+    assert [i["id"] for i in r["items"]] == [vs[1].id, vs[0].id]
+    asc = [i["id"] for i in get(client, sort="salary")["items"]]
+    assert asc == [v.id for v in vs] + [none.id]  # nulls last
+
+
+def test_salary_sort_reads_the_period(client, add):
+    monthly = add("M", "M", salary_min=1000)
+    hourly = add("H", "H", salary_min=40, salary_period="hour")  # 6400 / month
+    assert [i["id"] for i in get(client, sort="-salary")["items"]] == [hourly.id, monthly.id]
+
+
+def test_blank_keywords_are_ignored(client, add):
+    v = add("Dev", "A", description="react", **FULL)
+    assert tabs(client, must=[""], include=[" "], exclude_kw=[""]) == ([v.id], [])
+
+
+def test_duplicates_grouped_per_tab(client, add):
     a = add("Python Dev", "Acme", source="dou")
     b = add("python  dev", "ACME LLC", source="djinni")
-    items = client.get("/api/vacancies").json()["items"]
+    items = get(client)["items"]
     assert [i["id"] for i in items] == [a.id]
     assert [d["id"] for d in items[0]["duplicates"]] == [b.id]
     assert ids(client, show_duplicates=True) == [a.id, b.id]
+    # a hidden representative does not hide its visible duplicate
+    a.description = "gambling"
+    assert tabs(client, exclude_kw=["gambling"]) == ([b.id], [a.id])
 
 
-def test_pagination_and_sort(client, add):
-    vs = [add(f"V{i}", company=f"C{i}", salary_max=i * 1000) for i in range(5)]
-    r = client.get("/api/vacancies", params={"sort": "-salary", "page": 2, "page_size": 2}).json()
-    assert r["total"] == 5
-    assert [i["id"] for i in r["items"]] == [vs[2].id, vs[1].id]
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ({"include": ["fastapi", "django"]}, {"must": ["fastapi", "django"], "must_mode": "any"}),
+        ({"exclude": ["gambling"]}, {"exclude_kw": ["gambling"]}),
+        ({"exclude_companies": ["Evil Corp"]}, {"blacklist": ["Evil Corp"]}),
+        ({"location": "Kyiv"}, {"locations": ["Kyiv"]}),
+        ({"remote": True}, {"remote_ok": True, "hybrid_ok": False, "office_ok": False}),
+        ({"remote": False}, {}),
+    ],
+    ids=["include", "exclude", "exclude_companies", "location", "remote", "remote_false"],
+)
+def test_retired_params_map_to_profile_params(client, add, old, new):
+    add("Dev", "Evil Corp", description="gambling django", **FULL)
+    add("Dev", "B", description="fastapi", work_format="office", location="Kyiv", **FULL)
+    add("Dev", "C", work_format="remote", **FULL)
+    add("Dev", "D", work_format="hybrid", location="Lviv", **FULL)
+    add("Dev", "E")  # unknown format: kept by remote=true, with "unverified"
+    assert tabs(client, **old) == tabs(client, **new)
+
+
+def test_retired_remote_keeps_unknown_format(client, add):
+    remote, _office, unknown = (
+        add("R", "R", work_format="remote"),
+        add("O", "O", work_format="office"),
+        add("U", "U"),
+    )
+    assert ids(client, remote=True) == [remote.id, unknown.id]
+
+
+def test_unconfigured_flags_default_to_true_when_work_format_is_set(client, add):
+    office = add("O", "O", work_format="office", location="Kyiv")
+    hybrid = add("H", "H", work_format="hybrid", location="Kyiv")
+    assert tabs(client, hybrid_ok=False) == ([office.id], [hybrid.id])
+
+
+def test_cache_follows_last_seen_at(client, add, db):
+    v = add("Dev", "A")
+    p = {"exclude_kw": ["gambling"]}
+    assert tabs(client, **p) == ([v.id], [])
+    v.description = "gambling"
+    db.commit()
+    assert tabs(client, **p) == ([v.id], [])  # same row version: cached decision
+    v.last_seen_at = utcnow() + timedelta(seconds=1)  # what the pipeline does on rewrite
+    db.commit()
+    assert tabs(client, **p) == ([], [v.id])
+
+
+def test_invalid_params_are_422(client):
+    for bad in ({"must_mode": "some"}, {"english": "Z9"}, {"work_from": 25}, {"tab": "x"},
+                {"categories": ["cobol"]}, {"salary_min": -1}, {"relocation": "yes"},
+                {"must": ["k"] * 51}, {"nice": ["x" * 101]}, {"q": "x" * 201},
+                {"days": 999_999_999}):  # fmt: skip
+        assert client.get("/api/vacancies", params=bad).status_code == 422, bad
 
 
 def test_patch(client, add):
@@ -77,3 +274,23 @@ def test_patch(client, add):
     assert r.json()["status"] == "applied" and r.json()["notes"] == "sent CV"
     assert client.patch("/api/vacancies/999", json={"status": "saved"}).status_code == 404
     assert client.patch(f"/api/vacancies/{v.id}", json={"status": "bogus"}).status_code == 422
+
+
+def test_work_hours_and_overlap_reach_the_timezone_filter(client, add):
+    pst = add("Dev", "A", description="You must work 9am-5pm PST.")  # 19-03 Kyiv
+    assert tabs(client, tz="Europe/Kyiv") == ([], [pst.id])
+    assert tabs(client, tz="Europe/Kyiv", work_from=18, work_to=24) == ([pst.id], [])
+    assert tabs(client, tz="Europe/Kyiv", overlap=0) == ([pst.id], [])
+
+
+def test_cache_keeps_the_last_8_profiles(client, add):
+    from app.api import vacancies
+
+    add()
+    for n in range(8):
+        get(client, nice=[f"kw{n}"])
+    first = next(iter(vacancies._cache))
+    get(client, nice=["kw0"])  # a hit moves kw0 to the end: kw1 is now the oldest
+    assert next(reversed(vacancies._cache)) == first
+    get(client, nice=["kw8"])
+    assert len(vacancies._cache) == 8 and first in vacancies._cache

@@ -255,7 +255,7 @@ def test_category_and_salary_period_are_stored(db):
     assert db.scalar(select(Vacancy.salary_period).where(Vacancy.salary_min.is_(None))) is None
 
 
-def test_hourly_period_and_long_category_survive_the_upsert():
+def test_columns_keep_hourly_period_and_cap_category():
     dto = VacancyDTO(
         source="dou", external_id="1", url="https://x", title="Dev",
         salary_min=40, salary_currency="USD", salary_period="hour", category="x" * 500,

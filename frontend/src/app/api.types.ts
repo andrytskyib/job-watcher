@@ -157,6 +157,26 @@ export interface components {
       url: string;
     };
     /**
+     * FilterName
+     * @enum {string}
+     */
+    FilterName:
+      | 'category'
+      | 'must_have'
+      | 'nice_to_have'
+      | 'work_format'
+      | 'seniority'
+      | 'salary'
+      | 'exclude_keywords'
+      | 'company'
+      | 'employment_type'
+      | 'english'
+      | 'age'
+      | 'relocation'
+      | 'timezone'
+      | 'agency'
+      | 'domain';
+    /**
      * FilterProfile
      * @description Everything the user filters on. Empty/None = filter not configured (SKIPPED).
      *     Shaped so a future CV parser can fill it.
@@ -335,7 +355,7 @@ export interface components {
     /**
      * ProfileStats
      * @description From the last pipeline run's stored decisions: a profile edited since then shows its old
-     *     counts until the next run (staleness via profile_version is #14).
+     *     counts until the next run (the vacancy list itself is evaluated on the fly, ADR 0007).
      */
     ProfileStats: {
       /**
@@ -435,6 +455,13 @@ export interface components {
      * @enum {string}
      */
     Status: 'new' | 'saved' | 'applied' | 'interview' | 'rejected' | 'hidden';
+    /** TabCounts */
+    TabCounts: {
+      /** Filtered */
+      filtered: number;
+      /** Matches */
+      matches: number;
+    };
     /** TimezonePrefs */
     TimezonePrefs: {
       /**
@@ -497,6 +524,17 @@ export interface components {
       last_seen_at: string;
       /** Location */
       location: string | null;
+      /**
+       * Match Reasons
+       * @default []
+       */
+      match_reasons: string[];
+      /**
+       * Mismatch Reasons
+       * @description Hard MISMATCH reasons (filtered tab)
+       * @default []
+       */
+      mismatch_reasons: string[];
       /** Missed Runs */
       missed_runs: number;
       /** Notes */
@@ -515,6 +553,11 @@ export interface components {
       salary_max: number | null;
       /** Salary Min */
       salary_min: number | null;
+      /**
+       * Score
+       * @description 0..100; null on the filtered tab (hidden)
+       */
+      score?: number | null;
       /** Seniority */
       seniority: string | null;
       /** Source */
@@ -524,6 +567,12 @@ export interface components {
       tags: string[];
       /** Title */
       title: string;
+      /**
+       * Unverified
+       * @description Filters that returned UNKNOWN
+       * @default []
+       */
+      unverified: components['schemas']['FilterName'][];
       /** Url */
       url: string;
       /** Work Format */
@@ -531,6 +580,7 @@ export interface components {
     };
     /** VacancyPage */
     VacancyPage: {
+      counts: components['schemas']['TabCounts'];
       /** Items */
       items: components['schemas']['VacancyOut'][];
       /** Page */
@@ -837,23 +887,56 @@ export interface operations {
   list_vacancies_api_vacancies_get: {
     parameters: {
       query?: {
-        q?: string | null;
-        include?: string[];
-        exclude?: string[];
-        sources?: string[];
-        remote?: boolean | null;
-        location?: string | null;
+        /** @description Base profile id: the Save target, loads nothing */
+        profile?: number | null;
+        categories?: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
+        must?: string[];
+        must_mode?: 'any' | 'all';
+        nice?: string[];
+        exclude_kw?: string[];
+        remote_ok?: boolean | null;
+        hybrid_ok?: boolean | null;
+        office_ok?: boolean | null;
+        locations?: string[];
+        country?: string | null;
+        seniority?: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
+        employment_type?: ('full-time' | 'part-time' | 'contract' | 'b2b' | 'freelance')[];
         salary_min?: number | null;
-        seniority?: string[];
-        employment_type?: string[];
-        status?: components['schemas']['Status'][];
+        /** @description Ignored without salary_min */
+        salary_max?: number | null;
+        currency?: string;
+        period?: 'hour' | 'month' | 'year';
+        english?: ('A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2') | null;
+        tz?: string | null;
+        work_from?: number;
+        work_to?: number;
+        overlap?: number;
+        blacklist?: string[];
+        whitelist?: string[];
+        domains?: string[];
+        agency?: 'show' | 'penalize' | 'hide';
+        relocation?: 'hide' | null;
         /** @description Published within N days (1, 3, 7…) */
         days?: number | null;
+        /** @description Retired: must with must_mode=any */
+        include?: string[];
+        /** @description Retired: exclude_kw */
+        exclude?: string[];
+        /** @description Retired: blacklist */
         exclude_companies?: string[];
+        /** @description Retired: locations */
+        location?: string | null;
+        /** @description Retired: true = remote_ok only; false ignored */
+        remote?: boolean | null;
+        q?: string | null;
+        sources?: string[];
+        status?: components['schemas']['Status'][];
         show_duplicates?: boolean;
+        tab?: 'matches' | 'filtered';
+        /** @description Default -score on matches, -date on filtered (-score there = -date) */
+        sort?: ('-score' | 'date' | '-date' | 'salary' | '-salary') | null;
         page?: number;
         page_size?: number;
-        sort?: 'date' | '-date' | 'salary' | '-salary';
       };
       header?: never;
       path?: never;

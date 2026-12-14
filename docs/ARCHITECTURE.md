@@ -94,16 +94,17 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 
 ## Filter split: profile vs view
 
-- **Profile filters** (filter engine): evaluated per vacancy against a `FilterProfile`,
-  stored as decisions, decide visibility. Follow the core principle.
-- **View filters**: ad-hoc query params on `GET /api/vacancies` (text search, status, sort,
-  page). They only narrow what the user is looking at right now.
+- **Profile filters** (filter engine): evaluated per vacancy against a `FilterProfile` and
+  decide visibility. Follow the core principle. `GET /api/vacancies` builds the profile from
+  its query params and evaluates on the fly (ADR 0007); the pipeline stores decisions for
+  saved active profiles (Telegram, stats).
+- **View filters**: `q`, `sources`, `status`, `show_duplicates`, `tab`, `sort`, `page`. They only
+  narrow what the user is looking at right now; `q`, `sources`, `status` and `days` run in SQL
+  before the engine.
 
-Caveat: the current `GET /api/vacancies` filters (`app/api/vacancies.py`) predate the engine.
-Some of them drop unknowns, e.g. `salary_min` excludes vacancies with no salary and
-`remote=true` keeps only `work_format = 'remote'`, dropping unknown (null). This conflicts with the
-core principle and will be reworked: profile-like criteria move to the engine, the endpoint
-keeps only view filters.
+`GET /api/vacancies?tab=matches|filtered` returns the page, `total` (in the tab) and
+`counts: {matches, filtered}`; each item carries `score` (null when hidden), `match_reasons`,
+`unverified` and `mismatch_reasons` (hard MISMATCH reasons). Param names: `docs/UI_DESIGN.md`.
 
 ## Testing strategy
 

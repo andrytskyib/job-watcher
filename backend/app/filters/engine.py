@@ -31,6 +31,7 @@ from app.scrapers.base import VacancyDTO
 
 MATCH, UNKNOWN, MISMATCH = Verdict.MATCH, Verdict.UNKNOWN, Verdict.MISMATCH
 HOURS_PER_MONTH = 160
+TO_MONTH = {"hour": HOURS_PER_MONTH, "month": 1.0, "year": 1 / 12}  # salary period -> monthly
 
 
 def _r(f: FilterName, verdict: Verdict, reason: str, *, hard: bool = True) -> FilterResult:
@@ -336,14 +337,13 @@ def _salary_range(
     s, cur = p.salary, e.salary_currency
     if s is None or cur is None or not (_usable(rates.get(cur)) and _usable(rates.get(s.currency))):
         return None
-    to_month = {"hour": HOURS_PER_MONTH, "month": 1.0, "year": 1 / 12}
 
     def conv(x: int | None) -> float | None:
         if x is None:
             return None
-        return x * to_month[e.salary_period or "month"] * rates[cur] / rates[s.currency]
+        return x * TO_MONTH[e.salary_period or "month"] * rates[cur] / rates[s.currency]
 
-    return conv(e.salary_min), conv(e.salary_max), s.min * to_month[s.period]
+    return conv(e.salary_min), conv(e.salary_max), s.min * TO_MONTH[s.period]
 
 
 def _salary(p: FilterProfile, v: _V) -> FilterResult | None:

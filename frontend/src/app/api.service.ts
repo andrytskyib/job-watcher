@@ -6,9 +6,10 @@ export const SOURCES = ['dou', 'djinni', 'linkedin'] as const;
 export const STATUSES = ['new', 'saved', 'applied', 'interview', 'rejected', 'hidden'] as const;
 export type SourceKind = (typeof SOURCES)[number];
 export type Status = (typeof STATUSES)[number];
-export type Sort = 'date' | '-date' | 'salary' | '-salary';
+export type Sort = '-score' | 'date' | '-date' | 'salary' | '-salary';
+export type Tab = 'matches' | 'filtered';
 
-/** Mirrors backend `VacancyFilters`. */
+/** Retired view filters, still accepted by the backend (docs/UI_DESIGN.md); profile params come in #7. */
 export interface VacancyFilters {
   q?: string;
   include?: string[];
@@ -29,6 +30,7 @@ export interface VacancyQuery extends VacancyFilters {
   page?: number;
   page_size?: number;
   sort?: Sort;
+  tab?: Tab;
 }
 
 export interface DuplicateRef {
@@ -60,6 +62,11 @@ export interface Vacancy {
   notes: string;
   dedupe_key: string;
   duplicates: DuplicateRef[];
+  /** Evaluated against the request's working copy; null on the filtered tab. */
+  score: number | null;
+  match_reasons: string[];
+  unverified: string[];
+  mismatch_reasons: string[];
 }
 
 export interface Page<T> {
@@ -67,6 +74,10 @@ export interface Page<T> {
   total: number;
   page: number;
   page_size: number;
+}
+
+export interface VacancyPage extends Page<Vacancy> {
+  counts: { matches: number; filtered: number };
 }
 
 /** Drops empty values so they don't end up as `?q=` in requests and URLs. */
@@ -82,9 +93,9 @@ export function compact<T extends object>(o: T): Partial<T> {
 export class ApiService {
   private http = inject(HttpClient);
 
-  listVacancies(q: VacancyQuery): Observable<Page<Vacancy>> {
+  listVacancies(q: VacancyQuery): Observable<VacancyPage> {
     const params = new HttpParams({ fromObject: compact(q) as Record<string, string> });
-    return this.http.get<Page<Vacancy>>('/api/vacancies', { params });
+    return this.http.get<VacancyPage>('/api/vacancies', { params });
   }
 
   updateVacancy(id: number, patch: { status?: Status; notes?: string }): Observable<Vacancy> {

@@ -199,7 +199,7 @@ def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
                     score=d.score,
                     results=[r.model_dump(mode="json") for r in d.results],
                     evaluated_at=now,
-                    # TODO(#14): profile_version comparison target is decided in #14
+                    # Unused by the list (ADR 0007); #11 adds a real version if needed.
                     profile_version=1,
                 )
             )

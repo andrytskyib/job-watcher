@@ -26,6 +26,14 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "create_connection", guard)
 
 
+@pytest.fixture(autouse=True)
+def _fresh_list_cache() -> None:
+    """Each test DB reuses ids: no decision may leak between tests."""
+    from app.api import vacancies
+
+    vacancies._cache.clear()
+
+
 @pytest.fixture
 def db() -> Iterator[Session]:
     engine = make_engine("sqlite://", poolclass=StaticPool)

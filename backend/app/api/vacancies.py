@@ -1,104 +1,149 @@
-from collections import defaultdict
-from datetime import timedelta
-from typing import Annotated, Any
+"""GET /api/vacancies evaluates every candidate row against the working copy in the query
+params, on the fly (ADR 0007): SQL narrows by the cheap view params, the engine decides."""
+
+import hashlib
+import threading
+from collections import OrderedDict, defaultdict
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import ColumnElement, and_, func, not_, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 
+from app.config import settings
 from app.db import DB
+from app.filters.engine import TO_MONTH, evaluate
+from app.filters.profile import Decision, FilterProfile, Verdict
 from app.models import Status, Vacancy, utcnow
 from app.schemas import (
     DuplicateRef,
-    VacancyFilters,
+    TabCounts,
     VacancyOut,
     VacancyPage,
     VacancyQuery,
     VacancyUpdate,
 )
+from app.scrapers.base import VacancyDTO
 
 router = APIRouter(prefix="/api/vacancies", tags=["vacancies"])
 
 _posted = func.coalesce(Vacancy.published_at, Vacancy.first_seen_at)
+_DTO_FIELDS = tuple(VacancyDTO.model_fields)
 
 
-def _text(kw: str) -> ColumnElement[bool]:
-    return or_(
-        Vacancy.title.icontains(kw, autoescape=True),
-        Vacancy.description.icontains(kw, autoescape=True),
-    )
+def row_dto(v: Vacancy) -> VacancyDTO:
+    """A stored row as engine input. Stored values are already enriched, so reading them back
+    as explicit gives the same verdicts as at scrape time."""
+    return VacancyDTO.model_validate({f: getattr(v, f) for f in _DTO_FIELDS})
 
 
-def filter_conditions(f: VacancyFilters) -> list[ColumnElement[bool]]:
-    c: list[ColumnElement[bool]] = []
-    if f.q:
-        c.append(_text(f.q))
-    if f.include:
-        c.append(or_(*(_text(k) for k in f.include)))
-    # Exclude matches title only: excluding on description drops too much ("work with seniors").
-    c += [not_(Vacancy.title.icontains(k, autoescape=True)) for k in f.exclude]
-    if f.sources:
-        c.append(Vacancy.source.in_(f.sources))
-    if f.remote:
-        # Same rows as the old is_remote filter: unknown (null) is dropped, which ADR 0001
-        # flags. Reworked when view filters retire (docs/UI_DESIGN.md, retired params).
-        c.append(Vacancy.work_format == "remote")
-    elif f.remote is False:  # not known to be remote, so unknown (null) stays in
-        c.append(or_(Vacancy.work_format.is_(None), Vacancy.work_format != "remote"))
-    if f.location:
-        c.append(Vacancy.location.icontains(f.location, autoescape=True))
-    if f.salary_min is not None:
+# ponytail: per-process dict, fine for one user and one uvicorn worker. Per profile (+ day, so
+# the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
+_cache: OrderedDict[str, dict[int, tuple[datetime, Decision]]] = OrderedDict()
+_CACHE_PROFILES = 8
+_cache_lock = threading.Lock()  # sync endpoint: requests run in the threadpool
+
+
+def _decisions(
+    profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
+) -> dict[int, Decision]:
+    key = hashlib.sha256(f"{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
+    with _cache_lock:
+        entry = _cache.pop(key, {})
+        _cache[key] = entry
+        while len(_cache) > _CACHE_PROFILES:
+            _cache.popitem(last=False)
+    out = {}
+    for v in rows:
+        hit = entry.get(v.id)
+        if hit is None or hit[0] != v.last_seen_at:  # the pipeline bumps it on every rewrite
+            d = evaluate(
+                profile, row_dto(v), rates=settings.rates, now=now, first_seen_at=v.first_seen_at
+            )
+            entry[v.id] = hit = (v.last_seen_at, d)
+        out[v.id] = hit[1]
+    return out
+
+
+def _first_per_key(rows: list[Vacancy]) -> list[Vacancy]:
+    """One row per dedupe_key: the oldest represents the group (per tab, after evaluation)."""
+    return list({r.dedupe_key: r for r in sorted(rows, key=lambda r: -r.id)}.values())
+
+
+def _monthly(r: Vacancy) -> float | None:
+    x = r.salary_max if r.salary_max is not None else r.salary_min
+    return None if x is None else x * TO_MONTH[r.salary_period or "month"]
+
+
+def _sorted(rows: list[Vacancy], sort: str, d: dict[int, Decision]) -> list[Vacancy]:
+    rows = sorted(rows, key=lambda r: (r.published_at or r.first_seen_at, r.id), reverse=True)
+    if sort == "-score":
+        rows.sort(key=lambda r: -d[r.id].score)
+    elif sort == "date":
+        rows.sort(key=lambda r: r.published_at or r.first_seen_at)
+    elif sort in ("salary", "-salary"):
         # ponytail: ignores currency; add conversion if sources stop being mostly USD.
-        c.append(func.coalesce(Vacancy.salary_max, Vacancy.salary_min) >= f.salary_min)
-    if f.seniority:
-        c.append(Vacancy.seniority.in_(f.seniority))
-    if f.employment_type:
-        c.append(Vacancy.employment_type.in_(f.employment_type))
-    c.append(Vacancy.status.in_(f.status) if f.status else Vacancy.status != Status.hidden)
-    if f.days:
-        c.append(_posted >= utcnow() - timedelta(days=f.days))
-    if f.exclude_companies:
-        c.append(func.lower(Vacancy.company).not_in([x.lower() for x in f.exclude_companies]))
-    if not f.show_duplicates:
-        # One row per dedupe_key: the oldest matching vacancy represents the group.
-        first = select(func.min(Vacancy.id)).where(and_(*c)).group_by(Vacancy.dedupe_key)
-        c.append(Vacancy.id.in_(first))
-    return c
+        sign = 1 if sort == "salary" else -1
+        pay = [(r, _monthly(r)) for r in rows]
+        rows = [r for r, p in sorted(pay, key=lambda x: (x[1] is None, sign * (x[1] or 0)))]
+    return rows
 
 
-_SORT: dict[str, ColumnElement[Any]] = {
-    "date": _posted.asc(),
-    "-date": _posted.desc(),
-    "salary": func.coalesce(Vacancy.salary_max, Vacancy.salary_min).asc().nulls_last(),
-    "-salary": func.coalesce(Vacancy.salary_max, Vacancy.salary_min).desc().nulls_last(),
-}
+def _out(r: Vacancy, d: Decision, dupes: list[Vacancy]) -> VacancyOut:
+    out = VacancyOut.model_validate(r)
+    out.duplicates = [DuplicateRef.model_validate(x) for x in dupes if x.id != r.id]
+    out.score = d.score if d.visible else None
+    out.match_reasons = [x.reason for x in d.results if x.verdict is Verdict.MATCH]
+    out.unverified = d.unverified
+    out.mismatch_reasons = [x.reason for x in d.results if x.hard and x.verdict is Verdict.MISMATCH]
+    return out
 
 
 @router.get("", response_model=VacancyPage)
 def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyPage:
-    conds = filter_conditions(params)
-    total = db.scalar(select(func.count()).select_from(Vacancy).where(*conds)) or 0
-    rows = db.scalars(
-        select(Vacancy)
-        .where(*conds)
-        .order_by(_SORT[params.sort], Vacancy.id.desc())
-        .offset((params.page - 1) * params.page_size)
-        .limit(params.page_size)
-    ).all()
+    now, profile = utcnow(), params.to_profile()
+    conds: list[ColumnElement[bool]] = []
+    if params.q:
+        conds.append(
+            or_(
+                Vacancy.title.icontains(params.q, autoescape=True),
+                Vacancy.description.icontains(params.q, autoescape=True),
+            )
+        )
+    if params.sources:
+        conds.append(Vacancy.source.in_(params.sources))
+    if params.status:
+        conds.append(Vacancy.status.in_(params.status))
+    if params.days:  # exact: the engine's age filter uses the same date
+        conds.append(_posted >= now - timedelta(days=params.days))
+    rows = db.scalars(select(Vacancy).where(*conds)).all()
+    d = _decisions(profile, rows, now)
+
+    # Filtered out ignores the default "all but hidden" exclusion; an explicit status applies.
+    matches = [r for r in rows if d[r.id].visible and (params.status or r.status != Status.hidden)]
+    filtered = [r for r in rows if not d[r.id].visible]
+    if not params.show_duplicates:
+        matches, filtered = _first_per_key(matches), _first_per_key(filtered)
+
+    tab = matches if params.tab == "matches" else filtered
+    sort = params.sort or ("-score" if params.tab == "matches" else "-date")
+    if params.tab == "filtered" and sort == "-score":  # hidden vacancies have no score
+        sort = "-date"
+    start = (params.page - 1) * params.page_size
+    page = _sorted(tab, sort, d)[start : start + params.page_size]
 
     dupes: dict[str, list[Vacancy]] = defaultdict(list)
-    keys = {r.dedupe_key for r in rows}
-    if keys:
-        for d in db.scalars(select(Vacancy).where(Vacancy.dedupe_key.in_(keys))):
-            dupes[d.dedupe_key].append(d)
-
-    items = []
-    for r in rows:
-        out = VacancyOut.model_validate(r)
-        out.duplicates = [
-            DuplicateRef.model_validate(d) for d in dupes[r.dedupe_key] if d.id != r.id
-        ]
-        items.append(out)
-    return VacancyPage(items=items, total=total, page=params.page, page_size=params.page_size)
+    if keys := {r.dedupe_key for r in page}:
+        for x in db.scalars(select(Vacancy).where(Vacancy.dedupe_key.in_(keys))):
+            dupes[x.dedupe_key].append(x)
+    return VacancyPage(
+        items=[_out(r, d[r.id], dupes[r.dedupe_key]) for r in page],
+        total=len(tab),
+        counts=TabCounts(matches=len(matches), filtered=len(filtered)),
+        page=params.page,
+        page_size=params.page_size,
+    )
 
 
 @router.patch("/{vacancy_id}", response_model=VacancyOut)

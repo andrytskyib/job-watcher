@@ -11,9 +11,10 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
           <mat-label>Sort</mat-label>
           <mat-select
-            [value]="store.query().sort ?? '-date'"
+            [value]="store.query().sort ?? '-score'"
             (selectionChange)="store.setSort($event.value)"
           >
+            <mat-option value="-score">Best match</mat-option>
             <mat-option value="-date">Newest first</mat-option>
             <mat-option value="date">Oldest first</mat-option>
             <mat-option value="-salary">Highest salary</mat-option>

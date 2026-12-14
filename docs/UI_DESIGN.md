@@ -110,7 +110,7 @@ gains `-score` and it becomes the default on the Matches tab (was `-date`), so l
 `sort` change order. Ties break by `-date`, then `-id`, so the order is stable. Hidden vacancies
 have no score, so `tab=filtered` defaults to `-date` and does not offer `-score`:
 `tab=filtered&sort=-score` is rewritten to `-date` (`replaceUrl`) and the backend treats it as
-`-date`. The backend `sort` Literal and the OpenAPI types change in #14.
+`-date`. The backend side is in ADR 0007.
 
 - `tab=filtered` lists only vacancies hidden by the filter engine (a hard MISMATCH). It ignores the
   default "all but hidden" status exclusion but applies an explicit `status` param. Vacancies the
@@ -139,8 +139,7 @@ Moving `saved_filters` into `filter_profiles` is **not lossless**: `q`, `sources
 profile's default view params, or another column) is a data decision for #16, to be approved by
 the user before the migration.
 
-How the backend evaluates a working copy (on the fly vs stored `filter_decisions`) is decided in
-#14 and needs its own ADR, approved by the user.
+The backend evaluates the working copy on the fly: `docs/decisions/0007-evaluate-list-on-the-fly.md`.
 
 ## App shell (8)
 
