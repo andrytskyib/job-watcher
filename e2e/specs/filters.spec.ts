@@ -1,17 +1,17 @@
 import { BASE, expect, test } from '../fixtures/test-fixtures';
 
 /**
- * Profile filters (docs/FILTERS.md) need the filter engine + a profile UI, which don't exist
- * yet. The assumed UI: a "Profile" form on /vacancies, badges on cards, a "Filtered out" tab
- * listing hidden vacancies with their reasons.
+ * Profile filters (docs/FILTERS.md) edited in the panel on /vacancies (docs/UI_DESIGN.md,
+ * screen 1): badges on cards, a "Filtered out" tab listing hidden vacancies with their reasons.
  */
 test.describe('filters @filters', () => {
-  // TODO(filter engine + profile UI): work_format profile, unverified badges.
-  test.fixme('remote-only profile: Kyiv-only stays with "unverified: work format", office-only Lviv hidden', async ({
+  // work_format profile, unverified badges.
+  test('remote-only profile: Kyiv-only stays with "unverified: work format", office-only Lviv hidden', async ({
     page,
     vacancies,
   }) => {
     await vacancies.goto();
+    await vacancies.filters.open();
     await page.getByRole('checkbox', { name: 'Remote OK' }).check();
     await page.getByRole('checkbox', { name: 'Office OK' }).uncheck();
     await page.getByRole('checkbox', { name: 'Hybrid OK' }).uncheck();
@@ -19,12 +19,10 @@ test.describe('filters @filters', () => {
     await expect(vacancies.card('Lion Tech').root).toHaveCount(0);
   });
 
-  // TODO(filter engine + profile UI): hybrid + my_locations, restricted remote.
-  test.fixme('hybrid in my city visible; "Remote (US only)" hidden', async ({
-    page,
-    vacancies,
-  }) => {
+  // hybrid + my_locations, restricted remote.
+  test('hybrid in my city visible; "Remote (US only)" hidden', async ({ page, vacancies }) => {
     await vacancies.goto();
+    await vacancies.filters.open();
     await page.getByRole('checkbox', { name: 'Hybrid OK' }).check();
     await page.getByLabel('My locations').fill('Kyiv');
     await page.getByLabel('My country').fill('Ukraine');
@@ -33,12 +31,13 @@ test.describe('filters @filters', () => {
     await expect(vacancies.card('Stateside Apps').root).toHaveCount(0);
   });
 
-  // TODO(filter engine + profile UI): salary is UNKNOWN when missing; currency conversion.
-  test.fixme('salary: no salary visible, below min hidden, converted currency displayed', async ({
+  // salary is UNKNOWN when missing; currency conversion.
+  test('salary: no salary visible, below min hidden, converted currency displayed', async ({
     page,
     vacancies,
   }) => {
     await vacancies.goto();
+    await vacancies.filters.open();
     await page.getByLabel('Profile min salary (USD)').fill('3000');
     await page.getByLabel('Profile min salary (USD)').press('Enter');
     await expect(vacancies.card('Quiet Pay').badge('unverified: salary')).toBeVisible();
@@ -47,35 +46,39 @@ test.describe('filters @filters', () => {
     await expect(vacancies.card('Hryvnia Group').root).toContainText(/≈\s?\$?[\d,]+.*USD/);
   });
 
-  // TODO(filter engine + profile UI): must_have with the synonyms map.
-  test.fixme('must-have Angular hides AngularJS-only; "Java Developer" does not match JavaScript', async ({
+  // must_have with the synonyms map.
+  test('must-have Angular hides AngularJS-only; "Java Developer" does not match JavaScript', async ({
     page,
     vacancies,
   }) => {
     await vacancies.goto();
-    await page.getByLabel('Must have').fill('Angular');
-    await page.getByLabel('Must have').press('Enter');
+    await vacancies.filters.open();
+    await page.getByLabel('Must have', { exact: true }).fill('Angular');
+    await page.getByLabel('Must have', { exact: true }).press('Enter');
     await expect(vacancies.card('Legacy Corp').root).toHaveCount(0);
-    await page.getByLabel('Must have').fill('JavaScript');
-    await page.getByLabel('Must have').press('Enter');
+    await page.getByLabel('Must have', { exact: true }).fill('JavaScript');
+    await page.getByLabel('Must have', { exact: true }).press('Enter');
     await expect(vacancies.card('Script House').root).toBeVisible();
     await expect(vacancies.card('Enterprise Beans').root).toHaveCount(0);
   });
 
-  // TODO(filter engine + profile UI): exclusion filters + "Filtered out" view with reasons.
-  test.fixme('exclude keyword and blacklisted company are hidden and listed in "Filtered out"', async ({
+  // exclusion filters + "Filtered out" view with reasons.
+  test('exclude keyword and blacklisted company are hidden and listed in "Filtered out"', async ({
     page,
     vacancies,
   }) => {
     await vacancies.goto();
+    await vacancies.filters.open();
     await page.getByLabel('Exclude keywords (profile)').fill('gambling');
     await page.getByLabel('Company blacklist').fill('Shady Outsourcing');
     await page.getByLabel('Company blacklist').press('Enter');
     await expect(vacancies.card('Lucky Spin').root).toHaveCount(0);
     await expect(vacancies.card('Shady Outsourcing').root).toHaveCount(0);
     await page.getByRole('tab', { name: 'Filtered out' }).click();
-    await expect(vacancies.card('Lucky Spin').root).toContainText('exclude keyword: gambling');
-    await expect(vacancies.card('Shady Outsourcing').root).toContainText('blacklisted company');
+    await expect(vacancies.card('Lucky Spin').root).toContainText("excluded keyword 'gambling'");
+    await expect(vacancies.card('Shady Outsourcing').root).toContainText(
+      /company '.*' is blacklisted/,
+    );
   });
 
   test('changing a filter re-evaluates without a page reload', async ({ page, vacancies }) => {
@@ -103,17 +106,28 @@ test.describe('filters @filters', () => {
     await expect(vacancies.total).toHaveText(total!);
   });
 
-  test('opening a filtered URL restores the view', async ({ vacancies }) => {
+  test('an old link is rewritten to the new params and restores the view', async ({
+    page,
+    vacancies,
+  }) => {
     await vacancies.goto(
       '?exclude_companies=Shady%20Outsourcing%20LLC&exclude=gambling&remote=true',
     );
+    await expect(page).toHaveURL(/[?&]exclude_kw=gambling/);
+    await expect(page).toHaveURL(/[?&]blacklist=Shady/);
+    await expect(page).toHaveURL(/[?&]remote_ok=1&hybrid_ok=0&office_ok=0/);
+    await expect(page).not.toHaveURL(/[?&](exclude|exclude_companies|remote)=/);
     await vacancies.filters.open();
-    await expect(vacancies.filters.exclude).toHaveValue('gambling');
-    await expect(vacancies.filters.excludeCompanies).toHaveValue('Shady Outsourcing LLC');
-    await expect(vacancies.filters.remoteOnly).toBeChecked();
+    await expect(vacancies.filters.chips('Exclude keywords (profile)')).toHaveText(['gambling']);
+    await expect(vacancies.filters.chips('Company blacklist')).toHaveText([
+      'Shady Outsourcing LLC',
+    ]);
+    await expect(page.getByRole('checkbox', { name: 'Remote OK' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Hybrid OK' })).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Office OK' })).not.toBeChecked();
     await vacancies.filters.searchFor('Angular');
-    // remote=true maps to remote_ok only: an unstated work format is UNKNOWN and stays (ADR 0001)
-    await expect(vacancies.card('Kashtan Labs').root).toBeVisible();
+    // remote_ok only: an unstated work format is UNKNOWN and stays (ADR 0001)
+    await expect(vacancies.card('Kashtan Labs').badge('unverified: work format')).toBeVisible();
     await expect(vacancies.card('Lucky Spin').root).toHaveCount(0);
     await expect(vacancies.card('Shady Outsourcing').root).toHaveCount(0);
     await expect(vacancies.card('Budget Soft').root).toBeVisible();

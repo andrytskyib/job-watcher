@@ -49,7 +49,7 @@ params as the list (decision 5); *Back* returns to the list with them. Opened wi
 
 **The URL holds the whole working copy.** Every profile field the panel shows is in the URL;
 an absent or empty param means that filter is not configured (SKIPPED), never "inherit from the
-profile". Lists are comma-separated.
+profile". Lists repeat the key (`must=a&must=b`), as the API takes them.
 
 - `profile=<id>` only names the base profile (the target of *Save to profile*); it does not
   load fields by itself.
@@ -182,7 +182,7 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 ### 2. Filtered out (`/vacancies?tab=filtered`)
 - Same card, score replaced by "— HIDDEN", the hard MISMATCH reasons that hid it as red chips
   first (soft mismatches appear only in the detail trace, Effect "score only")
-  (e.g. `exclude keyword: gambling`, `blacklisted company`), no status actions, *Why?* link.
+  (the engine's reason text, e.g. `excluded keyword 'gambling' in title`), no status actions, *Why?* link.
 
 ### 3. Vacancy detail / explain (`/vacancies/:id`)
 - Root `data-testid="vacancy-detail"` (e2e `drawer` locator renamed); title is an `h2`; keeps the

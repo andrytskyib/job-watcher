@@ -1,11 +1,11 @@
-import { By } from '@angular/platform-browser';
-import { MatSelect } from '@angular/material/select';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { Vacancy } from '../api.service';
-import { VacanciesPage, salary } from './vacancies.page';
+import { Vacancy, VacancyPage } from '../api.service';
+import { VacanciesPage } from './vacancies.page';
 
 const vacancy = (id: number, extra: Partial<Vacancy> = {}) =>
   ({
@@ -17,23 +17,21 @@ const vacancy = (id: number, extra: Partial<Vacancy> = {}) =>
     source: 'dou',
     duplicates: [],
     tags: [],
+    score: 85,
+    match_reasons: ['must have: angular'],
+    unverified: ['work_format'],
+    mismatch_reasons: [],
     ...extra,
   }) as Vacancy;
-
-describe('salary', () => {
-  it('formats ranges, single values and missing data', () => {
-    expect(salary(vacancy(1, { salary_min: 1000, salary_max: 2000, salary_currency: 'USD' }))).toBe(
-      '1000–2000 USD',
-    );
-    expect(salary(vacancy(1, { salary_min: 1500, salary_max: 1500 }))).toBe('1500');
-    expect(salary(vacancy(1, { salary_max: 3000, salary_currency: 'EUR' }))).toBe('3000 EUR');
-    expect(salary(vacancy(1))).toBeNull();
-  });
+const page = (items: Vacancy[], counts = { matches: items.length, filtered: 3 }): VacancyPage => ({
+  items,
+  total: items.length,
+  page: 1,
+  page_size: 20,
+  counts,
 });
 
 describe('VacanciesPage', () => {
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
-
   async function render(url = '/') {
     TestBed.configureTestingModule({
       imports: [VacanciesPage],
@@ -44,102 +42,110 @@ describe('VacanciesPage', () => {
     const fixture = TestBed.createComponent(VacanciesPage);
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/profiles').flush([]);
+    TestBed.tick();
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { fixture, router, http, el, settle };
+    const list = () => vi.waitFor(() => http.expectOne((r) => r.url === '/api/vacancies'));
+    const button = (text: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('button, a')].find((b) =>
+        b.textContent!.includes(text),
+      )!;
+    return { fixture, router, http, el, settle, list, button };
   }
 
-  it('lists vacancies and saves one with a click', async () => {
-    const { http, el, settle } = await render();
-    http
-      .expectOne((r) => r.url === '/api/vacancies')
-      .flush({
-        items: [vacancy(1), vacancy(2)],
-        total: 2,
-        page: 1,
-        page_size: 20,
-        counts: { matches: 2, filtered: 0 },
-      });
+  it('lists cards with score, reasons and badges, and saves one with a click', async () => {
+    const { http, el, settle, list } = await render();
+    (await list()).flush(page([vacancy(1), vacancy(2, { score: 65, status: 'applied' })]));
     await settle();
-    expect(el.querySelectorAll('mat-card').length).toBe(2);
+    const cards = el.querySelectorAll('[data-testid="vacancy-card"]');
+    expect(cards.length).toBe(2);
     expect(el.textContent).toContain('2 vacancies');
+    expect(el.textContent).toContain('Matches (2)');
+    expect(el.textContent).toContain('Filtered out (3)');
+    expect(cards[0].querySelector('.score')!.className).toContain('high');
+    expect(cards[1].querySelector('.score')!.className).toContain('mid');
+    expect(cards[0].textContent).toContain('must have: angular');
+    expect(cards[0].textContent).toContain('unverified: work format');
+    expect(cards[1].querySelector('[data-testid="status-badge"]')!.textContent).toBe('applied');
+    expect(cards[0].querySelector('[data-testid="vacancy-title"]')!.getAttribute('href')).toBe(
+      '/vacancies/1',
+    );
 
-    el.querySelector<HTMLButtonElement>('button[aria-label="Save"]')!.click();
+    const save = cards[0].querySelector<HTMLButtonElement>('button[aria-label="Save"]')!;
+    expect(save.getAttribute('aria-pressed')).toBe('false');
+    save.click();
     const req = http.expectOne('/api/vacancies/1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ status: 'saved' });
     req.flush(vacancy(1, { status: 'saved' }));
     await settle();
-    expect(el.querySelector('mat-card')!.textContent).toContain('saved');
+    expect(save.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('sorts by best match unless a sort is chosen', async () => {
-    const { http, fixture, settle } = await render();
-    http
-      .expectOne((r) => r.url === '/api/vacancies')
-      .flush({ items: [], total: 0, page: 1, page_size: 20, counts: { matches: 0, filtered: 0 } });
+  it('the filtered tab shows mismatch reasons and no status actions', async () => {
+    const { el, settle, list } = await render('/?tab=filtered&nice=x');
+    const req = await list();
+    expect(req.request.params.get('tab')).toBe('filtered');
+    req.flush(
+      page([vacancy(1, { score: null, mismatch_reasons: ["excluded keyword 'x' in title"] })]),
+    );
     await settle();
-    const select = fixture.debugElement.query(By.css('.sort mat-select'))
-      .componentInstance as MatSelect;
-    expect(select.value).toBe('-score');
-    expect(select.options.map((o) => o.viewValue)).toContain('Best match');
+    const card = el.querySelector('[data-testid="vacancy-card"]')!;
+    expect(card.textContent).toContain('HIDDEN');
+    expect(card.textContent).toContain("excluded keyword 'x' in title");
+    expect(card.textContent).not.toContain('must have: angular');
+    expect(card.querySelector('button[aria-label="Save"]')).toBeNull();
+    // Links carry the list's params: the detail explains them and Back restores the list.
+    expect(card.querySelector('[data-testid="vacancy-title"]')!.getAttribute('href')).toBe(
+      '/vacancies/1?nice=x&tab=filtered',
+    );
   });
 
-  it('opens the detail drawer and saves notes', async () => {
-    const { http, el, settle } = await render();
-    http
-      .expectOne((r) => r.url === '/api/vacancies')
-      .flush({ items: [vacancy(7, { description: 'Build things' })], total: 1 });
+  it('sorts by best match on Matches; Filtered out offers no score sort', async () => {
+    const { fixture, settle, list } = await render();
+    (await list()).flush(page([]));
     await settle();
-
-    el.querySelector<HTMLAnchorElement>('mat-card-title a')!.click();
-    await settle();
-    expect(el.querySelector('.drawer h2')!.textContent).toBe('V7');
-    expect(el.querySelector('.description')!.textContent).toContain('Build things');
-
-    el.querySelector<HTMLTextAreaElement>('.drawer textarea')!.value = 'call back';
-    const saveNotes = [...el.querySelectorAll<HTMLButtonElement>('.drawer button')].find((b) =>
-      b.textContent!.includes('Save notes'),
-    )!;
-    saveNotes.click();
-    const req = http.expectOne('/api/vacancies/7');
-    expect(req.request.body).toEqual({ notes: 'call back' });
-    req.flush(vacancy(7, { notes: 'call back' }));
+    const select = () =>
+      fixture.debugElement.query(By.css('.sort mat-select')).componentInstance as MatSelect;
+    expect(select().value).toBe('-score');
+    expect(select().options.map((o) => o.viewValue)).toContain('Best match');
   });
 
   it('shows the error state and retries', async () => {
-    const { http, el, settle } = await render();
-    http
-      .expectOne((r) => r.url === '/api/vacancies')
-      .flush('boom', { status: 500, statusText: 'err' });
+    const { el, settle, list, button } = await render();
+    (await list()).flush('boom', { status: 500, statusText: 'err' });
     await settle();
-    expect(el.textContent).toContain('Could not load vacancies');
-
-    [...el.querySelectorAll<HTMLButtonElement>('button')]
-      .find((b) => b.textContent!.includes('Retry'))!
-      .click();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not load vacancies');
+    button('Retry').click();
     TestBed.tick();
-    http.expectOne((r) => r.url === '/api/vacancies');
+    await list();
   });
 
-  it('empty state resets filters but keeps sort', async () => {
-    const { http, el, router, settle } = await render('/?q=nothing&sort=salary');
-    http.expectOne((r) => r.url === '/api/vacancies').flush({ items: [], total: 0 });
+  it('empty state resets filters but keeps the sort, and links to Filtered out', async () => {
+    const { el, router, settle, list, button } = await render('/?q=nothing&sort=salary');
+    (await list()).flush(page([]));
     await settle();
     expect(el.textContent).toContain('No vacancies match these filters.');
+    expect(button('Open Filtered out').getAttribute('href')).toBe('/?q=nothing&tab=filtered');
 
-    [...el.querySelectorAll<HTMLButtonElement>('button')]
-      .find((b) => b.textContent!.includes('Reset filters'))!
-      .click();
+    button('Reset filters').click();
     await vi.waitFor(() => expect(router.url).toBe('/?sort=salary'));
-    // The list reloads with the filters dropped and the sort kept.
-    TestBed.tick();
-    const reload = await vi.waitFor(() => http.expectOne((r) => r.url === '/api/vacancies'));
+    const reload = await list();
     expect(reload.request.params.keys()).toEqual(['sort']);
-    expect(reload.request.params.get('sort')).toBe('salary');
-    reload.flush({ items: [], total: 0 });
+    reload.flush(page([]));
+  });
+
+  it('search writes q to the URL', async () => {
+    const { el, router, list } = await render();
+    (await list()).flush(page([]));
+    const search = el.querySelector<HTMLInputElement>('.search input')!;
+    search.value = 'python';
+    search.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(router.url).toBe('/?q=python'));
+    (await list()).flush(page([]));
   });
 });

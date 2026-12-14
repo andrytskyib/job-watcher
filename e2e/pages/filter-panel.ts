@@ -1,38 +1,52 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** The filter form on /vacancies. Collapsed into a <details> on narrow screens. */
+/**
+ * The filter panel on /vacancies (docs/UI_DESIGN.md, screen 1). Collapsed into a <details> on
+ * narrow screens; the search field sits in the page header, outside the panel.
+ */
 export class FilterPanel {
   readonly root: Locator;
   readonly search: Locator;
-  readonly include: Locator;
+  readonly must: Locator;
   readonly exclude: Locator;
-  readonly excludeCompanies: Locator;
+  readonly blacklist: Locator;
   readonly sources: Locator;
-  readonly location: Locator;
+  readonly locations: Locator;
   readonly minSalary: Locator;
   readonly status: Locator;
-  readonly remoteOnly: Locator;
   readonly reset: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByTestId('filters');
-    this.search = this.root.getByLabel('Search title & description');
-    this.include = this.root.getByLabel('Include keywords');
-    this.exclude = this.root.getByLabel('Exclude keywords in title');
-    this.excludeCompanies = this.root.getByLabel('Exclude companies');
+    this.search = page.getByLabel('Search title & description');
+    this.must = this.root.getByLabel('Must have', { exact: true });
+    this.exclude = this.root.getByLabel('Exclude keywords (profile)');
+    this.blacklist = this.root.getByLabel('Company blacklist');
     this.sources = this.root.getByRole('combobox', { name: 'Sources' });
-    this.location = this.root.getByLabel('Location');
-    this.minSalary = this.root.getByLabel('Min salary');
+    this.locations = this.root.getByLabel('My locations');
+    this.minSalary = this.root.getByLabel(/Profile min salary/);
     this.status = this.root.getByRole('combobox', { name: 'Status' });
-    this.remoteOnly = this.root.getByRole('switch', { name: 'Remote only' });
     this.reset = this.root.getByRole('button', { name: 'Reset filters' });
+  }
+
+  /** The open mat-select dropdown (the panel's chip listboxes are listboxes too). */
+  get options(): Locator {
+    return this.page.locator('.mat-mdc-select-panel');
   }
 
   /** Expand the panel if it is collapsed (mobile). */
   async open(): Promise<void> {
-    if (!(await this.search.isVisible()))
+    if (!(await this.reset.isVisible()))
       await this.root.getByText('Filters', { exact: true }).click();
-    await expect(this.search).toBeVisible();
+    await expect(this.reset).toBeVisible();
+  }
+
+  /** The chips (confirmed values) of the keyword field labelled `label`. */
+  chips(label: string): Locator {
+    return this.root
+      .locator('mat-form-field')
+      .filter({ hasText: label })
+      .locator('mat-chip-row .mat-mdc-chip-action-label');
   }
 
   /** Text inputs apply on `change`: fill, then Enter. */
@@ -43,7 +57,8 @@ export class FilterPanel {
   }
 
   async searchFor(text: string): Promise<void> {
-    await this.fillText(this.search, text);
+    await this.search.fill(text);
+    await this.search.press('Enter');
   }
 
   /**
@@ -54,13 +69,14 @@ export class FilterPanel {
     await this.open();
     await select.focus();
     await select.press('Enter');
-    await expect(this.page.getByRole('listbox')).toBeVisible();
+    await expect(this.options).toBeVisible();
   }
 
   async pick(select: Locator, ...options: string[]): Promise<void> {
     await this.openSelect(select);
-    for (const name of options) await this.page.getByRole('option', { name, exact: true }).click();
+    for (const name of options)
+      await this.options.getByRole('option', { name, exact: true }).click();
     await this.page.keyboard.press('Escape');
-    await expect(this.page.getByRole('listbox')).toBeHidden();
+    await expect(this.options).toBeHidden();
   }
 }

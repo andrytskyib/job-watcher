@@ -1,7 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { components } from './api.types';
+import type { components, operations } from './api.types';
+import { toParams } from './vacancies/profile-params';
+
+type Schemas = components['schemas'];
 
 export const SOURCES = ['dou', 'djinni', 'linkedin'] as const;
 export const STATUSES = ['new', 'saved', 'applied', 'interview', 'rejected', 'hidden'] as const;
@@ -9,66 +12,29 @@ export type SourceKind = (typeof SOURCES)[number];
 export type Status = (typeof STATUSES)[number];
 export type Sort = '-score' | 'date' | '-date' | 'salary' | '-salary';
 export type Tab = 'matches' | 'filtered';
+export type FilterProfile = Schemas['FilterProfile'];
+export type FilterName = Schemas['FilterName'];
+export type FilterResult = Schemas['FilterResult'];
+export type Profile = Schemas['ProfileOut'];
+export type VacancyDetail = Schemas['VacancyDetail'];
 
-/** Retired view filters, still accepted by the backend (docs/UI_DESIGN.md); profile params come in #7. */
-export interface VacancyFilters {
-  q?: string;
-  include?: string[];
-  exclude?: string[];
-  sources?: SourceKind[];
-  remote?: boolean;
-  location?: string;
-  salary_min?: number;
-  seniority?: string[];
-  employment_type?: string[];
-  status?: Status[];
-  days?: number;
-  exclude_companies?: string[];
-  show_duplicates?: boolean;
-}
+type ListParams = NonNullable<
+  operations['list_vacancies_api_vacancies_get']['parameters']['query']
+>;
+type Retired = 'include' | 'exclude' | 'exclude_companies' | 'location' | 'remote';
 
-export interface VacancyQuery extends VacancyFilters {
-  page?: number;
-  page_size?: number;
-  sort?: Sort;
-  tab?: Tab;
-}
+/** The list's params (docs/UI_DESIGN.md): profile working copy + view params, retired ones out. */
+export type VacancyQuery = {
+  [K in Exclude<keyof ListParams, Retired>]?: NonNullable<ListParams[K]>;
+};
 
 export interface DuplicateRef {
   id: number;
-  source: SourceKind;
+  source: string;
   url: string;
 }
 
-export interface Vacancy {
-  id: number;
-  source: SourceKind;
-  external_id: string;
-  url: string;
-  title: string;
-  company: string;
-  location: string | null;
-  work_format: 'remote' | 'hybrid' | 'office' | null;
-  employment_type: string | null;
-  seniority: string | null;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  description: string;
-  tags: string[];
-  published_at: string | null;
-  first_seen_at: string;
-  last_seen_at: string;
-  status: Status;
-  notes: string;
-  dedupe_key: string;
-  duplicates: DuplicateRef[];
-  /** Evaluated against the request's working copy; null on the filtered tab. */
-  score: number | null;
-  match_reasons: string[];
-  unverified: components['schemas']['FilterName'][];
-  mismatch_reasons: string[];
-}
+export type Vacancy = Schemas['VacancyOut'];
 
 export interface Page<T> {
   items: T[];
@@ -81,25 +47,39 @@ export interface VacancyPage extends Page<Vacancy> {
   counts: { matches: number; filtered: number };
 }
 
-/** Drops empty values so they don't end up as `?q=` in requests and URLs. */
-export function compact<T extends object>(o: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(o).filter(
-      ([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length),
-    ),
-  ) as Partial<T>;
-}
+const params = (q: object) =>
+  new HttpParams({ fromObject: toParams(q) as Record<string, string | string[]> });
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
 
   listVacancies(q: VacancyQuery): Observable<VacancyPage> {
-    const params = new HttpParams({ fromObject: compact(q) as Record<string, string> });
-    return this.http.get<VacancyPage>('/api/vacancies', { params });
+    return this.http.get<VacancyPage>('/api/vacancies', { params: params(q) });
+  }
+
+  /** Evaluated against the working copy in `q`; no profile params = the active profile. */
+  getVacancy(id: number, q: VacancyQuery): Observable<VacancyDetail> {
+    return this.http.get<VacancyDetail>(`/api/vacancies/${id}`, { params: params(q) });
   }
 
   updateVacancy(id: number, patch: { status?: Status; notes?: string }): Observable<Vacancy> {
     return this.http.patch<Vacancy>(`/api/vacancies/${id}`, patch);
+  }
+
+  listProfiles(): Observable<Profile[]> {
+    return this.http.get<Profile[]>('/api/profiles');
+  }
+
+  createProfile(body: { name: string; profile?: FilterProfile }): Observable<Profile> {
+    return this.http.post<Profile>('/api/profiles', body);
+  }
+
+  updateProfile(id: number, patch: Schemas['ProfilePatch']): Observable<Profile> {
+    return this.http.patch<Profile>(`/api/profiles/${id}`, patch);
+  }
+
+  deleteProfile(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/profiles/${id}`);
   }
 }

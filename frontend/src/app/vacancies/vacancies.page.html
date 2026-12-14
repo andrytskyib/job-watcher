@@ -1,204 +1,109 @@
-<mat-sidenav-container class="container">
-  <mat-sidenav-content class="layout">
+@let q = store.query();
+@let filtered = store.tab() === 'filtered';
+<div class="page">
+  <header class="header">
+    <h1>Vacancies</h1>
+    @if (store.activeProfile(); as p) {
+      <span class="pill ok"><span class="sr">Active profile:</span> {{ p.name }}</span>
+    }
+  </header>
+
+  <div class="bar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+      <mat-label>Search title & description</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input
+        matInput
+        maxlength="200"
+        [value]="q.q ?? ''"
+        (change)="store.setFilters({ q: $any($event.target).value })"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
+      <mat-label>Sort</mat-label>
+      <mat-select
+        [value]="q.sort ?? (filtered ? '-date' : '-score')"
+        (selectionChange)="store.setSort($event.value)"
+      >
+        @if (!filtered) {
+          <mat-option value="-score">Best match</mat-option>
+        }
+        <mat-option value="-date">Newest first</mat-option>
+        <mat-option value="date">Oldest first</mat-option>
+        <mat-option value="-salary">Highest salary</mat-option>
+        <mat-option value="salary">Lowest salary</mat-option>
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  <div class="layout">
     <details class="filters" data-testid="filters" [open]="wide()">
-      <summary>Filters</summary>
+      <summary>
+        <span>Filters</span>
+        @if (store.activeFilters()) {
+          <span class="pill">{{ store.activeFilters() }} active</span>
+        }
+      </summary>
       <app-filter-panel />
     </details>
 
     <section class="results">
-      <div class="bar">
-        <span data-testid="vacancy-total">{{ store.total() | number }} vacancies</span>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
-          <mat-label>Sort</mat-label>
-          <mat-select
-            [value]="store.query().sort ?? '-score'"
-            (selectionChange)="store.setSort($event.value)"
+      <nav mat-tab-nav-bar [tabPanel]="panel" aria-label="Results">
+        <a
+          mat-tab-link
+          [routerLink]="[]"
+          [queryParams]="store.tabParams('matches')"
+          [active]="!filtered"
+          >Matches ({{ store.counts().matches | number }})</a
+        >
+        <a
+          mat-tab-link
+          [routerLink]="[]"
+          [queryParams]="store.tabParams('filtered')"
+          [active]="filtered"
+          >Filtered out ({{ store.counts().filtered | number }})</a
+        >
+      </nav>
+      <mat-tab-nav-panel #panel class="list">
+        <span class="total" data-testid="vacancy-total"
+          >{{ store.total() | number }} vacancies</span
+        >
+        @if (store.page.isLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading vacancies" />
+        }
+        @if (store.page.error()) {
+          <app-state-panel [error]="true" text="Could not load vacancies. Is the API running?">
+            <button mat-flat-button (click)="store.page.reload()">Retry</button>
+          </app-state-panel>
+        } @else if (store.page.hasValue() && !store.items().length) {
+          <app-state-panel
+            [text]="filtered ? 'Nothing is filtered out.' : 'No vacancies match these filters.'"
           >
-            <mat-option value="-score">Best match</mat-option>
-            <mat-option value="-date">Newest first</mat-option>
-            <mat-option value="date">Oldest first</mat-option>
-            <mat-option value="-salary">Highest salary</mat-option>
-            <mat-option value="salary">Lowest salary</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-      @if (store.page.isLoading()) {
-        <mat-progress-bar mode="indeterminate" />
-      }
-
-      @if (store.page.error()) {
-        <div class="state">
-          <mat-icon>error</mat-icon>
-          <p>Could not load vacancies. Is the API running?</p>
-          <button mat-flat-button (click)="store.page.reload()">Retry</button>
-        </div>
-      } @else if (store.page.hasValue() && !store.items().length) {
-        <div class="state">
-          <mat-icon>search_off</mat-icon>
-          <p>No vacancies match these filters.</p>
-          <button mat-stroked-button (click)="store.replaceFilters({})">Reset filters</button>
-        </div>
-      }
-
-      @for (v of store.items(); track v.id) {
-        <mat-card
-          appearance="outlined"
-          class="card"
-          data-testid="vacancy-card"
-          [class.hidden]="v.status === 'hidden'"
-        >
-          <mat-card-header>
-            <mat-card-title>
-              <a
-                href=""
-                data-testid="vacancy-title"
-                (click)="$event.preventDefault(); store.selectedId.set(v.id)"
-                >{{ v.title }}</a
-              >
-              @if (v.status === 'new') {
-                <span class="badge new">new</span>
+            <div class="row">
+              <button mat-stroked-button (click)="store.resetFilters()">Reset filters</button>
+              @if (!filtered) {
+                <a mat-button [routerLink]="[]" [queryParams]="store.tabParams('filtered')"
+                  >Open Filtered out</a
+                >
               }
-            </mat-card-title>
-            <mat-card-subtitle>
-              {{ v.company }}
-              @if (v.location) {
-                · {{ v.location }}
-              }
-              @if (v.work_format === 'remote') {
-                <span class="badge">remote</span>
-              }
-            </mat-card-subtitle>
-          </mat-card-header>
-          <mat-card-content class="meta">
-            @if (salary(v); as s) {
-              <strong>{{ s }}</strong>
-            }
-            <span>{{ v.published_at ?? v.first_seen_at | date: 'mediumDate' }}</span>
-            <a
-              class="badge source"
-              data-testid="source-link"
-              [href]="v.url"
-              target="_blank"
-              rel="noopener"
-              >{{ v.source }}</a
-            >
-            @for (d of v.duplicates; track d.id) {
-              <a
-                class="badge source"
-                data-testid="source-link"
-                [href]="d.url"
-                target="_blank"
-                rel="noopener"
-                >{{ d.source }}</a
-              >
-            }
-            @if (v.status !== 'new') {
-              <span class="badge" data-testid="status-badge">{{ v.status }}</span>
-            }
-          </mat-card-content>
-          <mat-card-actions>
-            <button
-              mat-icon-button
-              matTooltip="Save"
-              aria-label="Save"
-              (click)="store.update(v, { status: 'saved' })"
-            >
-              <mat-icon>{{ v.status === 'saved' ? 'bookmark' : 'bookmark_border' }}</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              matTooltip="Mark applied"
-              aria-label="Mark applied"
-              (click)="store.update(v, { status: 'applied' })"
-            >
-              <mat-icon>send</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              matTooltip="Hide"
-              aria-label="Hide"
-              (click)="store.update(v, { status: 'hidden' })"
-            >
-              <mat-icon>visibility_off</mat-icon>
-            </button>
-            <a
-              mat-icon-button
-              matTooltip="Open original"
-              aria-label="Open original"
-              [href]="v.url"
-              target="_blank"
-              rel="noopener"
-            >
-              <mat-icon>open_in_new</mat-icon>
-            </a>
-          </mat-card-actions>
-        </mat-card>
-      }
+            </div>
+          </app-state-panel>
+        }
 
-      <mat-paginator
-        [length]="store.total()"
-        [pageIndex]="(store.query().page ?? 1) - 1"
-        [pageSize]="store.query().page_size ?? 20"
-        [pageSizeOptions]="[10, 20, 50, 100]"
-        (page)="store.setPage($event.pageIndex + 1, $event.pageSize)"
-      />
+        @for (v of store.items(); track v.id) {
+          <app-vacancy-card [vacancy]="v" [filtered]="filtered" />
+        }
+
+        @if (store.total()) {
+          <mat-paginator
+            [length]="store.total()"
+            [pageIndex]="(q.page ?? 1) - 1"
+            [pageSize]="q.page_size ?? 20"
+            [pageSizeOptions]="[10, 20, 50, 100]"
+            (page)="store.setPage($event.pageIndex + 1, $event.pageSize)"
+          />
+        }
+      </mat-tab-nav-panel>
     </section>
-  </mat-sidenav-content>
-
-  <mat-sidenav
-    position="end"
-    mode="over"
-    class="drawer"
-    data-testid="vacancy-drawer"
-    [opened]="!!store.selected()"
-    (closedStart)="store.selectedId.set(null)"
-  >
-    @if (store.selected(); as v) {
-      <div class="drawer-head">
-        <h2>{{ v.title }}</h2>
-        <button mat-icon-button aria-label="Close" (click)="store.selectedId.set(null)">
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-      <p class="sub">
-        {{ v.company }}{{ v.location ? ' · ' + v.location : '' }}
-        @if (salary(v); as s) {
-          · <strong>{{ s }}</strong>
-        }
-      </p>
-      <p class="sub">
-        {{ v.seniority }} {{ v.employment_type }} · published
-        {{ v.published_at ?? v.first_seen_at | date: 'medium' }}
-      </p>
-      <mat-chip-set>
-        @for (t of v.tags; track t) {
-          <mat-chip>{{ t }}</mat-chip>
-        }
-      </mat-chip-set>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
-        <mat-label>Status</mat-label>
-        <mat-select
-          [value]="v.status"
-          (selectionChange)="store.update(v, { status: $event.value })"
-        >
-          @for (s of statuses; track s) {
-            <mat-option [value]="s">{{ s }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <div class="description" data-testid="vacancy-description">{{ v.description }}</div>
-      <mat-form-field appearance="outline" class="full">
-        <mat-label>Notes</mat-label>
-        <textarea matInput #notes rows="5" [value]="v.notes"></textarea>
-      </mat-form-field>
-      <div class="drawer-actions">
-        <button mat-flat-button (click)="store.update(v, { notes: notes.value })">
-          Save notes
-        </button>
-        <a mat-stroked-button [href]="v.url" target="_blank" rel="noopener">
-          <mat-icon>open_in_new</mat-icon> Open original
-        </a>
-      </div>
-    }
-  </mat-sidenav>
-</mat-sidenav-container>
+  </div>
+</div>
