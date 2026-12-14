@@ -22,31 +22,35 @@ export class FilterPanel {
     this.must = this.root.getByLabel('Must have', { exact: true });
     this.exclude = this.root.getByLabel('Exclude keywords (profile)');
     this.blacklist = this.root.getByLabel('Company blacklist');
-    this.sources = this.root.getByRole('combobox', { name: 'Sources' });
+    this.sources = this.root.getByRole('group', { name: 'Sources' });
     this.locations = this.root.getByLabel('My locations');
     this.minSalary = this.root.getByLabel(/Profile min salary/);
-    this.status = this.root.getByRole('combobox', { name: 'Status' });
+    this.status = this.root.getByRole('group', { name: 'Status' });
     this.reset = this.root.getByRole('button', { name: 'Reset filters' });
-  }
-
-  /** The open mat-select dropdown (the panel's chip listboxes are listboxes too). */
-  get options(): Locator {
-    return this.page.locator('.mat-mdc-select-panel');
   }
 
   /** Expand the panel if it is collapsed (mobile). */
   async open(): Promise<void> {
-    if (!(await this.reset.isVisible()))
-      await this.root.getByText('Filters', { exact: true }).click();
+    if (!(await this.reset.isVisible())) await this.root.locator('summary.fsum').click();
     await expect(this.reset).toBeVisible();
+  }
+
+  /** Expand one of the panel's sections (the later ones start closed when empty). */
+  async openSection(title: string): Promise<void> {
+    await this.open();
+    const section = this.root.locator('details').filter({
+      has: this.page.locator('summary', { hasText: title }),
+    });
+    if (!(await section.getAttribute('open'))) await section.locator('summary').click();
+    await expect(section).toHaveAttribute('open', '');
   }
 
   /** The chips (confirmed values) of the keyword field labelled `label`. */
   chips(label: string): Locator {
     return this.root
-      .locator('mat-form-field')
-      .filter({ hasText: label })
-      .locator('mat-chip-row .mat-mdc-chip-action-label');
+      .locator('app-keywords')
+      .filter({ has: this.page.locator('label', { hasText: label }) })
+      .locator('.kw');
   }
 
   /** Text inputs apply on `change`: fill, then Enter. */
@@ -61,22 +65,12 @@ export class FilterPanel {
     await this.search.press('Enter');
   }
 
-  /**
-   * Open a mat-select from the keyboard: on an empty select with a long label, the outline
-   * label sits over the trigger and swallows pointer hit-testing.
-   */
-  async openSelect(select: Locator): Promise<void> {
+  /** Tick the checkbox chips named `options` in a group such as `sources`. */
+  async pick(group: Locator, ...options: string[]): Promise<void> {
     await this.open();
-    await select.focus();
-    await select.press('Enter');
-    await expect(this.options).toBeVisible();
-  }
-
-  async pick(select: Locator, ...options: string[]): Promise<void> {
-    await this.openSelect(select);
-    for (const name of options)
-      await this.options.getByRole('option', { name, exact: true }).click();
-    await this.page.keyboard.press('Escape');
-    await expect(this.options).toBeHidden();
+    // Sources and Status live in "Freshness & view", closed while it holds no value; role
+    // locators do not see into a closed <details>.
+    if (!(await group.isVisible())) await this.openSection('Freshness');
+    for (const name of options) await group.getByRole('checkbox', { name, exact: true }).check();
   }
 }

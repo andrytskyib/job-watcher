@@ -32,39 +32,63 @@ describe('FilterPanel', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const field = (label: string) =>
-      [...el.querySelectorAll('mat-form-field')].find((f) =>
-        f.querySelector('mat-label')!.textContent!.includes(label),
+    /** The labelled control: <label for> → its input or select. */
+    const input = (label: string) => {
+      const l = [...el.querySelectorAll('label[for]')].find((x) =>
+        x.textContent!.includes(label),
+      ) as HTMLLabelElement;
+      return el.querySelector<HTMLInputElement>('#' + l.htmlFor)!;
+    };
+    const keywords = (label: string) =>
+      [...el.querySelectorAll('app-keywords')].find((k) =>
+        k.querySelector('label')!.textContent!.includes(label),
       )!;
-    const input = (label: string) => field(label).querySelector('input')!;
     const checkbox = (label: string) =>
-      [...el.querySelectorAll('mat-checkbox')]
-        .find((c) => c.textContent!.includes(label))!
+      [...el.querySelectorAll('label.chk')]
+        .find((c) => c.textContent!.trim() === label)!
         .querySelector('input')!;
+    const section = (title: string) =>
+      [...el.querySelectorAll('details')].find((d) =>
+        d.querySelector('summary')!.textContent!.includes(title),
+      )!;
     const settle = async () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { fixture, router, el, field, input, checkbox, settle };
+    return { fixture, router, el, input, keywords, checkbox, section, settle };
   }
 
   it('shows the working copy from the URL', async () => {
-    const { field, input, checkbox } = await render(
-      '/?must=rxjs&must=signals&country=Ukraine&salary_min=3000&currency=EUR&remote_ok=1&office_ok=0',
+    const { keywords, input, checkbox } = await render(
+      '/?must=rxjs&must=signals&country=Ukraine&salary_min=3000&currency=EUR&english=B2&remote_ok=1&office_ok=0&seniority=senior',
     );
-    const chips = [...field('Must have').querySelectorAll('mat-chip-row')].map((c) =>
-      c.textContent!.replace('cancel', '').trim(),
-    );
+    const chips = [...keywords('Must have').querySelectorAll('.kw')].map((c) => c.textContent);
     expect(chips).toEqual(['rxjs', 'signals']);
     expect(input('My country').value).toBe('Ukraine');
+    expect(input('Currency').value).toBe('EUR');
+    expect(input('My English level').value).toBe('B2');
     expect(input('Profile min salary (EUR)').value).toBe('3000');
     expect(checkbox('Remote OK').checked).toBe(true);
     expect(checkbox('Hybrid OK').checked).toBe(true); // unset flag = model default
     expect(checkbox('Office OK').checked).toBe(false);
+    expect(checkbox('senior').checked).toBe(true);
+    expect(checkbox('lead').checked).toBe(false);
+  });
+
+  it('checkbox chips add and remove list values', async () => {
+    const { router, checkbox, settle } = await render('/?seniority=senior');
+    checkbox('lead').click();
+    await vi.waitFor(() => expect(router.url).toBe('/?seniority=senior&seniority=lead'));
+    await settle();
+    checkbox('senior').click();
+    await vi.waitFor(() => expect(router.url).toBe('/?seniority=lead'));
+    await settle();
+    checkbox('lead').click();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
   });
 
   it('adds keywords on Enter or comma, without duplicates, and removes them', async () => {
-    const { router, input, field, settle } = await render('/?must=a');
+    const { router, input, keywords, settle } = await render('/?must=a');
     const must = input('Must have');
     must.value = ' b ';
     must.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 }));
@@ -76,7 +100,9 @@ describe('FilterPanel', () => {
     await settle();
     expect(router.url).toBe('/?must=a&must=b');
 
-    field('Must have').querySelector<HTMLButtonElement>('button[aria-label="Remove a"]')!.click();
+    keywords('Must have')
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove a"]')!
+      .click();
     await vi.waitFor(() => expect(router.url).toBe('/?must=b'));
   });
 
@@ -92,7 +118,7 @@ describe('FilterPanel', () => {
 
   it('clamps numbers and trims text', async () => {
     const { router, input } = await render();
-    const hours = input('Work from (h)');
+    const hours = input('Work from');
     hours.value = '30';
     hours.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(router.url).toBe('/?work_from=24'));
@@ -108,10 +134,21 @@ describe('FilterPanel', () => {
     await vi.waitFor(() => expect(router.url).toBe('/?work_from=24&salary_min=0'));
   });
 
-  it('labels each field "can hide" or "score only"', async () => {
-    const { field } = await render('/?agency=penalize');
-    expect(field('Must have').textContent).toContain('can hide');
-    expect(field('Nice to have').textContent).toContain('score only');
-    expect(field('Agencies').textContent).toContain('score only');
+  it('badges each section "can hide"; score-only fields say so', async () => {
+    const { section, keywords } = await render();
+    expect(section('Role & keywords').querySelector('summary')!.textContent).toContain('can hide');
+    expect(section('Salary').querySelector('summary')!.textContent).toContain('can hide when set');
+    expect(section('Freshness').querySelector('summary')!.textContent).not.toContain('can hide');
+    expect(keywords('Nice to have').textContent).toContain('(score only)');
+    expect(keywords('Company whitelist').textContent).toContain('(score only · boost)');
+  });
+
+  it('opens the later sections only when they hold a value', async () => {
+    const a = await render();
+    expect(a.section('Companies').open).toBe(false);
+    TestBed.resetTestingModule();
+    const b = await render('/?blacklist=X');
+    expect(b.section('Companies').open).toBe(true);
+    expect(b.section('Role & keywords').open).toBe(true);
   });
 });

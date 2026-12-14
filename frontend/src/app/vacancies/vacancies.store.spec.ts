@@ -198,8 +198,11 @@ describe('VacanciesStore', () => {
     store.setSort('-date');
     await vi.waitFor(() => expect(router.url).toContain('sort=-date'));
     (await list()).flush(page([]));
-    store.setPage(2, 50);
-    await vi.waitFor(() => expect(router.url).toContain('page=2&page_size=50'));
+    store.setPage(2);
+    await vi.waitFor(() => expect(router.url).toContain('page=2'));
+    (await list()).flush(page([]));
+    store.setPage(1);
+    await vi.waitFor(() => expect(router.url).not.toContain('page='));
     (await list()).flush(page([]));
   });
 

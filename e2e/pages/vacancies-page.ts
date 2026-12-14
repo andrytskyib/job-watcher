@@ -20,8 +20,8 @@ export class VacanciesPage {
     this.empty = page.getByText('No vacancies match these filters.');
     this.detail = page.getByTestId('vacancy-detail');
     this.description = this.detail.getByTestId('vacancy-description');
-    this.notes = this.detail.getByLabel('Notes');
-    this.themeToggle = page.getByRole('button', { name: /Switch to (dark|light) theme/ });
+    this.notes = this.detail.getByLabel('Notes', { exact: true });
+    this.themeToggle = page.getByRole('button', { name: /^Theme: / });
   }
 
   async goto(query = ''): Promise<void> {
@@ -46,7 +46,7 @@ export class VacanciesPage {
   async openDetail(text: string | RegExp): Promise<void> {
     await this.card(text).title.click();
     await expect(this.page).toHaveURL(/\/vacancies\/\d+/);
-    await expect(this.detail.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(this.detail.getByRole('heading', { level: 1 })).toBeVisible();
   }
 
   async saveNotes(text: string): Promise<void> {
@@ -54,11 +54,10 @@ export class VacanciesPage {
     await this.detail.getByRole('button', { name: 'Save notes' }).click();
   }
 
+  /** The theme button cycles system → light → dark. */
   async setTheme(theme: 'light' | 'dark'): Promise<void> {
-    const next = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
-    if (!(await this.page.getByRole('button', { name: next }).isVisible())) {
-      await this.themeToggle.click();
-    }
-    await expect(this.page.getByRole('button', { name: next })).toBeVisible();
+    const target = this.page.getByRole('button', { name: `Theme: ${theme}` });
+    for (let i = 0; i < 3 && !(await target.isVisible()); i++) await this.themeToggle.click();
+    await expect(target).toBeVisible();
   }
 }

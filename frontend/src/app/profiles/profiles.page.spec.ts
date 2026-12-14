@@ -24,9 +24,51 @@ describe('summary', () => {
     expect(summary(toProfile({}))).toEqual([]);
     expect(summary(toProfile({ must: ['a', 'b'], remote_ok: true, office_ok: false }))).toEqual([
       'must: a, b',
-      'remote ok',
-      'hybrid ok',
-      'office no',
+      'remote, hybrid',
+    ]);
+    expect(
+      summary(
+        toProfile({
+          categories: ['frontend'],
+          must_mode: 'all',
+          must: ['Angular'],
+          nice: ['NgRx'],
+          hybrid_ok: true,
+          remote_ok: false,
+          office_ok: false,
+          locations: ['Kyiv'],
+          seniority: ['senior'],
+          employment_type: ['b2b'],
+          salary_min: 4000,
+          english: 'B2',
+          exclude_kw: ['gambling'],
+          blacklist: ['Shady'],
+          whitelist: ['Good'],
+          domains: ['crypto'],
+          days: 14,
+          agency: 'hide',
+          relocation: 'hide',
+        }),
+      ),
+    ).toEqual([
+      'frontend',
+      'must all: Angular',
+      'nice: NgRx',
+      'hybrid in Kyiv',
+      'senior',
+      'b2b',
+      '≥ $4,000 / mo',
+      'English B2',
+      'excl. gambling',
+      'block: Shady',
+      'boost: Good',
+      'no crypto',
+      'max age 14 days',
+      'agencies: hide',
+      'no relocation',
+    ]);
+    expect(summary(toProfile({ salary_min: 100, currency: 'EUR', period: 'hour' }))).toEqual([
+      '≥ 100 EUR / h',
     ]);
   });
 });
@@ -82,15 +124,14 @@ describe('ProfilesPage', () => {
     expect([...radios].map((r) => r.checked)).toEqual([true, false]);
     expect(radios[0].getAttribute('aria-label')).toBe('Make P1 active');
     expect(el.textContent).toContain('must: angular');
-    expect(el.textContent).toContain('No filters: shows everything');
+    expect(el.textContent).toContain('No rules: shows everything');
+    expect(el.querySelector('section.card.elev h2')!.textContent).toBe('P1');
     expect(el.textContent).toContain('4 matches · 2 filtered out · 1 new in 24h');
     const edit = el.querySelector('a[aria-label="Edit P1"]')!;
     expect(edit.getAttribute('href')).toBe('/vacancies?profile=1&must=angular');
-    expect(el.querySelector('mat-slide-toggle button')!.getAttribute('aria-label')).toBe(
-      'Telegram for P1: one message per run',
-    );
-    const toggles = el.querySelectorAll('mat-slide-toggle button');
-    expect([...toggles].map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    const toggles = el.querySelectorAll<HTMLInputElement>('input[role="switch"]');
+    expect(toggles[0].getAttribute('aria-label')).toBe('Telegram for P1, one message per run');
+    expect([...toggles].map((t) => t.checked)).toEqual([false, true]);
   });
 
   it('activates, toggles Telegram and duplicates through the API', async () => {
@@ -104,7 +145,7 @@ describe('ProfilesPage', () => {
     act.flush(profile(2, { is_active: true }));
     await reload(list);
 
-    el.querySelector<HTMLButtonElement>('mat-slide-toggle button')!.click();
+    el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
     const notify = http.expectOne('/api/profiles/1');
     expect(notify.request.body).toEqual({ notify: true });
     notify.flush(profile(1));

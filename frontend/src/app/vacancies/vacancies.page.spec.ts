@@ -1,8 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatSelect } from '@angular/material/select';
-import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Vacancy, VacancyPage } from '../api.service';
 import { VacanciesPage } from './vacancies.page';
@@ -64,14 +62,13 @@ describe('VacanciesPage', () => {
     const cards = el.querySelectorAll('[data-testid="vacancy-card"]');
     expect(cards.length).toBe(2);
     expect(el.textContent).toContain('2 vacancies');
-    expect(el.textContent).toContain('Matches (2)');
-    expect(el.textContent).toContain('Filtered out (3)');
-    const sw = [...el.querySelectorAll('a')].find((a) =>
-      a.textContent!.includes('Switch profile'),
-    )!;
+    const tabs = [...el.querySelectorAll('.tab')].map((t) => t.textContent!.replace(/\s+/g, ' '));
+    expect(tabs).toEqual(['Matches 2', 'Filtered out 3']);
+    expect(el.querySelector('.tab.on')!.getAttribute('aria-selected')).toBe('true');
+    const sw = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes('Switch'))!;
     expect(sw.getAttribute('href')).toBe('/profiles');
-    expect(cards[0].querySelector('.score')!.className).toContain('high');
-    expect(cards[1].querySelector('.score')!.className).toContain('mid');
+    expect(cards[0].querySelector('.score')!.className).toContain('s-hi');
+    expect(cards[1].querySelector('.score')!.className).toContain('s-mid');
     expect(cards[0].textContent).toContain('must have: angular');
     expect(cards[0].textContent).toContain('unverified: work format');
     expect(cards[1].querySelector('[data-testid="status-badge"]')!.textContent).toBe('applied');
@@ -101,7 +98,7 @@ describe('VacanciesPage', () => {
     const card = el.querySelector('[data-testid="vacancy-card"]')!;
     expect(card.textContent).toContain('HIDDEN');
     expect(card.textContent).toContain("excluded keyword 'x' in title");
-    expect(card.textContent).not.toContain('must have: angular');
+    expect(card.textContent).toContain('must have: angular'); // every reason, as in the design
     expect(card.querySelector('button[aria-label="Save"]')).toBeNull();
     // Links carry the list's params: the detail explains them and Back restores the list.
     expect(card.querySelector('[data-testid="vacancy-title"]')!.getAttribute('href')).toBe(
@@ -113,10 +110,44 @@ describe('VacanciesPage', () => {
     const { fixture, settle, list } = await render();
     (await list()).flush(page([]));
     await settle();
-    const select = () =>
-      fixture.debugElement.query(By.css('.sort mat-select')).componentInstance as MatSelect;
-    expect(select().value).toBe('-score');
-    expect(select().options.map((o) => o.viewValue)).toContain('Best match');
+    const select = fixture.nativeElement.querySelector('#sort') as HTMLSelectElement;
+    expect(select.value).toBe('-score');
+    expect([...select.options].map((o) => o.text)).toContain('Best match (score)');
+  });
+
+  it('pages with Previous / Next and says which rows are shown', async () => {
+    const { el, router, settle, list } = await render();
+    (await list()).flush({ ...page([vacancy(1), vacancy(2)]), total: 45 });
+    await settle();
+    expect(el.querySelector('.pager')!.textContent).toContain('1–2 of 45');
+    const prev = el.querySelector<HTMLButtonElement>('button[aria-label="Previous page"]')!;
+    const next = el.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!;
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
+    next.click();
+    await vi.waitFor(() => expect(router.url).toBe('/?page=2'));
+    (await list()).flush({ ...page([vacancy(3)]), total: 45, page: 2 });
+  });
+
+  it('shows the active profile and a skeleton while the first page loads', async () => {
+    TestBed.configureTestingModule({
+      imports: [VacanciesPage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?profile=4');
+    const fixture = TestBed.createComponent(VacanciesPage);
+    TestBed.tick();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne('/api/profiles')
+      .flush([{ id: 4, name: 'Main', is_active: true, notify: false, profile: {}, stats: {} }]);
+    TestBed.tick();
+    await vi.waitFor(() => http.expectOne((r) => r.url === '/api/vacancies'));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.chip.input')!.textContent).toContain('Profile: Main');
+    expect(el.querySelectorAll('.skel.round').length).toBe(2);
   });
 
   it('shows the error state and retries', async () => {

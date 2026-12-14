@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Vacancy } from '../api.service';
 import { VacanciesStore } from './vacancies.store';
-import { VacancyCard, label, salary, scoreBand } from './vacancy-card';
+import { VacancyCard, ago, label, salary, scoreBand } from './vacancy-card';
 
 const money = (extra = {}) => ({
   salary_min: null,
@@ -44,10 +44,10 @@ describe('card helpers', () => {
   it('names filters and bands scores', () => {
     expect(label('work_format')).toBe('work format');
     expect([scoreBand(80), scoreBand(79), scoreBand(60), scoreBand(59)]).toEqual([
-      'high',
-      'mid',
-      'mid',
-      'low',
+      's-hi',
+      's-mid',
+      's-mid',
+      's-lo',
     ]);
   });
 });
@@ -93,33 +93,58 @@ describe('VacancyCard', () => {
   }
 
   it('shows score, meta, reasons, badges, actions and source links', async () => {
-    const el = await render({});
-    expect(el.querySelector('.score')!.className).toContain('low');
-    expect(el.querySelector('.score')!.getAttribute('aria-label')).toBe('Score 45');
-    expect(el.textContent).toContain('3,000 EUR (≈ $3,240 USD)');
-    expect(el.textContent).toContain('new');
-    expect(el.textContent).toContain('has a');
-    expect(el.textContent).toContain('unverified: salary');
-    expect(el.textContent).not.toContain('too junior');
+    const el = await render({ mismatch_reasons: [] });
+    expect(el.querySelector('.score')!.className).toContain('s-lo');
+    expect(el.querySelector('.score')!.getAttribute('aria-label')).toBe('Score 45 of 100');
+    expect(el.querySelector('.meta')!.textContent).toContain('3,000 EUR (≈ $3,240 USD)');
+    expect(el.querySelector('.meta')!.textContent).toContain('Remote');
+    expect(el.querySelector('.meta')!.textContent).toMatch(/\d+ d ago/);
+    expect(el.querySelector('.chip.ok')!.textContent).toBe('new');
+    expect(el.querySelector('.chip.match')!.textContent).toContain('has a');
+    expect(el.querySelector('.chip.unv')!.textContent).toContain('unverified: salary');
+    expect(el.querySelector('.chip.miss')).toBeNull();
     expect(el.querySelectorAll('button[aria-pressed]').length).toBe(3);
     const links = el.querySelectorAll<HTMLAnchorElement>('[data-testid="source-link"]');
     expect([...links].map((a) => a.rel)).toEqual(['noopener noreferrer', 'noopener noreferrer']);
     expect([...links].map((a) => a.textContent!.replace('open_in_new', '').trim())).toEqual([
-      'Open on dou',
-      'Open on djinni',
+      'DOU',
+      'Djinni',
     ]);
+    expect(links[0].getAttribute('aria-label')).toBe('Open on DOU (new tab)');
     expect(el.querySelector('[data-testid="vacancy-title"]')!.getAttribute('href')).toBe(
       '/vacancies/3?must=a&page=2',
     );
     expect(el.querySelector('[data-testid="status-badge"]')).toBeNull();
   });
 
-  it('on the Filtered out tab: HIDDEN, mismatch reasons, no actions', async () => {
+  it('marks a saved card pressed and shows its status; a hidden one is dimmed', async () => {
+    const el = await render({ status: 'saved', location: null, work_format: null });
+    expect(el.querySelector('button[aria-label="Save"]')!.className).toContain('on');
+    expect(el.querySelector('[data-testid="status-badge"]')!.textContent).toBe('saved');
+    expect(el.querySelector('.meta')!.textContent).toContain('Not stated');
+    TestBed.resetTestingModule();
+    const hidden = await render({ status: 'hidden' });
+    expect((hidden as HTMLElement).style.opacity).toBe('0.55');
+  });
+
+  it('on the Filtered out tab: HIDDEN, every reason, no actions', async () => {
     const el = await render({ score: null, status: 'saved' }, true);
     expect(el.textContent).toContain('HIDDEN');
-    expect(el.textContent).toContain('too junior');
-    expect(el.textContent).not.toContain('has a');
+    expect(el.querySelector('.chip.miss')!.textContent).toContain('too junior');
+    expect(el.querySelector('.chip.match')!.textContent).toContain('has a');
     expect(el.querySelector('button[aria-pressed]')).toBeNull();
-    expect(el.querySelector('[data-testid="status-badge"]')!.textContent).toBe('saved');
+    expect(el.querySelector('[data-testid="status-badge"]')).toBeNull();
+  });
+});
+
+describe('ago', () => {
+  it('says minutes, hours or days', () => {
+    const now = Date.parse('2026-12-14T12:00:00Z');
+    expect(ago('2026-12-14T11:55:00Z', now)).toBe('5 min ago');
+    expect(ago('2026-12-14T10:00:00Z', now)).toBe('2 h ago');
+    expect(ago('2026-12-11T12:00:00Z', now)).toBe('3 d ago');
+    // The API sends naive UTC; offsets are honoured.
+    expect(ago('2026-12-14T10:00:00', now)).toBe('2 h ago');
+    expect(ago('2026-12-14T13:00:00+02:00', now)).toBe('1 h ago');
   });
 });

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Profile, VacancyDetail } from '../api.service';
+import { Profile, VacancyDetail, FilterResult } from '../api.service';
 import { toProfile } from '../vacancies/profile-params';
 import { VacancyDetailPage } from './vacancy-detail.page';
 
@@ -80,13 +80,16 @@ describe('VacancyDetailPage', () => {
     expect(req.request.params.has('tab')).toBe(false); // only the working copy is evaluated
     req.flush(detail());
     await settle();
-    expect(el.querySelector('h2')!.textContent).toBe('Angular Developer');
+    expect(el.querySelector('h1')!.textContent).toBe('Angular Developer');
     expect(el.textContent).toContain('Why it is shown');
-    expect(el.textContent).toContain('Profile: Main');
+    expect(el.textContent).toContain('Visible · no hard MISMATCH');
+    expect(el.textContent).toContain('Profile “Main”');
     expect(el.textContent).not.toContain('unsaved changes');
-    const rows = [...el.querySelectorAll('tr[mat-row]')].map((r) => r.textContent!.trim());
-    expect(rows[0]).toContain('must have');
-    expect(rows[1]).toContain('UNKNOWN');
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent!.trim());
+    expect(rows[0]).toContain('must_have');
+    expect(el.querySelectorAll('tbody tr')[1].querySelector('.chip.unv')!.textContent).toBe(
+      'UNKNOWN',
+    );
     expect(rows[2]).toContain('score only');
     expect(el.querySelector('[data-testid="vacancy-description"]')!.textContent).toBe(
       '<b>Build</b> things',
@@ -121,6 +124,24 @@ describe('VacancyDetailPage', () => {
     expect(el.textContent).toContain('No filters are configured');
   });
 
+  it('shows the stored status in the status select', async () => {
+    const { req, el, settle } = await render();
+    req.flush({ ...detail(), status: 'applied' });
+    await settle();
+    expect(el.querySelector<HTMLSelectElement>('#status')!.value).toBe('applied');
+  });
+
+  it('names the hard filters that hide it', async () => {
+    const { req, el, settle } = await render();
+    const results: FilterResult[] = [
+      { filter: 'salary', hard: true, verdict: 'MISMATCH', reason: 'too low' },
+      { filter: 'nice_to_have', hard: false, verdict: 'MISMATCH', reason: 'no rxjs' },
+    ];
+    req.flush(detail({ decision: { ...detail().decision, visible: false, results } }));
+    await settle();
+    expect(el.querySelector('.chip.miss')!.textContent).toContain('hard MISMATCH on salary');
+  });
+
   it('saves notes and status, keeping the decision', async () => {
     const { http, req, el, settle, snack } = await render();
     req.flush(detail());
@@ -136,7 +157,8 @@ describe('VacancyDetailPage', () => {
       expect(snack).toHaveBeenCalledWith('Notes saved', 'OK', expect.anything()),
     );
 
-    const save = el.querySelector<HTMLButtonElement>('.actions button')!;
+    const save = el.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    expect(save.textContent).toContain('Save');
     save.click();
     http.expectOne('/api/vacancies/7').flush({ ...detail(), status: 'saved' });
     await settle();

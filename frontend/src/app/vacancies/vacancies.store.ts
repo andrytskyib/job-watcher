@@ -116,8 +116,9 @@ export class VacanciesStore {
     return toParams({ ...q, tab: tab === 'filtered' ? tab : undefined });
   }
 
-  setPage(page: number, page_size: number): void {
-    this.navigate({ ...this.query(), page, page_size });
+  /** Page 1 is the default, so it leaves the URL. */
+  setPage(page: number): void {
+    this.navigate({ ...this.query(), page: page > 1 ? page : undefined });
   }
 
   setSort(sort: Sort): void {

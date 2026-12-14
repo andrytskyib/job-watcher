@@ -146,15 +146,13 @@ The backend evaluates the working copy on the fly: `docs/decisions/0007-evaluate
 
 ## App shell (8)
 
-- `mat-sidenav-container`: `mat-sidenav mode="side"` (240 px) with `mat-nav-list` on ≥ 721 px;
-  below that a top `mat-toolbar` with a scrollable icon+label nav of `mat-button` links (not
-  `mat-tab-nav-bar`: it needs a tab panel, and one `router-outlet` serves both layouts).
+- A plain `nav.nav` beside the `router-outlet` (240 px column ≥ 721 px; below that a top row of
+  icon+label links, the brand text and the footer hidden), as in the canvas.
 - Items: Dashboard, Vacancies (new count), Pipeline (count), Filter profiles, Sources. Active item
   has `aria-current="page"`.
-- Footer: "Next run in N min" and the theme button, named "Switch to dark theme" / "Switch to light
-  theme" as the e2e page object expects. It stores `localStorage.theme` = `light` | `dark`; no key
-  = follow the system. Below 721 px both move to the end of the top toolbar: the theme button as
-  an icon button with the same accessible names, "Next run" in its tooltip.
+- Footer: "Next run in N min" and the button **Theme: system / light / dark**, which cycles in that
+  order. `light` | `dark` are stored in `localStorage.theme`; *system* removes the key and follows
+  the OS. On mobile the footer is hidden, as in the canvas.
 
 ## Screens and states
 
@@ -163,18 +161,18 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 
 ### 1. Vacancies (`/vacancies`)
 - Header: title, active profile chip, *Switch* → `/profiles`.
-- Search field, sort select, tabs **Matches (n)** / **Filtered out (n)**: `mat-tab-nav-bar` bound
-  with `[tabPanel]` to a `mat-tab-nav-panel` around the results, so the links get `role="tab"`;
-  driven by `tab`.
+- Search field, sort select, tabs **Matches** / **Filtered out**, each with a count badge
+  (`role="tab"` links, `aria-selected`), driven by `tab`. Pager below the list: "a–b of N" with
+  Previous / Next page (page size fixed at 20).
 - Filter panel (left; on mobile a collapsed expander with the text "Filters" and a separate
-  "N active" badge). Header buttons: *Reset filters*, *Clear all filters*, *Save to profile*;
-  then a one-line explanation of "can hide" / "score only", then `mat-expansion-panel`
-  sections: Role & keywords · Work format & location · Seniority & employment · Salary · English &
-  time zone · Companies & domains · Freshness & view. Each **field** carries its own badge: "can
-  hide" (hard) or "score only" (soft: nice to have, company whitelist, agencies = penalize), with a
-  tooltip. The panel root keeps `data-testid="filters"`. Labels match the e2e specs ("Remote OK",
+  "N active" badge). Header buttons: *Reset filters*, *Save to profile*; then the
+  explanation of "can hide" / "score only", ending in a *Clear all filters* link; then `<details>`
+  sections (the last three start closed unless they hold a value): Role & keywords · Work format & location · Seniority & employment · Salary · English &
+  time zone · Companies & domains · Freshness & view. Each **section** carries a "can hide" badge
+  with a tooltip; soft fields say "(score only)" in their label (nice to have, company whitelist).
+  Lists of fixed values (categories, seniority, employment, sources, status) are checkbox chips. The panel root keeps `data-testid="filters"`. Labels match the e2e specs ("Remote OK",
   "My locations", "Must have", "Profile min salary (USD)", "Exclude keywords (profile)", "Company blacklist", …).
-- Card (`mat-card` outlined, `data-testid="vacancy-card"`): score badge (0–100, text + colour
+- Card (`.card`, `data-testid="vacancy-card"`): score badge (0–100, text + colour
   band ≥ 80 / 60–79 / < 60), title link → detail, `new` chip, company, location, work format,
   salary (when not USD, the converted value follows as "(≈ $3,200 USD)"), age; chips: MATCH reasons, `unverified:
   <field>` (UNKNOWN); actions Save / Mark applied / Hide (`aria-pressed`), *Why?* → detail;
@@ -295,25 +293,18 @@ Currently passing specs that the design changes; #7 rewrites them together with 
 
 ## Component map
 
+The canvas's own classes are ported to `styles.scss` (`.card`, `.chip`, `.btn*`, `.field`, `.chk`,
+`.tabs`, `.t`, `.state`, `.bar`, `.skel`, …) over native elements, so the app matches it 1:1.
+Material is kept where it adds behaviour:
+
 | Material / CDK | Used for |
 |---|---|
-| `mat-sidenav-container`, `mat-nav-list`, `mat-toolbar`, `mat-tab-nav-bar` | shell, nav, Matches/Filtered tabs |
-| `mat-form-field` (outline) + `matInput`, `mat-select`, `mat-chip-grid` | search, sort, every filter field; keyword lists as chip inputs |
-| `mat-checkbox`, `mat-radio-group`, `mat-chip-listbox` (multi) | work format, must-have mode, categories, seniority |
-| `mat-expansion-panel` (`multi`) | filter sections |
-| `mat-card` (outlined / elevated) | vacancy cards, side cards, stat tiles, profile cards |
-| `mat-chip` (static) | match / unverified / mismatch / status chips |
-| `mat-icon-button`, `mat-flat-button`, `mat-stroked-button`, `mat-button`, tonal button | actions |
-| `mat-slide-toggle` | Telegram notify, source enabled |
-| `mat-table` | decision trace, recent runs, sources |
-| `mat-paginator` | vacancy list |
-| `mat-progress-bar`, `mat-progress-spinner` | loading, running source |
-| `mat-tooltip` | "can hide" badges, icon buttons |
-| `mat-dialog` | delete profile confirm |
-| `mat-snack-bar` | "Moved to applied", "Saved", errors on actions |
-| CDK `DragDrop` | pipeline |
-| custom: `ScoreBadge` | 48 px round badge, number + "SCORE"/"HIDDEN" |
-| custom: `StatePanel` | loading / empty / error block (icon, text, action) |
+| `mat-icon` (Material Symbols Outlined) | every icon |
+| `mat-tooltip` | icon buttons |
+| `mat-dialog` | new profile name, delete profile confirm |
+| `mat-snack-bar` | "Saved", errors on actions |
+| CDK `BreakpointObserver` | filter panel open by default on wide screens |
+| CDK `DragDrop` | pipeline (later) |
 
 ## Design tokens
 

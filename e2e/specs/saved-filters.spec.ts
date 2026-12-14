@@ -40,7 +40,7 @@ test.describe('filter profiles @filters', () => {
     await page.getByRole('radio', { name: 'Python jobs' }).check();
     await expect(page.getByRole('radio', { name: 'LinkedIn only' })).not.toBeChecked();
     await vacancies.goto();
-    await expect(page.getByText('Active profile: Python jobs')).toBeVisible();
+    await expect(page.getByText('Profile: Python jobs')).toBeVisible();
     await expect(vacancies.card('Snake Works').root).toBeVisible();
   });
 

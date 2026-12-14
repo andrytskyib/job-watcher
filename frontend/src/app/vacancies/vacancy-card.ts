@@ -1,7 +1,4 @@
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -32,38 +29,62 @@ export function salary(v: Money): string | null {
 /** `work_format` -> "work format", as in the `unverified: <field>` badges. */
 export const label = (s: string) => s.replace(/_/g, ' ');
 
-export const scoreBand = (s: number) => (s >= 80 ? 'high' : s >= 60 ? 'mid' : 'low');
+/** Score badge colour band: ≥ 80, 60–79, < 60 (design `.s-hi` / `.s-mid` / `.s-lo`). */
+export const scoreBand = (s: number) => (s >= 80 ? 's-hi' : s >= 60 ? 's-mid' : 's-lo');
 
-/** Status actions on the card and the detail page: icon when off / on. */
-export const ACTIONS: { status: Status; label: string; icon: string; on: string }[] = [
-  { status: 'saved', label: 'Save', icon: 'bookmark_border', on: 'bookmark' },
-  { status: 'applied', label: 'Mark applied', icon: 'send', on: 'send' },
-  { status: 'hidden', label: 'Hide', icon: 'visibility_off', on: 'visibility_off' },
+/** "DOU", "Djinni": how the design names a source. */
+export const sourceName = (s: string) =>
+  ({ dou: 'DOU', djinni: 'Djinni', linkedin: 'LinkedIn' })[s] ?? s;
+
+export const FORMAT_ICON: Record<string, string> = {
+  remote: 'home_work',
+  hybrid: 'domain',
+  office: 'apartment',
+};
+
+/** "5 min ago", "2 h ago", "3 d ago". */
+/** The API sends naive UTC datetimes ("2026-12-14T10:03:43"): read those as UTC, not local. */
+export function ago(iso: string, now = Date.now()): string {
+  const utc = /(z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + 'Z';
+  const min = Math.max(0, Math.round((now - Date.parse(utc)) / 60000));
+  if (min < 60) return `${min} min ago`;
+  if (min < 60 * 24) return `${Math.round(min / 60)} h ago`;
+  return `${Math.round(min / 1440)} d ago`;
+}
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Status actions on the card and the detail page. */
+export const ACTIONS: { status: Status; label: string; icon: string }[] = [
+  { status: 'saved', label: 'Save', icon: 'bookmark' },
+  { status: 'applied', label: 'Mark applied', icon: 'send' },
+  { status: 'hidden', label: 'Hide', icon: 'visibility_off' },
 ];
 
-/** Screens 1 and 2 of docs/UI_DESIGN.md: one card for both tabs. */
+/** Screens 1 and 2 of docs/UI_DESIGN.md: one card for both tabs (design `.card`). */
 @Component({
   selector: 'app-vacancy-card',
-  imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatTooltipModule, RouterLink],
+  imports: [MatIconModule, MatTooltipModule, RouterLink],
+  host: { '[style.opacity]': "vacancy().status === 'hidden' ? 0.55 : null" },
   template: `
     @let v = vacancy();
-    <mat-card appearance="outlined" class="card" data-testid="vacancy-card">
+    <article class="card" data-testid="vacancy-card">
       <div class="head">
         @if (v.score !== null && v.score !== undefined) {
           <div
             class="score"
             role="img"
-            [class]="scoreBand(v.score)"
-            [attr.aria-label]="'Score ' + v.score"
+            [class]="'score ' + scoreBand(v.score)"
+            [attr.aria-label]="'Score ' + v.score + ' of 100'"
           >
-            <strong>{{ v.score }}</strong><small>SCORE</small>
+            <span>{{ v.score }}</span><small>SCORE</small>
           </div>
         } @else {
-          <div class="score hidden" role="img" aria-label="Hidden by the filters">
-            <strong>—</strong><small>HIDDEN</small>
+          <div class="score s-lo" role="img" aria-label="Hidden by a hard filter">
+            <span>—</span><small>HIDDEN</small>
           </div>
         }
-        <div class="main">
+        <div class="body">
           <h3>
             <a
               data-testid="vacancy-title"
@@ -71,149 +92,117 @@ export const ACTIONS: { status: Status; label: string; icon: string; on: string 
               [queryParams]="link()"
               >{{ v.title }}</a
             >
-            @if (v.status === 'new') {
-              <span class="pill ok">new</span>
+            @if (!filtered() && v.status === 'new') {
+              <span class="chip ok new">new</span>
             }
           </h3>
-          <p class="meta">
-            <span>{{ v.company }}</span>
-            @if (v.location) {
-              <span>{{ v.location }}</span>
-            }
-            @if (v.work_format) {
-              <span>{{ v.work_format }}</span>
-            }
-            @if (salary(v); as s) {
-              <strong>{{ s }}</strong>
-            }
-            <span>{{ v.published_at ?? v.first_seen_at | date: 'mediumDate' }}</span>
-          </p>
+          <div class="meta">
+            <span><mat-icon aria-hidden="true">apartment</mat-icon>{{ v.company }}</span>
+            <span
+              ><mat-icon aria-hidden="true">location_on</mat-icon
+              >{{ v.location ?? 'Not stated' }}</span
+            >
+            <span
+              ><mat-icon aria-hidden="true">{{ formatIcon(v.work_format) }}</mat-icon
+              >{{ v.work_format ? cap(v.work_format) : 'Not stated' }}</span
+            >
+            <span
+              ><mat-icon aria-hidden="true">payments</mat-icon>{{ salary(v) ?? 'Not stated' }}</span
+            >
+            <span
+              ><mat-icon aria-hidden="true">schedule</mat-icon
+              >{{ ago(v.published_at ?? v.first_seen_at) }}</span
+            >
+          </div>
         </div>
       </div>
 
-      <div class="chips">
-        @if (filtered()) {
+      @if (v.mismatch_reasons.length || v.match_reasons.length || v.unverified.length) {
+        <div class="chips" role="group" aria-label="Why it is shown or hidden">
           @for (r of v.mismatch_reasons; track r) {
-            <span class="pill mismatch"><mat-icon>block</mat-icon>{{ r }}</span>
+            <span class="chip miss"><mat-icon aria-hidden="true">block</mat-icon>{{ r }}</span>
           }
-        } @else {
           @for (r of v.match_reasons; track r) {
-            <span class="pill match"><mat-icon>check</mat-icon>{{ r }}</span>
+            <span class="chip match"><mat-icon aria-hidden="true">check</mat-icon>{{ r }}</span>
           }
-        }
-        @for (f of v.unverified; track f) {
-          <span class="pill unverified"><mat-icon>help</mat-icon>unverified: {{ label(f) }}</span>
-        }
-      </div>
+          @for (f of v.unverified; track f) {
+            <span class="chip unv"
+              ><mat-icon aria-hidden="true">help</mat-icon>unverified: {{ label(f) }}</span
+            >
+          }
+        </div>
+      }
 
-      <div class="foot">
+      <div class="actions">
         @if (!filtered()) {
           @for (a of actions; track a.status) {
             <button
-              mat-icon-button
+              type="button"
+              class="icon-btn"
+              [class.on]="v.status === a.status"
               [matTooltip]="a.label"
               [attr.aria-label]="a.label"
               [attr.aria-pressed]="v.status === a.status"
               (click)="store.update(v, { status: a.status })"
             >
-              <mat-icon>{{ v.status === a.status ? a.on : a.icon }}</mat-icon>
+              <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon>
             </button>
           }
         }
-        <a mat-button [routerLink]="['/vacancies', v.id]" [queryParams]="link()">Why?</a>
+        <a class="btn-t" [routerLink]="['/vacancies', v.id]" [queryParams]="link()"
+          ><mat-icon aria-hidden="true">manage_search</mat-icon>Why?</a
+        >
         <span class="spacer"></span>
-        @if (v.status !== 'new') {
-          <span class="pill" data-testid="status-badge">{{ v.status }}</span>
+        @if (!filtered() && v.status !== 'new') {
+          <span class="chip" data-testid="status-badge">{{ v.status }}</span>
         }
         @for (s of sources(); track s.id) {
           <a
-            mat-stroked-button
+            class="chip"
             data-testid="source-link"
             [href]="s.url"
             target="_blank"
             rel="noopener noreferrer"
-            [attr.aria-label]="'Open on ' + s.source + ' (new tab)'"
-            >Open on {{ s.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
+            [attr.aria-label]="'Open on ' + sourceName(s.source) + ' (new tab)'"
+            >{{ sourceName(s.source) }}<mat-icon aria-hidden="true">open_in_new</mat-icon></a
           >
         }
       </div>
-    </mat-card>
+    </article>
   `,
   styles: `
-    .card {
-      padding: 16px;
-      border-radius: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    :host {
+      display: block;
     }
     .head {
       display: flex;
-      gap: 16px;
+      gap: 14px;
+      align-items: flex-start;
     }
-    .score {
-      flex: none;
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
+    .body {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
-      background: var(--mat-sys-surface-container-high);
-      small {
-        font-size: 8px;
-        letter-spacing: 0.5px;
-      }
+      gap: 4px;
     }
-    .high {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-    .mid {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-    .hidden {
-      background: var(--app-mismatch-container);
-      color: var(--app-on-mismatch-container);
-    }
-    .main {
-      min-width: 0;
-    }
-    h3 {
-      margin: 0;
-      font: var(--mat-sys-title-medium);
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      a {
-        color: inherit;
-      }
-    }
-    .meta {
-      margin: 4px 0 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 12px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .chips,
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
+    .new {
+      height: 20px;
+      padding: 0 6px;
+      vertical-align: 2px;
+      margin-left: 4px;
     }
     .spacer {
       flex: 1;
+    }
+    a.chip:hover {
+      background: var(--sc-high);
     }
   `,
 })
 export class VacancyCard {
   readonly vacancy = input.required<Vacancy>();
-  /** On the Filtered out tab: mismatch reasons, no status actions. */
+  /** On the Filtered out tab: HIDDEN badge, no status actions. */
   readonly filtered = input(false);
   protected readonly store = inject(VacanciesStore);
   /** The detail page explains the same working copy (decision 5); Back restores the list. */
@@ -224,4 +213,10 @@ export class VacancyCard {
   protected readonly salary = salary;
   protected readonly label = label;
   protected readonly scoreBand = scoreBand;
+  protected readonly sourceName = sourceName;
+  protected readonly ago = ago;
+  protected readonly cap = cap;
+  protected formatIcon(f: string | null): string {
+    return (f && FORMAT_ICON[f]) || 'help';
+  }
 }

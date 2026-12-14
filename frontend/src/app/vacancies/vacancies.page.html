@@ -1,110 +1,176 @@
 @let q = store.query();
 @let filtered = store.tab() === 'filtered';
-<div class="page">
-  <header class="header">
+@let size = q.page_size ?? 20;
+@let first = ((q.page ?? 1) - 1) * size;
+<main class="main">
+  <div class="page-h">
     <h1>Vacancies</h1>
-    @if (store.activeProfile(); as p) {
-      <span class="pill ok"><span class="sr">Active profile:</span> {{ p.name }}</span>
-    }
-    <a mat-button routerLink="/profiles">Switch profile</a>
-  </header>
+    <div class="row">
+      @if (store.baseProfile() ?? store.activeProfile(); as p) {
+        <span class="chip input"
+          ><mat-icon aria-hidden="true">tune</mat-icon>Profile: {{ p.name }}</span
+        >
+      }
+      <a class="btn-o" routerLink="/profiles"
+        ><mat-icon aria-hidden="true">swap_horiz</mat-icon>Switch</a
+      >
+    </div>
+  </div>
 
-  <div class="bar">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-      <mat-label>Search title & description</mat-label>
-      <mat-icon matPrefix>search</mat-icon>
+  <div class="row bar-row">
+    <div class="field search">
+      <label for="q">Search title &amp; description</label>
       <input
-        matInput
+        id="q"
+        type="search"
         maxlength="200"
+        placeholder="e.g. NgRx, React, Київ"
         [value]="q.q ?? ''"
         (change)="store.setFilters({ q: $any($event.target).value })"
       />
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
-      <mat-label>Sort</mat-label>
-      <mat-select
+    </div>
+    <div class="field sort">
+      <label for="sort">Sort</label>
+      <select
+        id="sort"
         [value]="q.sort ?? (filtered ? '-date' : '-score')"
-        (selectionChange)="store.setSort($event.value)"
+        (change)="store.setSort($any($event.target).value)"
       >
         @if (!filtered) {
-          <mat-option value="-score">Best match</mat-option>
+          <option value="-score">Best match (score)</option>
         }
-        <mat-option value="-date">Newest first</mat-option>
-        <mat-option value="date">Oldest first</mat-option>
-        <mat-option value="-salary">Highest salary</mat-option>
-        <mat-option value="salary">Lowest salary</mat-option>
-      </mat-select>
-    </mat-form-field>
+        <option value="-date">Newest first</option>
+        <option value="-salary">Highest salary</option>
+        <option value="salary">Lowest salary</option>
+        <option value="date">Oldest first</option>
+      </select>
+    </div>
   </div>
 
-  <div class="layout">
-    <details class="filters" data-testid="filters" [open]="wide()">
-      <summary>
-        <span>Filters</span>
-        @if (store.activeFilters()) {
-          <span class="pill">{{ store.activeFilters() }} active</span>
-        }
+  <nav class="tabs" role="tablist" aria-label="Result set">
+    <a
+      class="tab"
+      id="tab-matches"
+      role="tab"
+      [class.on]="!filtered"
+      [attr.aria-selected]="!filtered"
+      [routerLink]="[]"
+      [queryParams]="store.tabParams('matches')"
+      >Matches <span class="n">{{ store.counts().matches | number }}</span></a
+    >
+    <a
+      class="tab"
+      id="tab-filtered"
+      role="tab"
+      [class.on]="filtered"
+      [attr.aria-selected]="filtered"
+      [routerLink]="[]"
+      [queryParams]="store.tabParams('filtered')"
+      >Filtered out <span class="n">{{ store.counts().filtered | number }}</span></a
+    >
+  </nav>
+
+  <div class="vlayout">
+    <details class="panel" data-testid="filters" [open]="wide()">
+      <summary class="fsum btn-tonal">
+        <span class="row"
+          ><mat-icon aria-hidden="true">filter_list</mat-icon><span>Filters</span>
+          @if (store.activeFilters()) {
+            <span class="chip input">{{ store.activeFilters() }} active</span>
+          }
+        </span>
+        <mat-icon aria-hidden="true">expand_more</mat-icon>
       </summary>
       <app-filter-panel />
     </details>
 
-    <section class="results">
-      <nav mat-tab-nav-bar [tabPanel]="panel" aria-label="Results">
-        <a
-          mat-tab-link
-          [routerLink]="[]"
-          [queryParams]="store.tabParams('matches')"
-          [active]="!filtered"
-          >Matches ({{ store.counts().matches | number }})</a
-        >
-        <a
-          mat-tab-link
-          [routerLink]="[]"
-          [queryParams]="store.tabParams('filtered')"
-          [active]="filtered"
-          >Filtered out ({{ store.counts().filtered | number }})</a
-        >
-      </nav>
-      <mat-tab-nav-panel #panel class="list">
-        <span class="total" data-testid="vacancy-total"
-          >{{ store.total() | number }} vacancies</span
-        >
-        @if (store.page.isLoading()) {
-          <mat-progress-bar mode="indeterminate" aria-label="Loading vacancies" />
-        }
-        @if (store.page.error()) {
-          <app-state-panel [error]="true" text="Could not load vacancies. Is the API running?">
-            <button mat-flat-button (click)="store.page.reload()">Retry</button>
-          </app-state-panel>
-        } @else if (store.page.hasValue() && !store.items().length) {
-          <app-state-panel
-            [text]="filtered ? 'Nothing is filtered out.' : 'No vacancies match these filters.'"
-          >
-            <div class="row">
-              <button mat-stroked-button (click)="store.resetFilters()">Reset filters</button>
-              @if (!filtered) {
-                <a mat-button [routerLink]="[]" [queryParams]="store.tabParams('filtered')"
-                  >Open Filtered out</a
-                >
-              }
+    <section
+      class="vlist"
+      role="tabpanel"
+      [attr.aria-labelledby]="filtered ? 'tab-filtered' : 'tab-matches'"
+    >
+      <div class="small muted">
+        <span data-testid="vacancy-total">{{ store.total() | number }} vacancies</span>
+      </div>
+
+      @if (store.page.isLoading()) {
+        <div class="bar" role="progressbar" aria-label="Loading vacancies"><i></i></div>
+        @if (!store.items().length) {
+          @for (i of [1, 2]; track i) {
+            <div class="card" aria-hidden="true">
+              <div class="row skel-head">
+                <div class="skel round"></div>
+                <div class="skel-lines">
+                  <div class="skel" style="height: 18px; width: 60%"></div>
+                  <div class="skel" style="height: 14px; width: 40%"></div>
+                </div>
+              </div>
+              <div class="skel" style="height: 28px; width: 70%"></div>
             </div>
+          }
+        }
+      }
+      @if (store.page.error()) {
+        <app-state-panel
+          [error]="true"
+          text="Could not load vacancies."
+          detail="The API did not answer. Is the backend running?"
+        >
+          <button class="btn" type="button" (click)="store.page.reload()">Retry</button>
+        </app-state-panel>
+      } @else if (store.page.hasValue() && !store.items().length) {
+        @if (filtered) {
+          <app-state-panel icon="filter_alt_off" text="Nothing is filtered out." />
+        } @else {
+          <app-state-panel
+            text="No vacancies match these filters."
+            [detail]="
+              store.counts().filtered
+                ? (store.counts().filtered | number) +
+                  ' were filtered out by hard rules; see why on the Filtered out tab.'
+                : ''
+            "
+          >
+            <button class="btn-o" type="button" (click)="store.resetFilters()">
+              Reset filters
+            </button>
+            <a class="btn-tonal" [routerLink]="[]" [queryParams]="store.tabParams('filtered')"
+              >Open Filtered out</a
+            >
           </app-state-panel>
         }
+      }
 
-        @for (v of store.items(); track v.id) {
-          <app-vacancy-card [vacancy]="v" [filtered]="filtered" />
-        }
+      @for (v of store.items(); track v.id) {
+        <app-vacancy-card [vacancy]="v" [filtered]="filtered" />
+      }
 
-        @if (store.total()) {
-          <mat-paginator
-            [length]="store.total()"
-            [pageIndex]="(q.page ?? 1) - 1"
-            [pageSize]="q.page_size ?? 20"
-            [pageSizeOptions]="[10, 20, 50, 100]"
-            (page)="store.setPage($event.pageIndex + 1, $event.pageSize)"
-          />
-        }
-      </mat-tab-nav-panel>
+      @if (store.total() && store.items().length) {
+        <div class="pager small muted">
+          <span
+            >{{ first + 1 }}–{{ first + store.items().length }} of
+            {{ store.total() | number }}</span
+          >
+          <button
+            class="icon-btn"
+            type="button"
+            aria-label="Previous page"
+            [disabled]="first === 0"
+            (click)="store.setPage((q.page ?? 1) - 1)"
+          >
+            <mat-icon aria-hidden="true">chevron_left</mat-icon>
+          </button>
+          <button
+            class="icon-btn"
+            type="button"
+            aria-label="Next page"
+            [disabled]="first + size >= store.total()"
+            (click)="store.setPage((q.page ?? 1) + 1)"
+          >
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+        </div>
+      }
     </section>
   </div>
-</div>
+</main>

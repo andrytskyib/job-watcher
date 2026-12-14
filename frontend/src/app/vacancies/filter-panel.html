@@ -1,327 +1,307 @@
 @let f = q();
-<div class="actions">
-  <button mat-stroked-button (click)="store.resetFilters()">Reset filters</button>
-  <button mat-button (click)="store.clearFilters()">Clear all filters</button>
-  <button mat-flat-button (click)="store.saveToProfile()">Save to profile</button>
+<div class="head">
+  <strong>Filters</strong>
+  <span class="btns">
+    <button class="btn-t" type="button" (click)="store.resetFilters()">Reset filters</button>
+    <button class="btn-tonal" type="button" (click)="store.saveToProfile()">
+      <mat-icon aria-hidden="true">save</mat-icon>Save to profile
+    </button>
+  </span>
 </div>
-<p class="legend">
-  <app-kind /> a clear mismatch hides the vacancy; missing data never does.
-  <app-kind [soft]="true" /> only changes the score.
+<p class="legend small muted">
+  Changes apply at once and live in the URL. “Can hide” rules hide a vacancy only when it clearly
+  contradicts them; missing data never hides anything. “Score only” rules just change the score.
+  <button class="link" type="button" (click)="store.clearFilters()">Clear all filters</button>
 </p>
 
-<mat-accordion multi>
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header
-      ><mat-panel-title>Role &amp; keywords</mat-panel-title></mat-expansion-panel-header
-    >
-    <div class="fields">
-      <div>
-        <div class="row"><span id="cat-label">Categories</span><app-kind /></div>
-        <mat-chip-listbox
-          multiple
-          aria-labelledby="cat-label"
-          [value]="f.categories ?? []"
-          (change)="set({ categories: $event.value })"
-        >
-          @for (c of categories; track c) {
-            <mat-chip-option [value]="c">{{ c }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
-      </div>
-      <app-keywords label="Must have" [values]="f.must" (changed)="set({ must: $event })" />
-      <mat-radio-group
-        class="row"
-        aria-label="Must have mode"
-        [value]="f.must_mode ?? 'any'"
-        (change)="set({ must_mode: $event.value === 'all' ? 'all' : undefined })"
+<details open>
+  <summary>Role &amp; keywords <span class="hard" [title]="hardTip">can hide</span></summary>
+  <div class="body">
+    <app-check-chips
+      label="Categories"
+      [options]="categories"
+      [values]="f.categories"
+      (changed)="set({ categories: $any($event) })"
+    />
+    <app-keywords
+      label="Must have"
+      placeholder="Type a skill, Enter to add"
+      [values]="f.must"
+      (changed)="set({ must: $event })"
+    />
+    <div class="inline" role="radiogroup" aria-label="Must-have mode">
+      <label class="chk"
+        ><input
+          type="radio"
+          name="must-mode"
+          [checked]="f.must_mode !== 'all'"
+          (change)="set({ must_mode: undefined })"
+        />Any of them</label
       >
-        <mat-radio-button value="any">Any of them</mat-radio-button>
-        <mat-radio-button value="all">All of them</mat-radio-button>
-      </mat-radio-group>
-      <app-keywords
-        label="Nice to have"
-        [soft]="true"
-        [values]="f.nice"
-        (changed)="set({ nice: $event })"
-      />
-      <app-keywords
-        label="Exclude keywords (profile)"
-        [values]="f.exclude_kw"
-        (changed)="set({ exclude_kw: $event })"
+      <label class="chk"
+        ><input
+          type="radio"
+          name="must-mode"
+          [checked]="f.must_mode === 'all'"
+          (change)="set({ must_mode: 'all' })"
+        />All of them</label
+      >
+    </div>
+    <app-keywords
+      label="Nice to have"
+      note="(score only)"
+      [values]="f.nice"
+      (changed)="set({ nice: $event })"
+    />
+    <app-keywords
+      label="Exclude keywords (profile)"
+      [values]="f.exclude_kw"
+      (changed)="set({ exclude_kw: $event })"
+    />
+  </div>
+</details>
+
+<details open>
+  <summary>Work format &amp; location <span class="hard" [title]="hardTip">can hide</span></summary>
+  <div class="body">
+    <div class="inline">
+      @for (w of flags; track w.key) {
+        <label class="chk"
+          ><input
+            type="checkbox"
+            [checked]="flag(w.key)"
+            (change)="setFlag(w.key, $any($event.target).checked)"
+          />{{ w.label }}</label
+        >
+      }
+    </div>
+    <app-keywords
+      label="My locations"
+      placeholder="e.g. Kyiv, Enter to add"
+      [values]="f.locations"
+      (changed)="set({ locations: $event })"
+    />
+    <div class="field">
+      <label for="ctry">My country</label>
+      <input
+        id="ctry"
+        maxlength="200"
+        placeholder="e.g. Ukraine"
+        [value]="f.country ?? ''"
+        (change)="set({ country: text($any($event.target).value) })"
       />
     </div>
-  </mat-expansion-panel>
+  </div>
+</details>
 
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header>
-      <mat-panel-title>Work format &amp; location</mat-panel-title>
-    </mat-expansion-panel-header>
-    <div class="fields">
-      <div class="row">
-        @for (w of flags; track w.key) {
-          <mat-checkbox [checked]="flag(w.key)" (change)="setFlag(w.key, $event.checked)">
-            {{ w.label }}
-          </mat-checkbox>
-        }
-        <app-kind />
-      </div>
-      <app-keywords
-        label="My locations"
-        [values]="f.locations"
-        (changed)="set({ locations: $event })"
-      />
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>My country</mat-label>
-        <input
-          matInput
-          maxlength="200"
-          [value]="f.country ?? ''"
-          (change)="set({ country: text($any($event.target).value) })"
-        />
-        <app-kind matTextSuffix />
-      </mat-form-field>
-      <div class="row">
-        <mat-checkbox
-          [checked]="f.relocation === 'hide'"
-          (change)="set({ relocation: $event.checked ? 'hide' : undefined })"
-        >
-          Hide vacancies that require relocation
-        </mat-checkbox>
-        <app-kind />
-      </div>
-    </div>
-  </mat-expansion-panel>
+<details open>
+  <summary>Seniority &amp; employment <span class="hard" [title]="hardTip">can hide</span></summary>
+  <div class="body">
+    <app-check-chips
+      label="Seniority"
+      [options]="seniorities"
+      [values]="f.seniority"
+      (changed)="set({ seniority: $any($event) })"
+    />
+    <app-check-chips
+      label="Employment types"
+      [options]="employmentTypes"
+      [values]="f.employment_type"
+      (changed)="set({ employment_type: $any($event) })"
+    />
+  </div>
+</details>
 
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header>
-      <mat-panel-title>Seniority &amp; employment</mat-panel-title>
-    </mat-expansion-panel-header>
-    <div class="fields">
-      <div>
-        <div class="row"><span id="sen-label">Seniority</span><app-kind /></div>
-        <mat-chip-listbox
-          multiple
-          aria-labelledby="sen-label"
-          [value]="f.seniority ?? []"
-          (change)="set({ seniority: $event.value })"
-        >
-          @for (s of seniorities; track s) {
-            <mat-chip-option [value]="s">{{ s }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
-      </div>
-      <div>
-        <div class="row"><span id="emp-label">Employment type</span><app-kind /></div>
-        <mat-chip-listbox
-          multiple
-          aria-labelledby="emp-label"
-          [value]="f.employment_type ?? []"
-          (change)="set({ employment_type: $event.value })"
-        >
-          @for (t of employmentTypes; track t) {
-            <mat-chip-option [value]="t">{{ t }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
-      </div>
-    </div>
-  </mat-expansion-panel>
-
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header
-      ><mat-panel-title>Salary</mat-panel-title></mat-expansion-panel-header
+<details open>
+  <summary>
+    Salary
+    <span class="hard" title="Hides a vacancy that clearly contradicts it, once a salary is set"
+      >can hide when set</span
     >
-    <div class="fields">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Profile min salary ({{ f.currency ?? 'USD' }})</mat-label>
+  </summary>
+  <div class="body">
+    <div class="grid2">
+      <div class="field">
+        <label for="smin">Profile min salary ({{ f.currency ?? 'USD' }})</label>
         <input
-          matInput
+          id="smin"
           type="number"
           min="0"
           step="500"
           [value]="f.salary_min ?? ''"
           (change)="set({ salary_min: num($any($event.target).value) })"
         />
-        <app-kind matTextSuffix />
-      </mat-form-field>
-      <div class="pair">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Max</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0"
-            step="500"
-            [value]="f.salary_max ?? ''"
-            (change)="set({ salary_max: num($any($event.target).value) })"
-          />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Currency</mat-label>
-          <mat-select
-            [value]="f.currency ?? 'USD'"
-            (selectionChange)="set({ currency: $event.value })"
-          >
-            @for (c of currencies; track c) {
-              <mat-option [value]="c">{{ c }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Per</mat-label>
-          <mat-select
-            [value]="f.period ?? 'month'"
-            (selectionChange)="set({ period: $event.value })"
-          >
-            <mat-option value="hour">hour</mat-option>
-            <mat-option value="month">month</mat-option>
-            <mat-option value="year">year</mat-option>
-          </mat-select>
-        </mat-form-field>
       </div>
-    </div>
-  </mat-expansion-panel>
-
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header>
-      <mat-panel-title>English &amp; time zone</mat-panel-title>
-    </mat-expansion-panel-header>
-    <div class="fields">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>My English level</mat-label>
-        <mat-select [value]="f.english" (selectionChange)="set({ english: $event.value })">
-          <mat-option [value]="undefined">Not set</mat-option>
-          @for (e of english; track e) {
-            <mat-option [value]="e">{{ e }}</mat-option>
-          }
-        </mat-select>
-        <app-kind matTextSuffix />
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>My time zone (e.g. Europe/Kyiv)</mat-label>
+      <div class="field">
+        <label for="smax">Max (optional)</label>
         <input
-          matInput
-          maxlength="64"
-          [value]="f.tz ?? ''"
-          (change)="set({ tz: text($any($event.target).value) })"
+          id="smax"
+          type="number"
+          min="0"
+          step="500"
+          [value]="f.salary_max ?? ''"
+          (change)="set({ salary_max: num($any($event.target).value) })"
         />
-        <app-kind matTextSuffix />
-      </mat-form-field>
-      <div class="pair">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Work from (h)</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0"
-            max="24"
-            [value]="f.work_from ?? 9"
-            (change)="set({ work_from: num($any($event.target).value, 24) })"
-          />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Work to (h)</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0"
-            max="24"
-            [value]="f.work_to ?? 18"
-            (change)="set({ work_to: num($any($event.target).value, 24) })"
-          />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Min overlap (h)</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0"
-            max="24"
-            [value]="f.overlap ?? 4"
-            (change)="set({ overlap: num($any($event.target).value, 24) })"
-          />
-        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="cur">Currency</label>
+        <select id="cur" (change)="set({ currency: $any($event.target).value })">
+          <!-- [selected] per option: [value] on the select runs before @for adds the options. -->
+          @for (c of currencies; track c) {
+            <option [value]="c" [selected]="c === (f.currency ?? 'USD')">{{ c }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="per">Period</label>
+        <select
+          id="per"
+          [value]="f.period ?? 'month'"
+          (change)="set({ period: $any($event.target).value })"
+        >
+          <option value="month">month</option>
+          <option value="year">year</option>
+          <option value="hour">hour</option>
+        </select>
       </div>
     </div>
-  </mat-expansion-panel>
+  </div>
+</details>
 
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header>
-      <mat-panel-title>Companies &amp; domains</mat-panel-title>
-    </mat-expansion-panel-header>
-    <div class="fields">
-      <app-keywords
-        label="Company blacklist"
-        [values]="f.blacklist"
-        (changed)="set({ blacklist: $event })"
-      />
-      <app-keywords
-        label="Company whitelist"
-        [soft]="true"
-        [values]="f.whitelist"
-        (changed)="set({ whitelist: $event })"
-      />
-      <app-keywords
-        label="Excluded domains"
-        [values]="f.domains"
-        (changed)="set({ domains: $event })"
-      />
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Agencies</mat-label>
-        <mat-select [value]="f.agency ?? 'show'" (selectionChange)="set({ agency: $event.value })">
-          <mat-option value="show">Show</mat-option>
-          <mat-option value="penalize">Lower the score</mat-option>
-          <mat-option value="hide">Hide</mat-option>
-        </mat-select>
-        <app-kind matTextSuffix [soft]="f.agency !== 'hide'" />
-      </mat-form-field>
+<details [open]="open().english">
+  <summary>English &amp; time zone <span class="hard" [title]="hardTip">can hide</span></summary>
+  <div class="body">
+    <div class="field">
+      <label for="eng">My English level</label>
+      <select id="eng" (change)="set({ english: $any($event.target).value || undefined })">
+        <option value="" [selected]="!f.english">Not set</option>
+        @for (e of english; track e) {
+          <option [value]="e" [selected]="e === f.english">{{ e }}</option>
+        }
+      </select>
     </div>
-  </mat-expansion-panel>
+    <div class="field">
+      <label for="tz">Time zone</label>
+      <input
+        id="tz"
+        maxlength="64"
+        placeholder="e.g. Europe/Kyiv"
+        [value]="f.tz ?? ''"
+        (change)="set({ tz: text($any($event.target).value) })"
+      />
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label for="wf">Work from</label>
+        <input
+          id="wf"
+          type="number"
+          min="0"
+          max="24"
+          [value]="f.work_from ?? 9"
+          (change)="set({ work_from: num($any($event.target).value, 24) })"
+        />
+      </div>
+      <div class="field">
+        <label for="wt">Work to</label>
+        <input
+          id="wt"
+          type="number"
+          min="0"
+          max="24"
+          [value]="f.work_to ?? 18"
+          (change)="set({ work_to: num($any($event.target).value, 24) })"
+        />
+      </div>
+      <div class="field">
+        <label for="ov">Min overlap, h</label>
+        <input
+          id="ov"
+          type="number"
+          min="0"
+          max="24"
+          [value]="f.overlap ?? 4"
+          (change)="set({ overlap: num($any($event.target).value, 24) })"
+        />
+      </div>
+    </div>
+  </div>
+</details>
 
-  <mat-expansion-panel expanded>
-    <mat-expansion-panel-header>
-      <mat-panel-title>Freshness &amp; view</mat-panel-title>
-    </mat-expansion-panel-header>
-    <div class="fields">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Published</mat-label>
-        <mat-select [value]="f.days" (selectionChange)="set({ days: $event.value })">
-          <mat-option [value]="undefined">Any time</mat-option>
-          @for (p of periods; track p.days) {
-            <mat-option [value]="p.days">{{ p.label }}</mat-option>
-          }
-        </mat-select>
-        <app-kind matTextSuffix />
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Sources</mat-label>
-        <mat-select
-          multiple
-          [value]="f.sources ?? []"
-          (selectionChange)="set({ sources: $event.value })"
-        >
-          @for (s of sources; track s) {
-            <mat-option [value]="s">{{ s }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Status</mat-label>
-        <mat-select
-          multiple
-          [value]="f.status ?? []"
-          (selectionChange)="set({ status: $event.value })"
-        >
-          @for (s of statuses; track s) {
-            <mat-option [value]="s">{{ s }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-slide-toggle
-        [checked]="!!f.show_duplicates"
-        (change)="set({ show_duplicates: $event.checked || undefined })"
+<details [open]="open().companies">
+  <summary>Companies &amp; domains <span class="hard" [title]="hardTip">can hide</span></summary>
+  <div class="body">
+    <app-keywords
+      label="Company blacklist"
+      [values]="f.blacklist"
+      (changed)="set({ blacklist: $event })"
+    />
+    <app-keywords
+      label="Company whitelist"
+      note="(score only · boost)"
+      [values]="f.whitelist"
+      (changed)="set({ whitelist: $event })"
+    />
+    <app-keywords
+      label="Excluded domains"
+      placeholder="e.g. gambling, Enter to add"
+      [values]="f.domains"
+      (changed)="set({ domains: $event })"
+    />
+    <div class="field">
+      <label for="ag">Agencies</label>
+      <select
+        id="ag"
+        [value]="f.agency ?? 'show'"
+        (change)="set({ agency: $any($event.target).value })"
       >
-        Show duplicates separately
-      </mat-slide-toggle>
+        <option value="show">Show</option>
+        <option value="penalize">Penalize</option>
+        <option value="hide">Hide</option>
+      </select>
     </div>
-  </mat-expansion-panel>
-</mat-accordion>
+    <label class="chk"
+      ><input
+        type="checkbox"
+        [checked]="f.relocation === 'hide'"
+        (change)="set({ relocation: $any($event.target).checked ? 'hide' : undefined })"
+      />Hide vacancies that require relocation</label
+    >
+  </div>
+</details>
+
+<details [open]="open().freshness">
+  <summary>Freshness &amp; view</summary>
+  <div class="body">
+    <div class="field">
+      <label for="age">Max age, days</label>
+      <input
+        id="age"
+        type="number"
+        min="1"
+        max="3650"
+        [value]="f.days ?? ''"
+        (change)="set({ days: num($any($event.target).value, 3650) || undefined })"
+      />
+    </div>
+    <app-check-chips
+      label="Sources"
+      [options]="sources"
+      [values]="f.sources"
+      (changed)="set({ sources: $any($event) })"
+    />
+    <app-check-chips
+      label="Status"
+      [options]="statuses"
+      [values]="f.status"
+      (changed)="set({ status: $any($event) })"
+    />
+    <label class="chk"
+      ><input
+        type="checkbox"
+        [checked]="!!f.show_duplicates"
+        (change)="set({ show_duplicates: $any($event.target).checked || undefined })"
+      />Show duplicates separately</label
+    >
+  </div>
+</details>

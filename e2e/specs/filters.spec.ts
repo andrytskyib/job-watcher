@@ -70,6 +70,7 @@ test.describe('filters @filters', () => {
     await vacancies.goto();
     await vacancies.filters.open();
     await page.getByLabel('Exclude keywords (profile)').fill('gambling');
+    await vacancies.filters.openSection('Companies');
     await page.getByLabel('Company blacklist').fill('Shady Outsourcing');
     await page.getByLabel('Company blacklist').press('Enter');
     await expect(vacancies.card('Lucky Spin').root).toHaveCount(0);
@@ -93,16 +94,20 @@ test.describe('filters @filters', () => {
   test('filters persist in the URL and survive a reload', async ({ page, vacancies }) => {
     await vacancies.goto();
     await vacancies.filters.searchFor('Remote');
+    const narrowed = page.waitForResponse(
+      (r) => r.url().includes('/api/vacancies?') && r.url().includes('sources=djinni'),
+    );
     await vacancies.filters.pick(vacancies.filters.sources, 'djinni');
+    await narrowed;
     await expect(page).toHaveURL(/[?&]q=Remote/);
     await expect(page).toHaveURL(/[?&]sources=djinni/);
+    await expect(vacancies.total).not.toHaveText(`${BASE.visibleTotal} vacancies`);
     const total = await vacancies.total.textContent();
-    expect(total).not.toBe(`${BASE.visibleTotal} vacancies`);
 
     await vacancies.reload();
     await vacancies.filters.open();
     await expect(vacancies.filters.search).toHaveValue('Remote');
-    await expect(vacancies.filters.sources).toContainText('djinni');
+    await expect(vacancies.filters.sources.getByRole('checkbox', { name: 'djinni' })).toBeChecked();
     await expect(vacancies.total).toHaveText(total!);
   });
 

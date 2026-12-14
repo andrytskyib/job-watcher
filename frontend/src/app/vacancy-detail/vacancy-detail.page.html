@@ -1,179 +1,219 @@
-<div class="page" data-testid="vacancy-detail">
-  <a mat-button routerLink="/vacancies" [queryParams]="store.listParams()" class="back">
-    <mat-icon>arrow_back</mat-icon> Back to vacancies
-  </a>
+<main class="main" data-testid="vacancy-detail">
+  <a class="btn-t back" routerLink="/vacancies" [queryParams]="store.listParams()"
+    ><mat-icon aria-hidden="true">arrow_back</mat-icon>Back to vacancies</a
+  >
 
   @if (store.vacancy.isLoading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the vacancy" />
+    <div class="bar" role="progressbar" aria-label="Loading vacancy"><i></i></div>
+    <div class="skel" style="height: 32px; width: 50%"></div>
+    <div class="skel" style="height: 18px; width: 30%"></div>
+    <div class="skel" style="height: 260px"></div>
   }
   @if (store.notFound()) {
-    <app-state-panel icon="search_off" text="Vacancy not found">
-      <a mat-stroked-button routerLink="/vacancies">Back to vacancies</a>
+    <app-state-panel
+      icon="inventory_2"
+      text="Vacancy not found."
+      detail="It is not in the database (wrong id or purged)."
+    >
+      <a class="btn-o" routerLink="/vacancies">Back to vacancies</a>
     </app-state-panel>
   } @else if (store.vacancy.error()) {
-    <app-state-panel [error]="true" text="Could not load the vacancy. Is the API running?">
-      <button mat-flat-button (click)="store.vacancy.reload()">Retry</button>
+    <app-state-panel
+      [error]="true"
+      text="Could not load this vacancy."
+      detail="It may have been removed, or the API is down."
+    >
+      <button class="btn" type="button" (click)="store.vacancy.reload()">Retry</button>
     </app-state-panel>
   } @else if (store.vacancy.value(); as v) {
     @let d = v.decision;
-    <div class="layout">
-      <article class="main">
-        <header class="head">
-          @if (d.visible) {
-            <div
-              class="score"
-              role="img"
-              [class]="scoreBand(d.score)"
-              [attr.aria-label]="'Score ' + d.score"
-            >
-              <strong>{{ d.score }}</strong><small>SCORE</small>
-            </div>
-          } @else {
-            <div class="score hidden" role="img" aria-label="Hidden by the filters">
-              <strong>—</strong><small>HIDDEN</small>
-            </div>
-          }
-          <div>
-            <h2>{{ v.title }}</h2>
-            <a
-              mat-flat-button
-              class="open"
-              data-testid="open-original"
-              [href]="v.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              [attr.aria-label]="'Open original on ' + v.source + ' (new tab)'"
-              >Open original on {{ v.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
-            >
-            <p class="meta">
-              <span>{{ v.company }}</span>
-              @if (v.location) {
-                <span>{{ v.location }}</span>
-              }
-              @if (v.work_format) {
-                <span>{{ v.work_format }}</span>
-              }
-              @if (salary(v); as s) {
-                <strong>{{ s }}</strong>
-              }
-              @if (v.seniority) {
-                <span>{{ v.seniority }}</span>
-              }
-              @if (v.employment_type) {
-                <span>{{ v.employment_type }}</span>
-              }
-              <span>{{ v.published_at ?? v.first_seen_at | date: 'mediumDate' }}</span>
-            </p>
+    <div class="page-h top">
+      <div class="title">
+        @if (d.visible) {
+          <div
+            role="img"
+            [class]="'score ' + scoreBand(d.score)"
+            [attr.aria-label]="'Score ' + d.score + ' of 100'"
+          >
+            <span>{{ d.score }}</span><small>SCORE</small>
           </div>
-        </header>
+        } @else {
+          <div class="score s-lo" role="img" aria-label="Hidden by a hard filter">
+            <span>—</span><small>HIDDEN</small>
+          </div>
+        }
+        <div class="grow">
+          <h1>{{ v.title }}</h1>
+          <div class="meta">
+            <span><mat-icon aria-hidden="true">apartment</mat-icon>{{ v.company }}</span>
+            <span
+              ><mat-icon aria-hidden="true">location_on</mat-icon
+              >{{ v.location ?? 'Not stated' }}</span
+            >
+            <span
+              ><mat-icon aria-hidden="true">{{ formatIcon(v.work_format) }}</mat-icon
+              >{{ v.work_format ? cap(v.work_format) : 'Not stated' }}</span
+            >
+            <span
+              ><mat-icon aria-hidden="true">payments</mat-icon>{{ salary(v) ?? 'Not stated' }}</span
+            >
+            @if (v.seniority || v.employment_type) {
+              <span
+                ><mat-icon aria-hidden="true">badge</mat-icon
+                >{{ [v.seniority, v.employment_type] | join }}</span
+              >
+            }
+            <span
+              ><mat-icon aria-hidden="true">schedule</mat-icon>
+              @if (v.published_at) {
+                published {{ ago(v.published_at) }} ·
+              }
+              first seen {{ ago(v.first_seen_at) }}</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="head-side">
+        <!-- Kept on request: one prominent way to the original posting. -->
+        <a
+          class="btn-o"
+          data-testid="open-original"
+          [href]="v.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          [attr.aria-label]="'Open original on ' + sourceName(v.source) + ' (new tab)'"
+          >Open original on {{ sourceName(v.source)
+          }}<mat-icon aria-hidden="true">open_in_new</mat-icon></a
+        >
+        <div class="field status">
+          <label for="status">Status</label>
+          <select id="status" (change)="store.update({ status: $any($event.target).value })">
+            <!-- [selected] per option: [value] on the select runs before @for adds the options. -->
+            @for (s of statuses; track s) {
+              <option [value]="s" [selected]="s === v.status">{{ s }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
 
-        <mat-card appearance="outlined" class="why">
-          <h3>Why it is {{ d.visible ? 'shown' : 'hidden' }}</h3>
-          <p class="verdict">
+    <div class="dl">
+      <div class="dl-main">
+        <section class="card" aria-labelledby="trace-h">
+          <div class="row between">
+            <h2 id="trace-h">Why it is {{ d.visible ? 'shown' : 'hidden' }}</h2>
             @if (d.visible) {
-              <span class="pill ok"><mat-icon>visibility</mat-icon>visible</span>
+              <span class="chip ok"
+                ><mat-icon aria-hidden="true">visibility</mat-icon>Visible · no hard MISMATCH</span
+              >
             } @else {
-              <span class="pill mismatch"><mat-icon>block</mat-icon>hidden by the filters</span>
+              <span class="chip miss"
+                ><mat-icon aria-hidden="true">visibility_off</mat-icon>Hidden · hard MISMATCH on
+                {{ hiddenBy(d.results) }}</span
+              >
             }
-            <span>Profile: {{ d.profile ?? 'none' }}</span>
+          </div>
+          <p class="small muted line">
+            {{ d.profile ? 'Profile “' + d.profile + '”' : 'No profile' }}
             @if (store.unsaved()) {
-              <span class="pill unverified">unsaved changes</span>
+              <span class="chip unv">unsaved changes</span>
             }
-            <span class="muted">evaluated {{ d.evaluated_at | date: 'medium' }}</span>
+            , evaluated {{ ago(d.evaluated_at) }}. Filters you did not configure are skipped and not
+            listed.
           </p>
           @if (d.results.length) {
-            <table mat-table [dataSource]="d.results" class="trace">
-              <ng-container matColumnDef="filter">
-                <th mat-header-cell *matHeaderCellDef>Filter</th>
-                <td mat-cell *matCellDef="let r">{{ label(r.filter) }}</td>
-              </ng-container>
-              <ng-container matColumnDef="verdict">
-                <th mat-header-cell *matHeaderCellDef>Verdict</th>
-                <td mat-cell *matCellDef="let r">
-                  <span class="pill" [class]="verdictClass[r.verdict]">
-                    <mat-icon>{{ verdictIcon[r.verdict] }}</mat-icon>{{ r.verdict }}
-                  </span>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="effect">
-                <th mat-header-cell *matHeaderCellDef>Effect</th>
-                <td mat-cell *matCellDef="let r">{{ r.hard ? 'can hide' : 'score only' }}</td>
-              </ng-container>
-              <ng-container matColumnDef="reason">
-                <th mat-header-cell *matHeaderCellDef>Reason</th>
-                <td mat-cell *matCellDef="let r">{{ r.reason }}</td>
-              </ng-container>
-              <tr mat-header-row *matHeaderRowDef="columns"></tr>
-              <tr mat-row *matRowDef="let row; columns: columns"></tr>
-            </table>
+            <div class="scroll">
+              <table class="t">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 22%">Filter</th>
+                    <th scope="col" style="width: 16%">Verdict</th>
+                    <th scope="col" style="width: 12%">Effect</th>
+                    <th scope="col" style="width: 50%">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of d.results; track r.filter) {
+                    <tr>
+                      <th scope="row">{{ r.filter }}</th>
+                      <td>
+                        <span [class]="'chip ' + verdictClass[r.verdict]">{{ r.verdict }}</span>
+                      </td>
+                      <td>{{ r.hard ? 'can hide' : 'score only' }}</td>
+                      <td>{{ r.reason }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           } @else {
-            <p class="muted">No filters are configured, so nothing can hide it.</p>
+            <p class="muted none">No filters are configured, so nothing can hide it.</p>
           }
-        </mat-card>
+        </section>
 
-        <h3>Description</h3>
-        <!-- Text only: vacancy text is never rendered as HTML (ADR 0006). -->
-        <div class="description" data-testid="vacancy-description">{{ v.description }}</div>
-        @if (v.tags.length) {
-          <p class="tags">
-            @for (t of v.tags; track t) {
-              <span class="pill">{{ t }}</span>
-            }
-          </p>
-        }
-      </article>
-
-      <aside class="side">
-        <mat-card appearance="outlined">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Status</mat-label>
-            <mat-select
-              [value]="v.status"
-              (selectionChange)="store.update({ status: $event.value })"
-            >
-              @for (s of statuses; track s) {
-                <mat-option [value]="s">{{ s }}</mat-option>
+        <section class="card" aria-labelledby="desc-h">
+          <h2 id="desc-h">Description</h2>
+          <!-- Text only: vacancy text is never rendered as HTML (ADR 0006). -->
+          <p class="desc" data-testid="vacancy-description">{{ v.description }}</p>
+          @if (v.tags.length) {
+            <div class="chips">
+              @for (t of v.tags; track t) {
+                <span class="chip">{{ t }}</span>
               }
-            </mat-select>
-          </mat-form-field>
-          <div class="actions">
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="dl-side" aria-label="Actions and notes">
+        <section class="card">
+          <h2 class="side-h">Actions</h2>
+          <div class="row">
             @for (a of actions; track a.status) {
               <button
-                mat-stroked-button
+                type="button"
+                [class]="actionCls[a.status]"
                 [attr.aria-pressed]="v.status === a.status"
                 (click)="store.update({ status: a.status })"
               >
-                <mat-icon>{{ v.status === a.status ? a.on : a.icon }}</mat-icon>{{ a.label }}
+                <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon>{{ a.label }}
               </button>
             }
           </div>
-        </mat-card>
-
-        <mat-card appearance="outlined">
-          <h3>Posted on</h3>
-          <div class="links">
-            @for (x of sources(v); track x.id) {
-              <a
-                mat-stroked-button
-                data-testid="source-link"
-                [href]="x.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                [attr.aria-label]="'Open on ' + x.source + ' (new tab)'"
-                >{{ x.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
-              >
-            }
+        </section>
+        <section class="card">
+          <h2 class="side-h">Posted on</h2>
+          @for (x of sources(v); track x.id) {
+            <a
+              class="btn-t link"
+              data-testid="source-link"
+              [href]="x.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.aria-label]="'Open on ' + sourceName(x.source) + ' (new tab)'"
+              >{{ sourceName(x.source) }}<mat-icon aria-hidden="true">open_in_new</mat-icon></a
+            >
+          }
+          @if (v.duplicates.length) {
+            <p class="small muted line">
+              Merged as one job: same company and title on each source.
+            </p>
+          }
+        </section>
+        <section class="card">
+          <div class="field">
+            <label for="notes">Notes</label>
+            <textarea id="notes" #notes rows="6" [value]="v.notes"></textarea>
           </div>
-        </mat-card>
-
-        <mat-card appearance="outlined">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Notes</mat-label>
-            <textarea matInput #notes rows="5" [value]="v.notes"></textarea>
-          </mat-form-field>
-          <button mat-flat-button (click)="store.update({ notes: notes.value })">Save notes</button>
-        </mat-card>
+          <button
+            class="btn-tonal save"
+            type="button"
+            (click)="store.update({ notes: notes.value })"
+          >
+            Save notes
+          </button>
+        </section>
       </aside>
     </div>
   }
-</div>
+</main>
