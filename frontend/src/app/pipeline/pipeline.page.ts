@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Vacancy } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
-import { scoreBand } from '../vacancies/vacancy-card';
+import { scoreBand, sourceName } from '../vacancies/vacancy-card';
 import { COLUMNS, Column, PipelineStore } from './pipeline.store';
 
 /**
@@ -87,7 +87,7 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
                           >
                         }
                       </div>
-                      <span class="small muted">{{ v.company }} · {{ v.source }}</span>
+                      <span class="small muted">{{ v.company }} · {{ sourceName(v.source) }}</span>
                       <div class="acts">
                         <button
                           class="icon-btn"
@@ -180,7 +180,7 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
       gap: 6px;
     }
     .kc.grabbed {
-      outline: 2px solid var(--primary);
+      box-shadow: 0 0 0 2px var(--primary);
     }
     .top {
       display: flex;
@@ -229,6 +229,7 @@ export class PipelinePage {
   private injector = inject(Injector);
   protected readonly cols = COLUMNS;
   protected readonly scoreBand = scoreBand;
+  protected readonly sourceName = sourceName;
   /** The card picked up with the keyboard and the column it is over. */
   protected readonly grab = signal<{ id: number; col: number } | null>(null);
 
@@ -244,10 +245,10 @@ export class PipelinePage {
       e.preventDefault();
       if (!g) {
         this.grab.set({ id: v.id, col });
-        this.store.live.set(`Picked up ${v.title}. ← → to move, Space to drop, Esc to cancel.`);
+        this.store.announce(`Picked up ${v.title}. ← → to move, Space to drop, Esc to cancel.`);
       } else {
         this.grab.set(null);
-        if (g.col === col) this.store.live.set(`${v.title} dropped back in ${COLUMNS[col]}`);
+        if (g.col === col) this.store.announce(`${v.title} dropped back in ${COLUMNS[col]}`);
         else this.moveTo(v, g.col);
       }
     } else if (g && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -257,7 +258,11 @@ export class PipelinePage {
         Math.max(0, g.col + (e.key === 'ArrowLeft' ? -1 : 1)),
       );
       this.grab.set({ ...g, col: to });
-      this.store.live.set(`Over ${COLUMNS[to]}`);
+      this.store.announce(
+        to === g.col
+          ? `Already over ${COLUMNS[to]}, the ${to ? 'last' : 'first'} column`
+          : `Over ${COLUMNS[to]}`,
+      );
     } else if (g && e.key === 'Escape') {
       this.cancel(v, col);
     }
@@ -270,7 +275,7 @@ export class PipelinePage {
 
   protected cancel(v: Vacancy, col: number): void {
     this.grab.set(null);
-    this.store.live.set(`Move cancelled; ${v.title} stays in ${COLUMNS[col]}`);
+    this.store.announce(`Move cancelled; ${v.title} stays in ${COLUMNS[col]}`);
   }
 
   /** The card is rebuilt in its new column: focus follows it there. */

@@ -69,6 +69,7 @@ describe('PipelinePage', () => {
     expect(el.querySelector('section[aria-labelledby="col-interview"]')!.textContent).toContain(
       'Drop a card here',
     );
+    expect(col('saved').textContent).toContain('Acme · DOU');
     expect(el.querySelector('.score.s-hi')!.getAttribute('aria-label')).toBe('Score 85 of 100');
   });
 
@@ -100,7 +101,14 @@ describe('PipelinePage', () => {
     press(card(), ' ');
     await settle();
     expect(live()).toContain('Picked up V1');
-    press(card(), 'ArrowLeft'); // already first: stays
+    press(card(), 'ArrowLeft'); // already first: stays, and says so
+    await settle();
+    expect(live()).toBe('Already over saved, the first column');
+    const raw = () => el.querySelector('[role="status"]')!.textContent;
+    const before = raw();
+    press(card(), 'ArrowLeft'); // the same message again still changes the text
+    await settle();
+    expect(raw()).not.toBe(before);
     press(card(), 'ArrowRight');
     press(card(), 'ArrowRight');
     await settle();

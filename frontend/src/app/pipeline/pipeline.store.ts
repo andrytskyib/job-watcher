@@ -27,15 +27,20 @@ export class PipelineStore {
   /** Text of the `role="status"` live region. */
   readonly live = signal('');
 
+  /** Screen readers skip an unchanged status text: alternate a trailing no-break space. */
+  announce(msg: string): void {
+    this.live.update((prev) => (prev.endsWith('\u00a0') ? msg : msg + '\u00a0'));
+  }
+
   async move(v: Vacancy, to: Status): Promise<void> {
     if (v.status === to) return;
     this.setStatus(v.id, to);
-    this.live.set(`${v.title} moved to ${to}`);
+    this.announce(`${v.title} moved to ${to}`);
     try {
       await firstValueFrom(this.api.updateVacancy(v.id, { status: to }));
     } catch {
       // The server is the truth: a local rollback can't know what a later move of the card did.
-      this.live.set(`Could not save the move of ${v.title}; reloading the board`);
+      this.announce(`Could not save the move of ${v.title}; reloading the board`);
       this.board.reload();
     }
   }
