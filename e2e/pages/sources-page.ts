@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 
-// TODO(sources page): placeholder until /sources exists.
 export class SourcesPage {
   readonly runAll: Locator;
 

@@ -54,11 +54,7 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
-    // TODO(sources page): enable once /sources exists.
-    test.fixme(`sources page has no serious violations (${theme}) @a11y`, async ({
-      page,
-      sources,
-    }) => {
+    test(`sources page has no serious violations (${theme}) @a11y`, async ({ page, sources }) => {
       await setTheme(page, theme);
       await sources.goto();
       expect(await seriousViolations(page)).toEqual([]);

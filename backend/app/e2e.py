@@ -3,6 +3,8 @@
 - Per-worker SQLite DB chosen by the `x-e2e-worker` header (missing = worker "0").
 - /__test__/reset, /__test__/seed, /__test__/clock, /__test__/fake-source.
 - /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
+  Runs fetch them as /__fake_sources__/w<worker>/<path> through a fetcher of their own worker,
+  and the run lock is per worker: parallel workers never see each other's failures or runs.
 - Optional SPA serving of the Angular build (settings.frontend_dist), same origin as the API.
 
 The scheduler is OFF in e2e mode (main.py's lifespan skips it): tests trigger runs explicitly.
@@ -11,6 +13,7 @@ The scheduler is OFF in e2e mode (main.py's lifespan skips it): tests trigger ru
 import json
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,11 +27,15 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import models
+from app.api.runs import get_fetcher
 from app.config import settings
 from app.db import get_db, make_engine
+from app.fetchers import PoliteFetcher
 from app.models import Base, Source, Vacancy
 from app.services import decision_cache, scheduler
 from app.services.dedupe import dedupe_key
+from app.services.scheduler import RunInProgress
+from app.sources_config import load_sources
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "e2e" / "fixtures"
@@ -37,13 +44,16 @@ DB_DIR = Path(__file__).resolve().parents[1] / ".e2e"
 _LOCAL_CLIENTS = {"127.0.0.1", "::1", "testclient"}  # testclient = Starlette TestClient
 _WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker DB files
 _NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_FAKE = "/__fake_sources__/"
+_FAKE_PATH_RE = re.compile(r"w(\d{1,2})/(.+)")  # w<worker>/<path>, as _WorkerFetcher asks
 _DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at")
 
 _worker: ContextVar[str] = ContextVar("e2e_worker", default="0")
 _engines: dict[str, Engine] = {}
 _clocks: dict[str, datetime] = {}
-# ponytail: global, not per worker (the backend fetches fake sources without the worker header).
-_failing: dict[str, int] = {}
+_failing: dict[tuple[str, str], int] = {}  # (worker, fake source path) -> HTTP status
+_fetchers: dict[str, PoliteFetcher] = {}  # per worker, so response caches never cross workers
+_running: set[str] = set()  # workers with a run going
 
 
 def _naive_utc(dt: datetime) -> datetime:
@@ -55,6 +65,30 @@ def _now() -> datetime | None:
     if w in _clocks:
         return _clocks[w]
     return _naive_utc(settings.fake_now) if settings.fake_now else None
+
+
+class _WorkerFetcher:
+    """The run's fetcher. A fake-source request carries no worker header, so the worker goes
+    into its path; each worker has its own PoliteFetcher (cache, robots, delays)."""
+
+    async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
+        w = _worker.get()
+        if w not in _fetchers:
+            _fetchers[w] = PoliteFetcher.from_config(load_sources())
+        return await _fetchers[w].get_text(url.replace(_FAKE, f"{_FAKE}w{w}/", 1), params)
+
+
+@contextmanager
+def _exclusive_per_worker() -> Iterator[None]:
+    """scheduler.exclusive, per worker: one worker's run never answers 409 to another."""
+    w = _worker.get()
+    if w in _running:
+        raise RunInProgress
+    _running.add(w)
+    try:
+        yield
+    finally:
+        _running.discard(w)
 
 
 def _engine() -> Engine:
@@ -145,21 +179,24 @@ def _inside(base: Path, rel: str) -> Path:
 def mount_e2e(app: FastAPI) -> None:
     app.add_middleware(_WorkerMiddleware)
     app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_fetcher] = _WorkerFetcher
+    setattr(scheduler, "exclusive", _exclusive_per_worker)  # noqa: B010 (module function)
     models.fake_now = _now
 
     @app.post("/__test__/reset", status_code=204)
     async def reset() -> None:
-        # The shared fetcher's response cache would keep serving a fake source set to fail.
-        await scheduler.close_shared_fetcher()
+        w = _worker.get()
+        # This worker's response cache would keep serving a fake source set to fail.
+        if (f := _fetchers.pop(w, None)) is not None:
+            await f.aclose()
         Base.metadata.drop_all(_engine())
         Base.metadata.create_all(_engine())
-        _clocks.pop(_worker.get(), None)
+        _clocks.pop(w, None)
         # Same DB file, same ids, frozen clock: cached decisions would describe old rows.
         decision_cache.clear()
-        # ponytail: fake-source failures are global (scrapers fetch without the worker
-        # header); reset clears them so a crashed test can't poison later ones. Per-worker
-        # fake sources come with the pipeline (sources.spec stays serial until then).
-        _failing.clear()
+        # A crashed test can't poison this worker's later ones.
+        for key in [k for k in _failing if k[0] == w]:
+            del _failing[key]
 
     @app.post("/__test__/seed")
     def seed(body: SeedIn) -> dict[str, int]:
@@ -186,15 +223,19 @@ def mount_e2e(app: FastAPI) -> None:
 
     @app.post("/__test__/fake-source", status_code=204)
     def fake_source(body: FakeSourceIn) -> None:
+        key = (_worker.get(), body.path.strip("/"))
         if body.status == 200:
-            _failing.pop(body.path.strip("/"), None)
+            _failing.pop(key, None)
         else:
-            _failing[body.path.strip("/")] = body.status
+            _failing[key] = body.status
 
     @app.get("/__fake_sources__/{path:path}")
     def fake_sources(path: str) -> Response:
-        if path in _failing:
-            return Response("fake failure", _failing[path])
+        m = _FAKE_PATH_RE.fullmatch(path)
+        key = (m[1], m[2]) if m else (_worker.get(), path)  # a plain path: the header's worker
+        path = key[1]
+        if key in _failing:
+            return Response("fake failure", _failing[key])
         return FileResponse(_inside(FIXTURES / "sources", path))
 
     if settings.frontend_dist:

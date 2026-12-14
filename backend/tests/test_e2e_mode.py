@@ -28,6 +28,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(e2e, "_engines", {})
     monkeypatch.setattr(e2e, "_clocks", {})
     monkeypatch.setattr(models, "fake_now", None)
+    for name in ("_failing", "_fetchers"):
+        monkeypatch.setattr(e2e, name, {})
+    monkeypatch.setattr(e2e, "_running", set())
+    monkeypatch.setattr(scheduler, "exclusive", scheduler.exclusive)  # mount_e2e swaps it
     app = FastAPI()
     app.include_router(vacancies.router)
     e2e.mount_e2e(app)
@@ -139,10 +143,72 @@ def test_test_routes_are_loopback_only(client):
     assert remote.post("/__test__/reset").status_code == 403
 
 
-def test_reset_drops_the_shared_fetcher(client: TestClient, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(scheduler, "_fetcher", None)
-    first = scheduler.shared_fetcher()
-    assert client.post("/__test__/reset").status_code == 204
-    assert scheduler._fetcher is None  # its response cache is gone with it
-    assert scheduler.shared_fetcher() is not first
-    asyncio.run(scheduler.close_shared_fetcher())
+class _StubFetcher:
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+        self.closed = False
+
+    async def get_text(self, url: str, params=None) -> str:
+        self.urls.append(url)
+        return "ok"
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+def test_fake_source_failures_are_per_worker(client: TestClient):
+    w1 = {"x-e2e-worker": "1"}
+    client.post("/__test__/fake-source", headers=w1, json={"path": "dou/feed.xml", "status": 500})
+    assert client.get("/__fake_sources__/w1/dou/feed.xml").status_code == 500
+    assert client.get("/__fake_sources__/dou/feed.xml", headers=w1).status_code == 500
+    assert client.get("/__fake_sources__/w0/dou/feed.xml").status_code == 200
+    assert client.post("/__test__/reset").status_code == 204  # worker 0's reset
+    assert client.get("/__fake_sources__/w1/dou/feed.xml").status_code == 500
+    client.post("/__test__/reset", headers=w1)
+    assert client.get("/__fake_sources__/w1/dou/feed.xml").status_code == 200
+
+
+def test_runs_fetch_through_their_worker(client: TestClient):
+    stubs = {"1": _StubFetcher(), "2": _StubFetcher()}
+    e2e._fetchers.update(stubs)
+    for w in stubs:
+        token = e2e._worker.set(w)
+        try:
+            asyncio.run(e2e._WorkerFetcher().get_text("http://h:1/__fake_sources__/dou/feed.xml"))
+        finally:
+            e2e._worker.reset(token)
+    assert stubs["1"].urls == ["http://h:1/__fake_sources__/w1/dou/feed.xml"]
+    assert stubs["2"].urls == ["http://h:1/__fake_sources__/w2/dou/feed.xml"]
+    client.post("/__test__/reset", headers={"x-e2e-worker": "1"})
+    assert (stubs["1"].closed, stubs["2"].closed) == (True, False)
+    assert set(e2e._fetchers) == {"2"}
+
+
+def test_a_worker_builds_its_own_fetcher(client: TestClient):
+    token = e2e._worker.set("4")
+    try:
+        f = e2e._WorkerFetcher()
+        with pytest.raises(ValueError):  # reaches a real PoliteFetcher, no network needed
+            asyncio.run(f.get_text("ftp://h/__fake_sources__/x"))
+    finally:
+        e2e._worker.reset(token)
+    assert isinstance(e2e._fetchers.pop("4"), e2e.PoliteFetcher)
+
+
+def test_run_lock_is_per_worker(client: TestClient):
+    assert scheduler.exclusive is e2e._exclusive_per_worker
+    t1 = e2e._worker.set("1")
+    try:
+        with scheduler.exclusive():
+            with pytest.raises(scheduler.RunInProgress):
+                with scheduler.exclusive():
+                    pass
+            t2 = e2e._worker.set("2")
+            try:
+                with scheduler.exclusive():
+                    assert e2e._running == {"1", "2"}
+            finally:
+                e2e._worker.reset(t2)
+    finally:
+        e2e._worker.reset(t1)
+    assert e2e._running == set()

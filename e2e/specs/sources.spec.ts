@@ -4,13 +4,12 @@ import { expect, test } from '../fixtures/test-fixtures';
  * Sources are fetched from the backend's fake source server (config/sources.e2e.yaml →
  * /__fake_sources__/ → e2e/fixtures/sources/).
  */
-// TODO(sources page + pipeline/scrapers): /sources with Run now / Run all, status, enable toggle.
 test.describe('sources', () => {
-  // Fake-source failures are global in the backend: keep these serial until per-worker
-  // fake sources exist (TODO(pipeline)).
+  // Fake-source failures, fetchers and the run lock are per worker (backend/app/e2e.py); serial
+  // keeps one page's runs in order.
   test.describe.configure({ mode: 'serial' });
 
-  test.fixme('Run now on a fake-server source adds vacancies and shows success', async ({
+  test('Run now on a fake-server source adds vacancies and shows success', async ({
     sources,
     vacancies,
   }) => {
@@ -21,10 +20,7 @@ test.describe('sources', () => {
     await expect(vacancies.total).not.toHaveText('0 vacancies');
   });
 
-  test.fixme('a failing source (500) shows an error, others still run', async ({
-    api,
-    sources,
-  }) => {
+  test('a failing source (500) shows an error, others still run', async ({ api, sources }) => {
     await api.failSource('dou/feed.xml', 500);
     try {
       await sources.goto();
@@ -36,7 +32,7 @@ test.describe('sources', () => {
     }
   });
 
-  test.fixme('a disabled source is skipped by Run all', async ({ sources }) => {
+  test('a disabled source is skipped by Run all', async ({ sources }) => {
     await sources.goto();
     await sources.enabledToggle('djinni-javascript').uncheck();
     await sources.runAll.click();
