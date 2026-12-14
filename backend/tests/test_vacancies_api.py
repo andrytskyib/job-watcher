@@ -260,6 +260,13 @@ def test_cache_follows_last_seen_at(client, add, db):
     assert tabs(client, **p) == ([], [v.id])
 
 
+def test_salary_max_and_profile_are_accepted_and_hide_nothing(client, add):
+    v = add("Dev", "A", salary_min=3500, salary_currency="USD")
+    above = add("Lead", "B", salary_min=6000, salary_currency="USD")  # max is no upper bound
+    assert tabs(client, salary_min=3000, salary_max=5000, profile=7) == ([v.id, above.id], [])
+    assert client.get("/api/vacancies", params={"salary_max": 10**8}).status_code == 422
+
+
 def test_invalid_params_are_422(client):
     for bad in ({"must_mode": "some"}, {"english": "Z9"}, {"work_from": 25}, {"tab": "x"},
                 {"categories": ["cobol"]}, {"salary_min": -1}, {"relocation": "yes"},

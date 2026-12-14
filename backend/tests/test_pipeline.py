@@ -9,6 +9,10 @@ from typing import Any
 from sqlalchemy import func, select
 
 from app import fetchers, models
+from app.api.vacancies import row_dto
+from app.config import settings
+from app.filters.engine import evaluate
+from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
 from app.pipeline import _columns, run_once
 from app.scrapers.base import VacancyDTO
@@ -194,6 +198,32 @@ def test_active_profile_stores_decisions_and_hides_mismatches(db):
     assert all(d.results and d.profile_version == 1 for d in decisions)
     run(db)  # re-evaluation updates in place
     assert db.scalar(select(func.count()).select_from(FilterDecision)) == 23
+
+
+def test_stored_rows_re_evaluate_to_the_scrape_time_decision(db):
+    """The list re-evaluates stored rows (ADR 0007): enriched values read back as explicit must
+    give the decision the pipeline made from the parsed DTO."""
+    profiles = [
+        {"categories": ["frontend"], "seniority": ["senior"], "english_level": "B2"},
+        {"must_have": {"keywords": ["angular", "react"]}, "salary": {"min": 3000},
+         "employment_types": ["full-time"], "work_format": {"my_locations": ["Kyiv"]}},
+    ]  # fmt: skip
+    for i, p in enumerate(profiles):
+        db.add(FilterProfileRow(name=f"p{i}", profile=p, is_active=True))
+    db.commit()
+    run(db)
+    decisions = db.scalars(select(FilterDecision)).all()
+    assert len(decisions) == 46
+    for d in decisions:
+        v, row = db.get(Vacancy, d.vacancy_id), db.get(FilterProfileRow, d.profile_id)
+        assert v is not None and row is not None
+        again = evaluate(
+            FilterProfile.model_validate(row.profile), row_dto(v), rates=settings.rates,
+            now=d.evaluated_at, first_seen_at=v.first_seen_at,
+        )  # fmt: skip
+        stored = {(r["filter"], r["verdict"]) for r in d.results}
+        assert (again.visible, again.score) == (d.visible, d.score), v.title
+        assert {(r.filter, r.verdict) for r in again.results} == stored, v.title
 
 
 def test_unknown_scraper_fails_only_its_source(db):

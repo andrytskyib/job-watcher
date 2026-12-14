@@ -16,10 +16,11 @@
 4. **Tabs**: matches = no hard MISMATCH and (explicit `status`, or not user-hidden); filtered =
    at least one hard MISMATCH, ignoring the default hidden exclusion. Counts for both are returned.
    Sort default `-score` on matches, `-date` on filtered; ties `-date`, `-id`.
-5. **Cache**: per process, per profile (sha256 of the profile JSON + the date, LRU of 8):
-   vacancy id → decision, reused while the row's `last_seen_at` is unchanged (the pipeline bumps
+5. **Cache**: per process, per DB + profile + day (sha256 of the DB URL, the date and the profile
+   JSON; LRU of 8): vacancy id → decision, reused while the row's `last_seen_at` is unchanged (the pipeline bumps
    it on every rewrite). Paging, tab and sort changes are warm. Scores are frozen per day: the
-   freshness term drifts by at most a day within one entry.
+   freshness term drifts by at most a day within one entry. The DB URL is in the key because e2e
+   workers have separate DBs with overlapping ids; `/__test__/reset` clears the cache.
 6. **Budget** (`tests/test_vacancies_speed.py`): warm ≤ 300 ms on 5,000 rows; cold ≤ 2 s on 1,000
    rows narrowed by `days`. Measured (3 KB descriptions, M-series laptop): `evaluate()` ≈ 1 ms per
    vacancy, half of it enrichment; 5,000 rows cold 5.1 s, warm 36 ms; 1,000 rows cold 1.0 s.

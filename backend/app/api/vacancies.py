@@ -47,9 +47,9 @@ _cache_lock = threading.Lock()  # sync endpoint: requests run in the threadpool
 
 
 def _decisions(
-    db: str, profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
+    db_url: str, profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
 ) -> dict[int, Decision]:
-    key = hashlib.sha256(f"{db}|{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
+    key = hashlib.sha256(f"{db_url}|{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
     with _cache_lock:
         entry = _cache.pop(key, {})
         _cache[key] = entry
