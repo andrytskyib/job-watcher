@@ -351,13 +351,15 @@ def test_detail_hidden_by_url_params_named_after_the_base_profile(client, add, s
     assert detail(client, v.id, seniority="senior")["decision"]["profile"] is None
 
 
-def test_detail_profile_id_alone_loads_that_profile(client, add, saved):
-    saved("main", active=True)
+def test_detail_profile_id_alone_is_an_empty_working_copy_like_the_list(client, add, saved):
+    saved("main", active=True, seniority=["senior"])
     pid = saved("strict", seniority=["senior"])
     v = add("Junior Dev", "A", seniority="junior")
-    assert detail(client, v.id)["decision"]["visible"]
-    d = detail(client, v.id, profile=pid)["decision"]
-    assert not d["visible"] and d["profile"] == "strict"
+    assert not detail(client, v.id)["decision"]["visible"]  # bare URL: the active profile
+    d = detail(client, v.id, profile=pid)["decision"]  # e.g. after *Clear all filters*
+    assert d["visible"] and d["profile"] == "strict" and tabs(client, profile=pid) == ([v.id], [])
+    d = detail(client, v.id, profile=999, seniority="senior")["decision"]  # deleted base profile
+    assert not d["visible"] and d["profile"] is None
 
 
 def test_detail_without_profiles_hides_nothing(client, add):
@@ -365,10 +367,8 @@ def test_detail_without_profiles_hides_nothing(client, add):
     assert d["visible"] and d["results"] == [] and d["profile"] is None
 
 
-def test_detail_unknown_ids_are_404(client, add):
+def test_detail_unknown_id_is_404(client, add):
     v = add()
     r = client.get("/api/vacancies/999")
     assert r.status_code == 404 and r.json() == {"detail": "Vacancy not found"}
-    r = client.get(f"/api/vacancies/{v.id}", params={"profile": 999})
-    assert r.status_code == 404 and r.json() == {"detail": "Profile not found"}
     assert client.get(f"/api/vacancies/{v.id}", params={"english": "Z9"}).status_code == 422

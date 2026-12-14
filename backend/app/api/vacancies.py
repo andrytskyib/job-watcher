@@ -112,17 +112,16 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
 
 
 def _profile(params: ProfileQuery, db: DB) -> tuple[FilterProfile, str | None]:
-    """URL params win (name = the base profile's); else the saved `profile`, else the active one;
-    else an empty profile (everything visible)."""
-    base = None
-    if params.profile is not None and not (base := db.get(FilterProfileRow, params.profile)):
-        raise HTTPException(404, "Profile not found")
-    if params.model_fields_set - {"profile"}:
+    """As the list (docs/UI_DESIGN.md, URL query params): any profile param, `profile` included,
+    is the complete working copy, named after the base profile (null if unknown). Only a URL
+    with none loads the active profile; no active profile = empty (everything visible)."""
+    if params.model_fields_set:
+        base = db.get(FilterProfileRow, params.profile) if params.profile is not None else None
         return params.to_profile(), base.name if base else None
-    base = base or db.scalar(select(FilterProfileRow).where(FilterProfileRow.is_active))
-    if base is None:
+    active = db.scalar(select(FilterProfileRow).where(FilterProfileRow.is_active))
+    if active is None:
         return FilterProfile(), None
-    return FilterProfile.model_validate(base.profile), base.name
+    return FilterProfile.model_validate(active.profile), active.name
 
 
 @router.get("/{vacancy_id}", response_model=VacancyDetail)

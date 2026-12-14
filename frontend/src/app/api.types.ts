@@ -1023,7 +1023,7 @@ export interface operations {
   list_vacancies_api_vacancies_get: {
     parameters: {
       query?: {
-        /** @description Base profile id: the Save target; the detail loads it if no other param */
+        /** @description Base profile id: the Save target, loads nothing */
         profile?: number | null;
         categories?: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
         must?: string[];
@@ -1103,7 +1103,7 @@ export interface operations {
   get_vacancy_api_vacancies__vacancy_id__get: {
     parameters: {
       query?: {
-        /** @description Base profile id: the Save target; the detail loads it if no other param */
+        /** @description Base profile id: the Save target, loads nothing */
         profile?: number | null;
         categories?: ('javascript' | 'typescript' | 'frontend' | 'backend' | 'fullstack')[];
         must?: string[];

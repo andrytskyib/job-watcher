@@ -41,9 +41,7 @@ class ProfileQuery(BaseModel):
     """
 
     # profile fields
-    profile: int | None = Field(
-        None, description="Base profile id: the Save target; the detail loads it if no other param"
-    )
+    profile: int | None = Field(None, description="Base profile id: the Save target, loads nothing")
     categories: list[Category] = []
     must: Kws = []
     must_mode: Literal["any", "all"] = "any"
