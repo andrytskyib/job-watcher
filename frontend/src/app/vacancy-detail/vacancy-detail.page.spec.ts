@@ -92,6 +92,9 @@ describe('VacancyDetailPage', () => {
       '<b>Build</b> things',
     );
     expect(el.querySelectorAll('[data-testid="source-link"]').length).toBe(2);
+    const open = el.querySelector<HTMLAnchorElement>('[data-testid="open-original"]')!;
+    expect(open.textContent).toContain('Open original on');
+    expect([open.target, open.rel]).toEqual(['_blank', 'noopener noreferrer']);
     expect(el.querySelector('a.back')!.getAttribute('href')).toBe(
       '/vacancies?must=angular&profile=1&tab=filtered',
     );

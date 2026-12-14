@@ -43,7 +43,7 @@ test.describe('vacancy actions', () => {
     await vacancies.goto('?q=monorepo');
     await expect(vacancies.cards).toHaveCount(1);
     const links = vacancies.card('Duplex Software').sourceLinks;
-    await expect(links).toHaveText(['dou', 'djinni']);
+    await expect(links).toHaveText([/Open on dou/, /Open on djinni/]);
     await expect(links.nth(0)).toHaveAttribute('href', /example\.com\/jobs\/dou\//);
     await expect(links.nth(1)).toHaveAttribute('href', /example\.com\/jobs\/djinni\//);
   });

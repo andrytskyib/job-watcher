@@ -125,22 +125,15 @@ export const ACTIONS: { status: Status; label: string; icon: string; on: string 
         @if (v.status !== 'new') {
           <span class="pill" data-testid="status-badge">{{ v.status }}</span>
         }
-        <a
-          class="pill"
-          data-testid="source-link"
-          [href]="v.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ v.source }}</a
-        >
-        @for (d of v.duplicates; track d.id) {
+        @for (s of sources(); track s.id) {
           <a
-            class="pill"
+            mat-stroked-button
             data-testid="source-link"
-            [href]="d.url"
+            [href]="s.url"
             target="_blank"
             rel="noopener noreferrer"
-            >{{ d.source }}</a
+            [attr.aria-label]="'Open on ' + s.source + ' (new tab)'"
+            >Open on {{ s.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
           >
         }
       </div>
@@ -226,6 +219,8 @@ export class VacancyCard {
   /** The detail page explains the same working copy (decision 5); Back restores the list. */
   protected readonly link = computed(() => toParams(this.store.query()));
   protected readonly actions = ACTIONS;
+  /** The original posting first, then the same job on other sites. */
+  protected readonly sources = computed(() => [this.vacancy(), ...this.vacancy().duplicates]);
   protected readonly salary = salary;
   protected readonly label = label;
   protected readonly scoreBand = scoreBand;

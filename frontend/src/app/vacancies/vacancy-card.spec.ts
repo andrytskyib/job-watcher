@@ -104,6 +104,10 @@ describe('VacancyCard', () => {
     expect(el.querySelectorAll('button[aria-pressed]').length).toBe(3);
     const links = el.querySelectorAll<HTMLAnchorElement>('[data-testid="source-link"]');
     expect([...links].map((a) => a.rel)).toEqual(['noopener noreferrer', 'noopener noreferrer']);
+    expect([...links].map((a) => a.textContent!.replace('open_in_new', '').trim())).toEqual([
+      'Open on dou',
+      'Open on djinni',
+    ]);
     expect(el.querySelector('[data-testid="vacancy-title"]')!.getAttribute('href')).toBe(
       '/vacancies/3?must=a&page=2',
     );

@@ -35,6 +35,16 @@
           }
           <div>
             <h2>{{ v.title }}</h2>
+            <a
+              mat-flat-button
+              class="open"
+              data-testid="open-original"
+              [href]="v.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.aria-label]="'Open original on ' + v.source + ' (new tab)'"
+              >Open original on {{ v.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
+            >
             <p class="meta">
               <span>{{ v.company }}</span>
               @if (v.location) {
@@ -141,24 +151,19 @@
 
         <mat-card appearance="outlined">
           <h3>Posted on</h3>
-          <a
-            class="pill"
-            data-testid="source-link"
-            [href]="v.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            >{{ v.source }}</a
-          >
-          @for (x of v.duplicates; track x.id) {
-            <a
-              class="pill"
-              data-testid="source-link"
-              [href]="x.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              >{{ x.source }}</a
-            >
-          }
+          <div class="links">
+            @for (x of sources(v); track x.id) {
+              <a
+                mat-stroked-button
+                data-testid="source-link"
+                [href]="x.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.aria-label]="'Open on ' + x.source + ' (new tab)'"
+                >{{ x.source }}<mat-icon iconPositionEnd>open_in_new</mat-icon></a
+              >
+            }
+          </div>
         </mat-card>
 
         <mat-card appearance="outlined">

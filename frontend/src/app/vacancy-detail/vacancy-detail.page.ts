@@ -9,7 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { STATUSES } from '../api.service';
+import { STATUSES, VacancyDetail } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
 import { ACTIONS, label, salary, scoreBand } from '../vacancies/vacancy-card';
 import { VacancyDetailStore } from './vacancy-detail.store';
@@ -50,4 +50,9 @@ export class VacancyDetailPage {
   protected readonly label = label;
   protected readonly salary = salary;
   protected readonly scoreBand = scoreBand;
+
+  /** The original posting first, then the same job on other sites. */
+  protected sources(v: VacancyDetail): { id: number; source: string; url: string }[] {
+    return [v, ...v.duplicates];
+  }
 }
