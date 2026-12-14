@@ -12,25 +12,25 @@ test.describe('filter profiles @filters', () => {
       expect((await api.request.post('/api/profiles', { data: { name } })).ok()).toBe(true);
   }
 
-  // TODO(#7): "Save to profile" from the filter panel, then the Profiles page.
-  test.fixme('save the working copy as a profile; it survives a reload', async ({
-    page,
-    vacancies,
-  }) => {
+  // "Save to profile" from the filter panel, then the Profiles page.
+  test('save the working copy as a profile; it survives a reload', async ({ page, vacancies }) => {
     await vacancies.goto();
-    await page.getByLabel('Must have').fill('Python');
-    await page.getByLabel('Must have').press('Enter');
+    await vacancies.filters.open();
+    await vacancies.filters.must.fill('Python');
+    await vacancies.filters.must.press('Enter');
+    await expect(page).toHaveURL(/[?&]must=Python/);
     await page.getByRole('button', { name: 'Save to profile' }).click();
     await page.getByLabel('Profile name').fill('Python jobs');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(/[?&]profile=\d+/);
 
     await page.goto('/profiles');
     await page.reload();
     await expect(page.getByRole('radio', { name: 'Python jobs' })).toBeVisible();
   });
 
-  // TODO(#7): one active profile, chosen with the radio group.
-  test.fixme('activating a profile deactivates the other and loads it on /vacancies', async ({
+  // one active profile, chosen with the radio group.
+  test('activating a profile deactivates the other and loads it on /vacancies', async ({
     api,
     page,
     vacancies,
@@ -40,11 +40,12 @@ test.describe('filter profiles @filters', () => {
     await page.getByRole('radio', { name: 'Python jobs' }).check();
     await expect(page.getByRole('radio', { name: 'LinkedIn only' })).not.toBeChecked();
     await vacancies.goto();
+    await expect(page.getByText('Active profile: Python jobs')).toBeVisible();
     await expect(vacancies.card('Snake Works').root).toBeVisible();
   });
 
-  // TODO(#7): delete with a confirm dialog; empty state links to /vacancies.
-  test.fixme('delete a profile; with none left the empty state shows', async ({ api, page }) => {
+  // delete with a confirm dialog; empty state links to /vacancies.
+  test('delete a profile; with none left the empty state shows', async ({ api, page }) => {
     await addProfiles(api, 'Python jobs', 'LinkedIn only');
     await page.goto('/profiles');
     for (const name of ['Python jobs', 'LinkedIn only']) {

@@ -6,6 +6,7 @@
     @if (store.activeProfile(); as p) {
       <span class="pill ok"><span class="sr">Active profile:</span> {{ p.name }}</span>
     }
+    <a mat-button routerLink="/profiles">Switch profile</a>
   </header>
 
   <div class="bar">

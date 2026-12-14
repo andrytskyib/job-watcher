@@ -66,6 +66,10 @@ describe('VacanciesPage', () => {
     expect(el.textContent).toContain('2 vacancies');
     expect(el.textContent).toContain('Matches (2)');
     expect(el.textContent).toContain('Filtered out (3)');
+    const sw = [...el.querySelectorAll('a')].find((a) =>
+      a.textContent!.includes('Switch profile'),
+    )!;
+    expect(sw.getAttribute('href')).toBe('/profiles');
     expect(cards[0].querySelector('.score')!.className).toContain('high');
     expect(cards[1].querySelector('.score')!.className).toContain('mid');
     expect(cards[0].textContent).toContain('must have: angular');

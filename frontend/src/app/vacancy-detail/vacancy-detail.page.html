@@ -133,7 +133,7 @@
                 [attr.aria-pressed]="v.status === a.status"
                 (click)="store.update({ status: a.status })"
               >
-                <mat-icon>{{ a.icon }}</mat-icon>{{ a.label }}
+                <mat-icon>{{ v.status === a.status ? a.on : a.icon }}</mat-icon>{{ a.label }}
               </button>
             }
           </div>

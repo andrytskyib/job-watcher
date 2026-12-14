@@ -29,14 +29,17 @@ export class VacancyDetailStore {
   /** For the Back link: the list's params as they came. */
   readonly listParams = computed(() => toParams(parseQuery(this.params())));
 
+  private readonly validId = computed(() => Number.isInteger(this.id()) && this.id() > 0);
   readonly vacancy = rxResource({
-    params: () => ({ id: this.id(), q: this.working() }),
+    params: () => (this.validId() ? { id: this.id(), q: this.working() } : undefined),
     stream: ({ params }) => this.api.getVacancy(params.id, params.q),
   });
   readonly profiles = rxResource({ stream: () => this.api.listProfiles() });
 
+  /** A bad id never loads (the API answers 422 for it), so it is "not found" too. */
   readonly notFound = computed(
-    () => (this.vacancy.error() as HttpErrorResponse | undefined)?.status === 404,
+    () =>
+      !this.validId() || (this.vacancy.error() as HttpErrorResponse | undefined)?.status === 404,
   );
   /** The working copy in the URL differs from the saved base profile. */
   readonly unsaved = computed(() => {

@@ -54,7 +54,8 @@ profile". Lists repeat the key (`must=a&must=b`), as the API takes them.
 - `profile=<id>` only names the base profile (the target of *Save to profile*); it does not
   load fields by itself.
 - A URL with any profile param (`profile` included) or any retired param is a complete working
-  copy; old links are mapped without merging the active profile. Only a URL with none of them
+  copy; old links are mapped without merging the active profile (the rewrite adds the active
+  profile's id as `profile`, the Save target, so the copy stays complete even when empty). Only a URL with none of them
   loads the active profile.
 - Opening `/vacancies` with no profile params writes the **active profile** into the URL:
   `profile=<id>` plus every configured field (`replaceUrl`). No active profile → an empty working
@@ -62,7 +63,8 @@ profile". Lists repeat the key (`must=a&must=b`), as the API takes them.
 - *Reset filters* does the same for the base profile: `profile=<id>` plus all its fields; it
   also clears the view params `q`, `sources`, `status`, `show_duplicates` (as today).
 - *Clear all filters* removes every profile field and the same view params, and keeps
-  `profile=<id>`.
+  `profile=<id>` (with none, it writes the active profile's id: a URL with no profile param
+  would load the active profile's fields again).
 - An unknown `profile` id is replaced by the active profile's id (snackbar); the URL's other
   fields stay as the working copy. If the URL has no other profile or retired params, the active
   profile's fields are loaded as on a bare `/vacancies`. With no active profile, `profile` is

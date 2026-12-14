@@ -40,6 +40,14 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
+    test(`profiles page has no serious violations (${theme}) @a11y`, async ({ api, page }) => {
+      await setTheme(page, theme);
+      expect((await api.request.post('/api/profiles', { data: { name: 'Main' } })).ok()).toBe(true);
+      await page.goto('/profiles');
+      await expect(page.getByRole('radio', { name: 'Make Main active' })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
     // TODO(pipeline page): enable once /pipeline exists.
     test.fixme(`pipeline page has no serious violations (${theme}) @a11y`, async ({
       page,

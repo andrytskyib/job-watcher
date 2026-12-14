@@ -1,12 +1,4 @@
-import {
-  Injectable,
-  computed,
-  effect,
-  inject,
-  linkedSignal,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Injectable, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -49,9 +41,6 @@ export class VacanciesStore {
     () => this.profileList().find((p) => p.id === this.query().profile) ?? null,
   );
 
-  /** Set by a retired-link rewrite: that URL is a complete (maybe empty) working copy. */
-  private readonly keepBare = signal(false);
-
   /**
    * Where the URL must go before the list loads (docs/UI_DESIGN.md, *URL query params*);
    * null = it is already a complete working copy.
@@ -63,10 +52,13 @@ export class VacanciesStore {
     const active = this.activeProfile();
     const withActive = (view: VacancyQuery) =>
       active ? { ...view, profile: active.id, ...fromProfile(active.profile) } : view;
-    if (hasRetired(p)) return { q };
-    if (!hasProfileParams(p)) return active && !this.keepBare() ? { q: withActive(q) } : null;
     // Only a loaded list can say an id is unknown; a failed load keeps the URL as it is.
-    if (q.profile !== undefined && this.profiles.hasValue() && !this.baseProfile()) {
+    const unknownId = q.profile !== undefined && this.profiles.hasValue() && !this.baseProfile();
+    // `profile` marks the URL as a complete working copy, even an empty one: no merging later.
+    if (hasRetired(p))
+      return { q: { ...q, profile: unknownId ? active?.id : (q.profile ?? active?.id) } };
+    if (!hasProfileParams(p)) return active ? { q: withActive(q) } : null;
+    if (unknownId) {
       const rest = { ...q, profile: undefined };
       const onlyId = Object.keys(profileParams(rest)).length === 0;
       return {
@@ -108,10 +100,7 @@ export class VacanciesStore {
     effect(() => {
       const r = this.redirect();
       if (!r) return;
-      untracked(() => {
-        if (r.note) this.snack.open(r.note, 'OK', { duration: 4000 });
-        this.keepBare.set(hasRetired(this.params()));
-      });
+      if (r.note) untracked(() => this.snack.open(r.note!, 'OK', { duration: 4000 }));
       this.navigate(r.q, true);
     });
   }
@@ -142,9 +131,15 @@ export class VacanciesStore {
     this.navigate({ ...this.keptView(), profile: base.id, ...fromProfile(base.profile) });
   }
 
-  /** No profile fields, no view filters; keeps `profile` (the Save target). */
+  /**
+   * No profile fields, no view filters. Keeps `profile` (the Save target), or names the active
+   * one: a URL without it would load the active profile's fields again.
+   */
   clearFilters(): void {
-    this.navigate({ ...this.keptView(), profile: this.query().profile });
+    this.navigate({
+      ...this.keptView(),
+      profile: this.query().profile ?? this.activeProfile()?.id,
+    });
   }
 
   async saveToProfile(): Promise<void> {
@@ -211,10 +206,7 @@ export class VacanciesStore {
     return { sort, page_size, tab };
   }
 
-  /** replaceUrl = the store's own rewrite; any other navigation is the user's. */
   private navigate(q: VacancyQuery, replaceUrl = false): void {
-    // A user edit that leaves no profile params is still the empty working copy, not "bare".
-    if (!replaceUrl && Object.keys(profileParams(q)).length) this.keepBare.set(false);
     void this.router.navigate([], { queryParams: toParams(q), replaceUrl });
   }
 }

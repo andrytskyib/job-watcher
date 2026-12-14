@@ -34,7 +34,8 @@ export const label = (s: string) => s.replace(/_/g, ' ');
 
 export const scoreBand = (s: number) => (s >= 80 ? 'high' : s >= 60 ? 'mid' : 'low');
 
-const ACTIONS: { status: Status; label: string; icon: string; on: string }[] = [
+/** Status actions on the card and the detail page: icon when off / on. */
+export const ACTIONS: { status: Status; label: string; icon: string; on: string }[] = [
   { status: 'saved', label: 'Save', icon: 'bookmark_border', on: 'bookmark' },
   { status: 'applied', label: 'Mark applied', icon: 'send', on: 'send' },
   { status: 'hidden', label: 'Hide', icon: 'visibility_off', on: 'visibility_off' },

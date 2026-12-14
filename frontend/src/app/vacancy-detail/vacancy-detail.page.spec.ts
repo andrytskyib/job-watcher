@@ -60,7 +60,10 @@ describe('VacancyDetailPage', () => {
     const http = TestBed.inject(HttpTestingController);
     TestBed.tick();
     http.expectOne('/api/profiles').flush(profiles);
-    const req = http.expectOne((r) => r.url === '/api/vacancies/7');
+    // A bad id never asks the API.
+    const bad = !/^\/vacancies\/\d+/.test(url);
+    if (bad) http.expectNone((r) => r.url.startsWith('/api/vacancies/'));
+    const req = bad ? undefined! : http.expectOne((r) => r.url === '/api/vacancies/7');
     const settle = async () => {
       await harness.fixture.whenStable();
       harness.fixture.detectChanges();
@@ -92,6 +95,15 @@ describe('VacancyDetailPage', () => {
     expect(el.querySelector('a.back')!.getAttribute('href')).toBe(
       '/vacancies?must=angular&profile=1&tab=filtered',
     );
+  });
+
+  it('without profile params, explains the active profile and keeps the view params', async () => {
+    const { req, el, settle } = await render('/vacancies/7?tab=filtered&page=2', [profile(1)]);
+    expect(req.request.params.keys()).toEqual([]);
+    req.flush(detail());
+    await settle();
+    expect(el.textContent).not.toContain('unsaved changes');
+    expect(el.querySelector('a.back')!.getAttribute('href')).toBe('/vacancies?page=2&tab=filtered');
   });
 
   it('flags a working copy that differs from the base profile', async () => {
@@ -133,6 +145,12 @@ describe('VacancyDetailPage', () => {
     await vi.waitFor(() =>
       expect(snack).toHaveBeenCalledWith('Could not update the vacancy', 'OK', expect.anything()),
     );
+  });
+
+  it('a non-numeric id is not found without asking the API', async () => {
+    const { el, settle } = await render('/vacancies/abc');
+    await settle();
+    expect(el.textContent).toContain('Vacancy not found');
   });
 
   it('says when the vacancy does not exist, and offers a retry on other errors', async () => {

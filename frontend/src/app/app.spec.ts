@@ -69,6 +69,9 @@ describe('App', () => {
       const { el } = await render({ wide });
       const link = el.querySelector(wide ? 'mat-sidenav a' : 'mat-toolbar nav a')!;
       expect(link.getAttribute('href')).toBe('/vacancies');
+      const links = el.querySelectorAll(wide ? 'mat-sidenav a' : 'mat-toolbar nav a');
+      expect(links[1].getAttribute('href')).toBe('/profiles');
+      expect(links[1].textContent).toContain('Filter profiles');
       expect(link.getAttribute('aria-current')).toBe('page');
       expect(el.querySelector('mat-toolbar') === null).toBe(wide);
     });

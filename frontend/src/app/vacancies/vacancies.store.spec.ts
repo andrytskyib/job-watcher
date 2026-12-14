@@ -92,8 +92,17 @@ describe('VacanciesStore', () => {
     const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
     const { router, list } = await setup('/?exclude=gambling&remote=true', [active]);
     await vi.waitFor(() =>
-      expect(router.url).toBe('/?exclude_kw=gambling&remote_ok=1&hybrid_ok=0&office_ok=0'),
+      expect(router.url).toBe(
+        '/?exclude_kw=gambling&remote_ok=1&hybrid_ok=0&office_ok=0&profile=5',
+      ),
     );
+    (await list()).flush(page([]));
+  });
+
+  it('a retired link with an unknown profile id still does not merge the active one', async () => {
+    const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
+    const { router, list } = await setup('/?remote=false&profile=999', [active]);
+    await vi.waitFor(() => expect(router.url).toBe('/?profile=5'));
     (await list()).flush(page([]));
   });
 
@@ -135,22 +144,22 @@ describe('VacanciesStore', () => {
   it('an old link whose params map to nothing is an empty working copy, not the active one', async () => {
     const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
     const { router, list } = await setup('/?remote=false&q=x', [active]);
-    await vi.waitFor(() => expect(router.url).toBe('/?q=x'));
+    await vi.waitFor(() => expect(router.url).toBe('/?q=x&profile=5'));
     const req = await list();
     expect(req.request.params.has('must')).toBe(false);
     req.flush(page([]));
-    expect(router.url).toBe('/?q=x');
+    expect(router.url).toBe('/?q=x&profile=5');
   });
 
   it('after an old link, clearing filters stays an empty working copy', async () => {
     const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
     const { store, router, list } = await setup('/?exclude=x', [active]);
-    await vi.waitFor(() => expect(router.url).toBe('/?exclude_kw=x'));
+    await vi.waitFor(() => expect(router.url).toBe('/?exclude_kw=x&profile=5'));
     (await list()).flush(page([]));
     store.clearFilters();
-    await vi.waitFor(() => expect(router.url).toBe('/'));
+    await vi.waitFor(() => expect(router.url).toBe('/?profile=5'));
     (await list()).flush(page([]));
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/?profile=5');
   });
 
   it('does not create a profile when the Save target only failed to load', async () => {

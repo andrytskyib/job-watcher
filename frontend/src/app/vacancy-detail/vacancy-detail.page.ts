@@ -9,16 +9,11 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { STATUSES, Status } from '../api.service';
+import { STATUSES } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
-import { label, salary, scoreBand } from '../vacancies/vacancy-card';
+import { ACTIONS, label, salary, scoreBand } from '../vacancies/vacancy-card';
 import { VacancyDetailStore } from './vacancy-detail.store';
 
-const ACTIONS: { status: Status; label: string; icon: string }[] = [
-  { status: 'saved', label: 'Save', icon: 'bookmark' },
-  { status: 'applied', label: 'Mark applied', icon: 'send' },
-  { status: 'hidden', label: 'Hide', icon: 'visibility_off' },
-];
 const VERDICT_ICON: Record<string, string> = { MATCH: 'check', UNKNOWN: 'help', MISMATCH: 'block' };
 const VERDICT_CLASS: Record<string, string> = {
   MATCH: 'match',
