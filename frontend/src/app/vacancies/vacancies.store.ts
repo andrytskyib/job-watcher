@@ -1,10 +1,18 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Injectable,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, Sort, Status, Tab, Vacancy, VacancyQuery } from '../api.service';
+import { ApiService, Sort, Status, Tab, Vacancy, VacancyPage, VacancyQuery } from '../api.service';
 import { prompt } from '../shared/prompt-dialog';
 import {
   activeCount,
@@ -41,13 +49,13 @@ export class VacanciesStore {
     () => this.profileList().find((p) => p.id === this.query().profile) ?? null,
   );
 
+  /** Set by a retired-link rewrite: that URL is a complete (maybe empty) working copy. */
+  private readonly keepBare = signal(false);
+
   /**
    * Where the URL must go before the list loads (docs/UI_DESIGN.md, *URL query params*);
    * null = it is already a complete working copy.
    */
-  /** Set by a retired-link rewrite: that URL is a complete (maybe empty) working copy. */
-  private readonly keepBare = signal(false);
-
   private readonly redirect = computed((): { q: VacancyQuery; note?: string } | null => {
     if (!this.profilesReady()) return null;
     const p = this.params();
@@ -75,11 +83,23 @@ export class VacanciesStore {
     stream: ({ params }) => this.api.listVacancies(params),
   });
 
-  readonly items = computed(() => (this.page.hasValue() ? this.page.value().items : []));
-  readonly total = computed(() => (this.page.hasValue() ? this.page.value().total : 0));
-  readonly counts = computed(() =>
-    this.page.hasValue() ? this.page.value().counts : { matches: 0, filtered: 0 },
-  );
+  /**
+   * The last loaded page stays on screen while the next one loads: no blank flash on every
+   * filter change, and nothing (people or e2e checks) reads the empty gap as a result.
+   */
+  private readonly shown = linkedSignal<
+    { page?: VacancyPage; loading: boolean },
+    VacancyPage | undefined
+  >({
+    source: () => ({
+      page: this.page.hasValue() ? this.page.value() : undefined,
+      loading: this.page.isLoading(),
+    }),
+    computation: ({ page, loading }, prev) => page ?? (loading ? prev?.value : undefined),
+  });
+  readonly items = computed(() => this.shown()?.items ?? []);
+  readonly total = computed(() => this.shown()?.total ?? 0);
+  readonly counts = computed(() => this.shown()?.counts ?? { matches: 0, filtered: 0 });
   readonly tab = computed<Tab>(() => this.query().tab ?? 'matches');
   readonly profileQuery = computed(() => profileParams(this.query()));
   readonly activeFilters = computed(() => activeCount(this.profileQuery()));
@@ -130,6 +150,14 @@ export class VacanciesStore {
   async saveToProfile(): Promise<void> {
     const base = this.baseProfile();
     const profile = toProfile(this.profileQuery());
+    if (this.query().profile !== undefined && !this.profiles.hasValue()) {
+      // The Save target is unknown only because the list failed: never create a duplicate.
+      this.snack
+        .open('Could not load profiles', 'Retry', { duration: 6000 })
+        .onAction()
+        .subscribe(() => this.profiles.reload());
+      return;
+    }
     try {
       if (base) {
         await firstValueFrom(this.api.updateProfile(base.id, { profile }));
@@ -185,7 +213,8 @@ export class VacanciesStore {
 
   /** replaceUrl = the store's own rewrite; any other navigation is the user's. */
   private navigate(q: VacancyQuery, replaceUrl = false): void {
-    if (!replaceUrl) this.keepBare.set(false);
+    // A user edit that leaves no profile params is still the empty working copy, not "bare".
+    if (!replaceUrl && Object.keys(profileParams(q)).length) this.keepBare.set(false);
     void this.router.navigate([], { queryParams: toParams(q), replaceUrl });
   }
 }

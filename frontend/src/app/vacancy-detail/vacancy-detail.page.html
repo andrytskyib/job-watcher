@@ -1,0 +1,174 @@
+<div class="page" data-testid="vacancy-detail">
+  <a mat-button routerLink="/vacancies" [queryParams]="store.listParams()" class="back">
+    <mat-icon>arrow_back</mat-icon> Back to vacancies
+  </a>
+
+  @if (store.vacancy.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the vacancy" />
+  }
+  @if (store.notFound()) {
+    <app-state-panel icon="search_off" text="Vacancy not found">
+      <a mat-stroked-button routerLink="/vacancies">Back to vacancies</a>
+    </app-state-panel>
+  } @else if (store.vacancy.error()) {
+    <app-state-panel [error]="true" text="Could not load the vacancy. Is the API running?">
+      <button mat-flat-button (click)="store.vacancy.reload()">Retry</button>
+    </app-state-panel>
+  } @else if (store.vacancy.value(); as v) {
+    @let d = v.decision;
+    <div class="layout">
+      <article class="main">
+        <header class="head">
+          @if (d.visible) {
+            <div
+              class="score"
+              role="img"
+              [class]="scoreBand(d.score)"
+              [attr.aria-label]="'Score ' + d.score"
+            >
+              <strong>{{ d.score }}</strong><small>SCORE</small>
+            </div>
+          } @else {
+            <div class="score hidden" role="img" aria-label="Hidden by the filters">
+              <strong>—</strong><small>HIDDEN</small>
+            </div>
+          }
+          <div>
+            <h2>{{ v.title }}</h2>
+            <p class="meta">
+              <span>{{ v.company }}</span>
+              @if (v.location) {
+                <span>{{ v.location }}</span>
+              }
+              @if (v.work_format) {
+                <span>{{ v.work_format }}</span>
+              }
+              @if (salary(v); as s) {
+                <strong>{{ s }}</strong>
+              }
+              @if (v.seniority) {
+                <span>{{ v.seniority }}</span>
+              }
+              @if (v.employment_type) {
+                <span>{{ v.employment_type }}</span>
+              }
+              <span>{{ v.published_at ?? v.first_seen_at | date: 'mediumDate' }}</span>
+            </p>
+          </div>
+        </header>
+
+        <mat-card appearance="outlined" class="why">
+          <h3>Why it is {{ d.visible ? 'shown' : 'hidden' }}</h3>
+          <p class="verdict">
+            @if (d.visible) {
+              <span class="pill ok"><mat-icon>visibility</mat-icon>visible</span>
+            } @else {
+              <span class="pill mismatch"><mat-icon>block</mat-icon>hidden by the filters</span>
+            }
+            <span>Profile: {{ d.profile ?? 'none' }}</span>
+            @if (store.unsaved()) {
+              <span class="pill unverified">unsaved changes</span>
+            }
+            <span class="muted">evaluated {{ d.evaluated_at | date: 'medium' }}</span>
+          </p>
+          @if (d.results.length) {
+            <table mat-table [dataSource]="d.results" class="trace">
+              <ng-container matColumnDef="filter">
+                <th mat-header-cell *matHeaderCellDef>Filter</th>
+                <td mat-cell *matCellDef="let r">{{ label(r.filter) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="verdict">
+                <th mat-header-cell *matHeaderCellDef>Verdict</th>
+                <td mat-cell *matCellDef="let r">
+                  <span class="pill" [class]="verdictClass[r.verdict]">
+                    <mat-icon>{{ verdictIcon[r.verdict] }}</mat-icon>{{ r.verdict }}
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="effect">
+                <th mat-header-cell *matHeaderCellDef>Effect</th>
+                <td mat-cell *matCellDef="let r">{{ r.hard ? 'can hide' : 'score only' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="reason">
+                <th mat-header-cell *matHeaderCellDef>Reason</th>
+                <td mat-cell *matCellDef="let r">{{ r.reason }}</td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columns"></tr>
+              <tr mat-row *matRowDef="let row; columns: columns"></tr>
+            </table>
+          } @else {
+            <p class="muted">No filters are configured, so nothing can hide it.</p>
+          }
+        </mat-card>
+
+        <h3>Description</h3>
+        <!-- Text only: vacancy text is never rendered as HTML (ADR 0006). -->
+        <div class="description" data-testid="vacancy-description">{{ v.description }}</div>
+        @if (v.tags.length) {
+          <p class="tags">
+            @for (t of v.tags; track t) {
+              <span class="pill">{{ t }}</span>
+            }
+          </p>
+        }
+      </article>
+
+      <aside class="side">
+        <mat-card appearance="outlined">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Status</mat-label>
+            <mat-select
+              [value]="v.status"
+              (selectionChange)="store.update({ status: $event.value })"
+            >
+              @for (s of statuses; track s) {
+                <mat-option [value]="s">{{ s }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <div class="actions">
+            @for (a of actions; track a.status) {
+              <button
+                mat-stroked-button
+                [attr.aria-pressed]="v.status === a.status"
+                (click)="store.update({ status: a.status })"
+              >
+                <mat-icon>{{ a.icon }}</mat-icon>{{ a.label }}
+              </button>
+            }
+          </div>
+        </mat-card>
+
+        <mat-card appearance="outlined">
+          <h3>Posted on</h3>
+          <a
+            class="pill"
+            data-testid="source-link"
+            [href]="v.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ v.source }}</a
+          >
+          @for (x of v.duplicates; track x.id) {
+            <a
+              class="pill"
+              data-testid="source-link"
+              [href]="x.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ x.source }}</a
+            >
+          }
+        </mat-card>
+
+        <mat-card appearance="outlined">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Notes</mat-label>
+            <textarea matInput #notes rows="5" [value]="v.notes"></textarea>
+          </mat-form-field>
+          <button mat-flat-button (click)="store.update({ notes: notes.value })">Save notes</button>
+        </mat-card>
+      </aside>
+    </div>
+  }
+</div>

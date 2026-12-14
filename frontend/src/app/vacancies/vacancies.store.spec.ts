@@ -142,6 +142,37 @@ describe('VacanciesStore', () => {
     expect(router.url).toBe('/?q=x');
   });
 
+  it('after an old link, clearing filters stays an empty working copy', async () => {
+    const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
+    const { store, router, list } = await setup('/?exclude=x', [active]);
+    await vi.waitFor(() => expect(router.url).toBe('/?exclude_kw=x'));
+    (await list()).flush(page([]));
+    store.clearFilters();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+    (await list()).flush(page([]));
+    expect(router.url).toBe('/');
+  });
+
+  it('does not create a profile when the Save target only failed to load', async () => {
+    const { store, http, snack, list } = await setup('/?profile=5&must=x', 'error');
+    (await list()).flush(page([]));
+    await store.saveToProfile();
+    expect(snack).toHaveBeenCalledWith('Could not load profiles', 'Retry', expect.anything());
+    http.expectNone((r) => r.url.startsWith('/api/profiles'));
+  });
+
+  it('keeps the last page on screen while the next one loads', async () => {
+    const { store, list } = await setup();
+    (await list()).flush(page([vacancy(1)]));
+    await vi.waitFor(() => expect(store.total()).toBe(1));
+    store.setFilters({ q: 'x' });
+    const next = await list();
+    expect(store.page.isLoading()).toBe(true);
+    expect(store.items().map((v) => v.id)).toEqual([1]);
+    next.flush(page([]));
+    await vi.waitFor(() => expect(store.items()).toEqual([]));
+  });
+
   it('exposes errors from the API', async () => {
     const { store, list } = await setup();
     (await list()).flush('boom', { status: 500, statusText: 'err' });

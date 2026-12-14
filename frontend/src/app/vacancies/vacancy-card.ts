@@ -49,11 +49,16 @@ const ACTIONS: { status: Status; label: string; icon: string; on: string }[] = [
     <mat-card appearance="outlined" class="card" data-testid="vacancy-card">
       <div class="head">
         @if (v.score !== null && v.score !== undefined) {
-          <div class="score" [class]="scoreBand(v.score)" [attr.aria-label]="'Score ' + v.score">
+          <div
+            class="score"
+            role="img"
+            [class]="scoreBand(v.score)"
+            [attr.aria-label]="'Score ' + v.score"
+          >
             <strong>{{ v.score }}</strong><small>SCORE</small>
           </div>
         } @else {
-          <div class="score hidden" aria-label="Hidden by the filters">
+          <div class="score hidden" role="img" aria-label="Hidden by the filters">
             <strong>—</strong><small>HIDDEN</small>
           </div>
         }

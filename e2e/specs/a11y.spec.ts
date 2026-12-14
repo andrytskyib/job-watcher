@@ -30,13 +30,13 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
-    test(`vacancy drawer has no serious violations (${theme}) @a11y`, async ({
+    test(`vacancy detail page has no serious violations (${theme}) @a11y`, async ({
       page,
       vacancies,
     }) => {
       await setTheme(page, theme);
       await vacancies.goto();
-      await vacancies.openDrawer('Kashtan Labs');
+      await vacancies.openDetail('Kashtan Labs');
       expect(await seriousViolations(page)).toEqual([]);
     });
 

@@ -30,13 +30,12 @@ test.describe('vacancy actions', () => {
     await expect(vacancies.card('Kashtan Labs').statusBadge).toHaveText('hidden');
   });
 
-  test('note persists after reload', async ({ vacancies }) => {
+  test('note persists after reload', async ({ page, vacancies }) => {
     await vacancies.goto();
-    await vacancies.openDrawer('Kashtan Labs');
+    await vacancies.openDetail('Kashtan Labs');
     await vacancies.saveNotes('Call recruiter on Monday');
-    await expect(vacancies.notes).toHaveValue('Call recruiter on Monday');
-    await vacancies.reload();
-    await vacancies.openDrawer('Kashtan Labs');
+    await expect(page.getByText('Notes saved')).toBeVisible();
+    await page.reload();
     await expect(vacancies.notes).toHaveValue('Call recruiter on Monday');
   });
 
@@ -49,16 +48,16 @@ test.describe('vacancy actions', () => {
     await expect(links.nth(1)).toHaveAttribute('href', /example\.com\/jobs\/djinni\//);
   });
 
-  test('drawer shows the description as text; seeded <script> never runs', async ({
+  test('detail page shows the description as text; seeded <script> never runs', async ({
     page,
     vacancies,
   }) => {
     await vacancies.goto();
-    await vacancies.openDrawer('Inject Inc');
-    await expect(vacancies.drawerDescription).toContainText('End of description.');
+    await vacancies.openDetail('Inject Inc');
+    await expect(vacancies.description).toContainText('End of description.');
     // Rendered inert: the markup shows as text, no <img onerror> element exists.
-    await expect(vacancies.drawerDescription).toContainText('<script>window.__xss=1</script>');
-    await expect(vacancies.drawer.getByRole('img')).toHaveCount(0);
+    await expect(vacancies.description).toContainText('<script>window.__xss=1</script>');
+    await expect(vacancies.detail.locator('img')).toHaveCount(0);
     expect(await page.evaluate(() => (window as { __xss?: unknown }).__xss)).toBeUndefined();
   });
 });

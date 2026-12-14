@@ -7,8 +7,9 @@ export class VacanciesPage {
   readonly total: Locator;
   readonly cards: Locator;
   readonly empty: Locator;
-  readonly drawer: Locator;
-  readonly drawerDescription: Locator;
+  /** The /vacancies/:id page (was a drawer). */
+  readonly detail: Locator;
+  readonly description: Locator;
   readonly notes: Locator;
   readonly themeToggle: Locator;
 
@@ -17,9 +18,9 @@ export class VacanciesPage {
     this.total = page.getByTestId('vacancy-total');
     this.cards = page.getByTestId('vacancy-card');
     this.empty = page.getByText('No vacancies match these filters.');
-    this.drawer = page.getByTestId('vacancy-drawer');
-    this.drawerDescription = this.drawer.getByTestId('vacancy-description');
-    this.notes = this.drawer.getByLabel('Notes');
+    this.detail = page.getByTestId('vacancy-detail');
+    this.description = this.detail.getByTestId('vacancy-description');
+    this.notes = this.detail.getByLabel('Notes');
     this.themeToggle = page.getByRole('button', { name: /Switch to (dark|light) theme/ });
   }
 
@@ -42,14 +43,15 @@ export class VacanciesPage {
     await expect(this.total).toHaveText(`${n} vacancies`);
   }
 
-  async openDrawer(text: string | RegExp): Promise<void> {
+  async openDetail(text: string | RegExp): Promise<void> {
     await this.card(text).title.click();
-    await expect(this.drawer.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(this.page).toHaveURL(/\/vacancies\/\d+/);
+    await expect(this.detail.getByRole('heading', { level: 2 })).toBeVisible();
   }
 
   async saveNotes(text: string): Promise<void> {
     await this.notes.fill(text);
-    await this.drawer.getByRole('button', { name: 'Save notes' }).click();
+    await this.detail.getByRole('button', { name: 'Save notes' }).click();
   }
 
   async setTheme(theme: 'light' | 'dark'): Promise<void> {

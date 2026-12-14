@@ -26,12 +26,18 @@ test.describe('@smoke', () => {
     await expect(vacancies.card('Linked Co').root).toBeVisible();
   });
 
-  test('card title opens the detail drawer @smoke', async ({ vacancies }) => {
-    await vacancies.goto();
-    await vacancies.openDrawer('Kashtan Labs');
+  test('card title opens the detail page; Back returns to the list @smoke', async ({
+    page,
+    vacancies,
+  }) => {
+    await vacancies.goto('?q=NgRx');
+    await vacancies.openDetail('Kashtan Labs');
     await expect(
-      vacancies.drawer.getByRole('heading', { name: 'Angular Developer' }),
+      vacancies.detail.getByRole('heading', { name: 'Angular Developer' }),
     ).toBeVisible();
-    await expect(vacancies.drawerDescription).toContainText('NgRx');
+    await expect(vacancies.description).toContainText('NgRx');
+    await expect(vacancies.detail.getByRole('heading', { name: 'Why it is shown' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to vacancies' }).click();
+    await expect(page).toHaveURL(/\/vacancies\?q=NgRx$/);
   });
 });
