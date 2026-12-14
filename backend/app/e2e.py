@@ -78,6 +78,13 @@ class _WorkerFetcher:
         return await _fetchers[w].get_text(url.replace(_FAKE, f"{_FAKE}w{w}/", 1), params)
 
 
+async def _drop_fetcher(w: str) -> None:
+    """Forget worker `w`'s fetcher: its response cache would keep serving a page whose fake
+    status has changed since."""
+    if (f := _fetchers.pop(w, None)) is not None:
+        await f.aclose()
+
+
 async def close_fetchers() -> None:
     """Shutdown: e2e runs never use the scheduler's shared fetcher, only these."""
     while _fetchers:
@@ -192,9 +199,7 @@ def mount_e2e(app: FastAPI) -> None:
     @app.post("/__test__/reset", status_code=204)
     async def reset() -> None:
         w = _worker.get()
-        # This worker's response cache would keep serving a fake source set to fail.
-        if (f := _fetchers.pop(w, None)) is not None:
-            await f.aclose()
+        await _drop_fetcher(w)
         Base.metadata.drop_all(_engine())
         Base.metadata.create_all(_engine())
         _clocks.pop(w, None)
@@ -228,8 +233,9 @@ def mount_e2e(app: FastAPI) -> None:
         return {"now": now.isoformat() if now else None}
 
     @app.post("/__test__/fake-source", status_code=204)
-    def fake_source(body: FakeSourceIn) -> None:
+    async def fake_source(body: FakeSourceIn) -> None:
         key = (_worker.get(), body.path.strip("/"))
+        await _drop_fetcher(key[0])  # else a cached copy would hide the new status
         if body.status == 200:
             _failing.pop(key, None)
         else:

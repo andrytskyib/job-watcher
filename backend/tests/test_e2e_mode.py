@@ -182,6 +182,12 @@ def test_runs_fetch_through_their_worker(client: TestClient):
     client.post("/__test__/reset", headers={"x-e2e-worker": "1"})
     assert (stubs["1"].closed, stubs["2"].closed) == (True, False)
     assert set(e2e._fetchers) == {"2"}
+    client.post(  # a new fake status drops that worker's cache too
+        "/__test__/fake-source",
+        headers={"x-e2e-worker": "2"},
+        json={"path": "dou/feed.xml", "status": 500},
+    )
+    assert stubs["2"].closed and e2e._fetchers == {}
 
 
 def test_close_fetchers_closes_every_worker(client: TestClient):
