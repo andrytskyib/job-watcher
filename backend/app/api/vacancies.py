@@ -38,17 +38,18 @@ def row_dto(v: Vacancy) -> VacancyDTO:
     return VacancyDTO.model_validate({f: getattr(v, f) for f in _DTO_FIELDS})
 
 
-# ponytail: per-process dict, fine for one user and one uvicorn worker. Per profile (+ day, so
-# the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
+# ponytail: per-process dict, fine for one user and one uvicorn worker. Per DB + profile + day
+# (so the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
+# The DB is in the key because e2e workers each have their own DB with overlapping ids.
 _cache: OrderedDict[str, dict[int, tuple[datetime, Decision]]] = OrderedDict()
 _CACHE_PROFILES = 8
 _cache_lock = threading.Lock()  # sync endpoint: requests run in the threadpool
 
 
 def _decisions(
-    profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
+    db: str, profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
 ) -> dict[int, Decision]:
-    key = hashlib.sha256(f"{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
+    key = hashlib.sha256(f"{db}|{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
     with _cache_lock:
         entry = _cache.pop(key, {})
         _cache[key] = entry
@@ -118,7 +119,7 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
     if params.days:  # exact: the engine's age filter uses the same date
         conds.append(_posted >= now - timedelta(days=params.days))
     rows = db.scalars(select(Vacancy).where(*conds)).all()
-    d = _decisions(profile, rows, now)
+    d = _decisions(str(db.get_bind().engine.url), profile, rows, now)
 
     # Filtered out ignores the default "all but hidden" exclusion; an explicit status applies.
     matches = [r for r in rows if d[r.id].visible and (params.status or r.status != Status.hidden)]

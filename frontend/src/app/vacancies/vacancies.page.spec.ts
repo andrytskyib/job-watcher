@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -66,6 +68,18 @@ describe('VacanciesPage', () => {
     req.flush(vacancy(1, { status: 'saved' }));
     await settle();
     expect(el.querySelector('mat-card')!.textContent).toContain('saved');
+  });
+
+  it('sorts by best match unless a sort is chosen', async () => {
+    const { http, fixture, settle } = await render();
+    http
+      .expectOne((r) => r.url === '/api/vacancies')
+      .flush({ items: [], total: 0, page: 1, page_size: 20 });
+    await settle();
+    const select = fixture.debugElement.query(By.css('.sort mat-select'))
+      .componentInstance as MatSelect;
+    expect(select.value).toBe('-score');
+    expect(select.options.map((o) => o.viewValue)).toContain('Best match');
   });
 
   it('opens the detail drawer and saves notes', async () => {

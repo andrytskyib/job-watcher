@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { components } from './api.types';
 
 export const SOURCES = ['dou', 'djinni', 'linkedin'] as const;
 export const STATUSES = ['new', 'saved', 'applied', 'interview', 'rejected', 'hidden'] as const;
@@ -65,7 +66,7 @@ export interface Vacancy {
   /** Evaluated against the request's working copy; null on the filtered tab. */
   score: number | null;
   match_reasons: string[];
-  unverified: string[];
+  unverified: components['schemas']['FilterName'][];
   mismatch_reasons: string[];
 }
 

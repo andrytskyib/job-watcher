@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import models
+from app.api import vacancies
 from app.config import settings
 from app.db import get_db, make_engine
 from app.models import Base, Source, Vacancy
@@ -154,6 +155,8 @@ def mount_e2e(app: FastAPI) -> None:
         Base.metadata.drop_all(_engine())
         Base.metadata.create_all(_engine())
         _clocks.pop(_worker.get(), None)
+        # Same DB file, same ids, frozen clock: cached decisions would describe old rows.
+        vacancies._cache.clear()
         # ponytail: fake-source failures are global (scrapers fetch without the worker
         # header); reset clears them so a crashed test can't poison later ones. Per-worker
         # fake sources come with the pipeline (sources.spec stays serial until then).

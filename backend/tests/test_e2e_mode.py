@@ -77,6 +77,28 @@ def test_clock_is_per_worker(client: TestClient):
     assert models.utcnow().year != 2030  # outside a request: real clock
 
 
+def test_list_cache_never_crosses_workers_or_resets(client: TestClient):
+    """Frozen clock: rows in different worker DBs, or before and after a reset, share an id and
+    last_seen_at. Each must get its own decision."""
+    w1, w2 = {"x-e2e-worker": "1"}, {"x-e2e-worker": "2"}
+    clock = {"now": "2030-01-01T12:00:00Z"}
+    for h in (w1, w2):
+        client.post("/__test__/clock", headers=h, json=clock)
+    bad, ok = {"title": "T", "description": "gambling"}, {"title": "T"}
+    client.post("/__test__/seed", headers=w1, json={"vacancies": [bad]})
+    client.post("/__test__/seed", headers=w2, json={"vacancies": [ok]})
+
+    def hidden(h: dict[str, str]) -> int:
+        params = {"exclude_kw": ["gambling"], "tab": "filtered"}
+        return client.get("/api/vacancies", headers=h, params=params).json()["total"]
+
+    assert (hidden(w1), hidden(w2)) == (1, 0)
+    client.post("/__test__/reset", headers=w1)
+    client.post("/__test__/clock", headers=w1, json=clock)
+    client.post("/__test__/seed", headers=w1, json={"vacancies": [ok]})
+    assert hidden(w1) == 0
+
+
 def test_fake_sources(client: TestClient):
     assert "<rss" in client.get("/__fake_sources__/dou/feed.xml").text
     assert client.get("/__fake_sources__/../../config/sources.yaml").status_code == 404
