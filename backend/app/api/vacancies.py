@@ -1,20 +1,16 @@
 """GET /api/vacancies evaluates every candidate row against the working copy in the query
 params, on the fly (ADR 0007): SQL narrows by the cheap view params, the engine decides."""
 
-import hashlib
-import threading
-from collections import OrderedDict, defaultdict
-from collections.abc import Sequence
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import ColumnElement, func, or_, select
 
-from app.config import settings
 from app.db import DB
-from app.filters.engine import TO_MONTH, evaluate
-from app.filters.profile import Decision, FilterProfile, Verdict
+from app.filters.engine import TO_MONTH
+from app.filters.profile import Decision, Verdict
 from app.models import Status, Vacancy, utcnow
 from app.schemas import (
     DuplicateRef,
@@ -24,47 +20,11 @@ from app.schemas import (
     VacancyQuery,
     VacancyUpdate,
 )
-from app.scrapers.base import VacancyDTO
+from app.services import decision_cache
 
 router = APIRouter(prefix="/api/vacancies", tags=["vacancies"])
 
 _posted = func.coalesce(Vacancy.published_at, Vacancy.first_seen_at)
-_DTO_FIELDS = tuple(VacancyDTO.model_fields)
-
-
-def row_dto(v: Vacancy) -> VacancyDTO:
-    """A stored row as engine input. Stored values are already enriched, so reading them back
-    as explicit gives the same verdicts as at scrape time."""
-    return VacancyDTO.model_validate({f: getattr(v, f) for f in _DTO_FIELDS})
-
-
-# ponytail: per-process dict, fine for one user and one uvicorn worker. Per DB + profile + day
-# (so the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
-# The DB is in the key because e2e workers each have their own DB with overlapping ids.
-_cache: OrderedDict[str, dict[int, tuple[datetime, Decision]]] = OrderedDict()
-_CACHE_PROFILES = 8
-_cache_lock = threading.Lock()  # sync endpoint: requests run in the threadpool
-
-
-def _decisions(
-    db_url: str, profile: FilterProfile, rows: Sequence[Vacancy], now: datetime
-) -> dict[int, Decision]:
-    key = hashlib.sha256(f"{db_url}|{now.date()}|{profile.model_dump_json()}".encode()).hexdigest()
-    with _cache_lock:
-        entry = _cache.pop(key, {})
-        _cache[key] = entry
-        while len(_cache) > _CACHE_PROFILES:
-            _cache.popitem(last=False)
-    out = {}
-    for v in rows:
-        hit = entry.get(v.id)
-        if hit is None or hit[0] != v.last_seen_at:  # the pipeline bumps it on every rewrite
-            d = evaluate(
-                profile, row_dto(v), rates=settings.rates, now=now, first_seen_at=v.first_seen_at
-            )
-            entry[v.id] = hit = (v.last_seen_at, d)
-        out[v.id] = hit[1]
-    return out
 
 
 def _first_per_key(rows: list[Vacancy]) -> list[Vacancy]:
@@ -119,7 +79,7 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
     if params.days:  # exact: the engine's age filter uses the same date
         conds.append(_posted >= now - timedelta(days=params.days))
     rows = db.scalars(select(Vacancy).where(*conds)).all()
-    d = _decisions(str(db.get_bind().engine.url), profile, rows, now)
+    d = decision_cache.decisions(str(db.get_bind().engine.url), profile, rows, now)
 
     # Filtered out ignores the default "all but hidden" exclusion; an explicit status applies.
     matches = [r for r in rows if d[r.id].visible and (params.status or r.status != Status.hidden)]

@@ -291,13 +291,13 @@ def test_work_hours_and_overlap_reach_the_timezone_filter(client, add):
 
 
 def test_cache_keeps_the_last_8_profiles(client, add):
-    from app.api import vacancies
+    from app.services import decision_cache
 
     add()
     for n in range(8):
         get(client, nice=[f"kw{n}"])
-    first = next(iter(vacancies._cache))
+    first = next(iter(decision_cache._cache))
     get(client, nice=["kw0"])  # a hit moves kw0 to the end: kw1 is now the oldest
-    assert next(reversed(vacancies._cache)) == first
+    assert next(reversed(decision_cache._cache)) == first
     get(client, nice=["kw8"])
-    assert len(vacancies._cache) == 8 and first in vacancies._cache
+    assert len(decision_cache._cache) == 8 and first in decision_cache._cache

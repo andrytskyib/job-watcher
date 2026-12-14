@@ -18,6 +18,7 @@ from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy, utcnow
 from app.scrapers.base import Fetcher, VacancyDTO
 from app.scrapers.registry import all_scrapers
+from app.services import decision_cache
 from app.services.dedupe import dedupe_key
 from app.sources_config import SourcesFile
 
@@ -89,6 +90,7 @@ async def run_once(
     for kind in (k for k, ok in complete.items() if ok):
         _mark_missing(db, kind, seen)
     db.commit()  # lifecycle updates never depend on the filter step
+    decision_cache.clear()  # the list re-evaluates rewritten rows (ADR 0007)
     visible = _evaluate(db, seen)
     db.commit()
     return RunSummary(per_source, errors, visible, len(seen) - visible)

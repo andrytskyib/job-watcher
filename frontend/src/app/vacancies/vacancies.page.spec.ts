@@ -56,7 +56,13 @@ describe('VacanciesPage', () => {
     const { http, el, settle } = await render();
     http
       .expectOne((r) => r.url === '/api/vacancies')
-      .flush({ items: [vacancy(1), vacancy(2)], total: 2, page: 1, page_size: 20 });
+      .flush({
+        items: [vacancy(1), vacancy(2)],
+        total: 2,
+        page: 1,
+        page_size: 20,
+        counts: { matches: 2, filtered: 0 },
+      });
     await settle();
     expect(el.querySelectorAll('mat-card').length).toBe(2);
     expect(el.textContent).toContain('2 vacancies');
@@ -74,7 +80,7 @@ describe('VacanciesPage', () => {
     const { http, fixture, settle } = await render();
     http
       .expectOne((r) => r.url === '/api/vacancies')
-      .flush({ items: [], total: 0, page: 1, page_size: 20 });
+      .flush({ items: [], total: 0, page: 1, page_size: 20, counts: { matches: 0, filtered: 0 } });
     await settle();
     const select = fixture.debugElement.query(By.css('.sort mat-select'))
       .componentInstance as MatSelect;

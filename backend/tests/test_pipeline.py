@@ -6,16 +6,18 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import func, select
 
 from app import fetchers, models
-from app.api.vacancies import row_dto
 from app.config import settings
 from app.filters.engine import evaluate
 from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
 from app.pipeline import _columns, run_once
 from app.scrapers.base import VacancyDTO
+from app.services import decision_cache
+from app.services.decision_cache import row_dto
 from app.sources_config import SourcesFile, load_sources
 
 DOU_ITEM = "382544"  # Preply, "Senior II Full-Stack Engineer (Front-end Heavy)"
@@ -224,6 +226,28 @@ def test_stored_rows_re_evaluate_to_the_scrape_time_decision(db):
         stored = {(r["filter"], r["verdict"]) for r in d.results}
         assert (again.visible, again.score) == (d.visible, d.score), v.title
         assert {(r.filter, r.verdict) for r in again.results} == stored, v.title
+
+
+def test_run_clears_the_list_cache(db):
+    """Under a frozen clock a rewritten row keeps its last_seen_at: only the clear saves it."""
+    decision_cache._cache["stale"] = {}
+    run(db)
+    assert not decision_cache._cache
+
+
+def test_cache_is_cleared_even_if_evaluation_fails(db, monkeypatch):
+    """The clear comes right after the lifecycle commit, before the filter step."""
+
+    def boom(*_a, **_k):
+        raise RuntimeError("engine down")
+
+    from app import pipeline
+
+    monkeypatch.setattr(pipeline, "_evaluate", boom)
+    decision_cache._cache["stale"] = {}
+    with pytest.raises(RuntimeError, match="engine down"):
+        run(db)
+    assert not decision_cache._cache
 
 
 def test_unknown_scraper_fails_only_its_source(db):

@@ -115,7 +115,8 @@ have no score, so `tab=filtered` defaults to `-date` and does not offer `-score`
 - `tab=filtered` lists only vacancies hidden by the filter engine (a hard MISMATCH). It ignores the
   default "all but hidden" status exclusion but applies an explicit `status` param. Vacancies the
   user hid are reached through `status=hidden` on either tab. Tab counts use the same view params
-  (`q`, `sources`, `status`, `show_duplicates`).
+  (`q`, `sources`, `status`, `show_duplicates`) and `days`: `days` narrows in SQL before the
+  engine, so vacancies older than `days` are in neither tab nor count (ADR 0007 #2).
 
 **Retired and changed params.** The old view filters are replaced by profile fields. An old link
 is rewritten once (`replaceUrl`) to the new names and from then on follows `docs/FILTERS.md`

@@ -29,9 +29,9 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def _fresh_list_cache() -> None:
     """Each test DB reuses ids: no decision may leak between tests."""
-    from app.api import vacancies
+    from app.services import decision_cache
 
-    vacancies._cache.clear()
+    decision_cache.clear()
 
 
 @pytest.fixture

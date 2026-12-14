@@ -16,7 +16,7 @@ statuses and a pipeline board. Later: a CV parser fills the filter profile.
 | `backend/app/scrapers/` | `base.py` (`VacancyDTO`, `BaseScraper`, `Fetcher`), `registry.py`, one module per source |
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
-| `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier) |
+| `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier), `decision_cache.py` (list decisions, ADR 0007) |
 | `backend/alembic/` | migrations (`render_as_batch` for SQLite) |
 | `backend/scripts/refresh_fixtures.py` | fetch + sanitize one fixture |
 | `backend/tests/fixtures/<scraper>/` | real sanitized pages + `expected.json` golden parses |
