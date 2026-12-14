@@ -10,6 +10,7 @@ const NAV = [
   { path: '/vacancies', label: 'Vacancies', icon: 'work' },
   { path: '/pipeline', label: 'Pipeline', icon: 'view_kanban' },
   { path: '/profiles', label: 'Filter profiles', icon: 'tune' },
+  { path: '/sources', label: 'Sources', icon: 'rss_feed' },
 ];
 
 /**

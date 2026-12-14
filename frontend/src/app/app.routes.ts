@@ -23,5 +23,10 @@ export const routes: Routes = [
     title: 'Filter profiles',
     loadComponent: () => import('./profiles/profiles.page').then((m) => m.ProfilesPage),
   },
+  {
+    path: 'sources',
+    title: 'Sources',
+    loadComponent: () => import('./sources/sources.page').then((m) => m.SourcesPage),
+  },
   { path: '**', redirectTo: 'vacancies' },
 ];

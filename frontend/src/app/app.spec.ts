@@ -69,8 +69,10 @@ describe('App', () => {
       '/vacancies',
       '/pipeline',
       '/profiles',
+      '/sources',
     ]);
     expect(links[2].textContent).toContain('Filter profiles');
+    expect(links[3].textContent).toContain('Sources');
     expect(links[0].getAttribute('aria-current')).toBe('page');
     expect(links[1].getAttribute('aria-current')).toBeNull();
   });

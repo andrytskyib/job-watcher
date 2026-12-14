@@ -17,6 +17,9 @@ export type FilterName = Schemas['FilterName'];
 export type FilterResult = Schemas['FilterResult'];
 export type Profile = Schemas['ProfileOut'];
 export type VacancyDetail = Schemas['VacancyDetail'];
+export type SourceStatus = Schemas['SourceStatusOut'];
+export type ScrapeRun = Schemas['ScrapeRunOut'];
+export type RunSummary = Schemas['RunSummaryOut'];
 
 type ListParams = NonNullable<
   operations['list_vacancies_api_vacancies_get']['parameters']['query']
@@ -81,5 +84,27 @@ export class ApiService {
 
   deleteProfile(id: number): Observable<void> {
     return this.http.delete<void>(`/api/profiles/${id}`);
+  }
+
+  listSources(): Observable<SourceStatus[]> {
+    return this.http.get<SourceStatus[]>('/api/sources');
+  }
+
+  /** Newest first. */
+  listRuns(limit: number): Observable<ScrapeRun[]> {
+    return this.http.get<ScrapeRun[]>('/api/runs', { params: { limit } });
+  }
+
+  /** Awaits the whole run; 409 while another run is going. */
+  runSource(name: string): Observable<RunSummary> {
+    return this.http.post<RunSummary>(`/api/sources/${encodeURIComponent(name)}/run`, null);
+  }
+
+  runAll(): Observable<RunSummary> {
+    return this.http.post<RunSummary>('/api/runs', null);
+  }
+
+  setSourceEnabled(name: string, enabled: boolean): Observable<SourceStatus> {
+    return this.http.patch<SourceStatus>(`/api/sources/${encodeURIComponent(name)}`, { enabled });
   }
 }

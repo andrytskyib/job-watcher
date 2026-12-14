@@ -216,11 +216,14 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 
 ### 6. Sources (`/sources`)
 - *Run all enabled* button (accessible name contains "Run all").
-- `mat-table`, one row per source: Source (name, kind + description) · Last run (status chip
-  success / error / running / never run, time + duration, error text in the error colour) ·
-  Found / new · Enabled (`mat-slide-toggle`, `role="switch"`) · *Run now* (disabled while running
-  or disabled). The e2e page object finds rows by `role="row"`, so this must stay a table; on
-  mobile it scrolls horizontally.
+- A plain `.t` table (as on vacancy detail), one row per source: Source (name, scraper) · Last
+  run (status chip success / error / running / never run, time + duration, error text in the
+  error colour) · Found / new · Enabled (native `.sw` checkbox with `role="switch"`, as on
+  profiles; locked when `sources.yaml` disables the source) · *Run now* (disabled while a run is
+  going or the source is disabled). The e2e page object finds rows by `role="row"`, so this must
+  stay a table; on mobile it scrolls horizontally.
+- The toggle only switches a source off or back on: a source runs when `sources.yaml` **and** the
+  toggle say enabled (`PATCH /api/sources/{name}`).
 - Health: "failed N runs in a row", "0 items found" warnings.
 
 ### 7. Dashboard (`/dashboard`)

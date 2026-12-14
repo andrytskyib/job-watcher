@@ -11,6 +11,7 @@ describe('routes', () => {
       'vacancies/:id',
       'pipeline',
       'profiles',
+      'sources',
     ]);
     for (const r of pages) expect(await r.loadComponent()).toBeTruthy();
   });
