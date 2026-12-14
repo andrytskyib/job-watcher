@@ -225,6 +225,9 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - The toggle only switches a source off or back on: a source runs when `sources.yaml` **and** the
   toggle say enabled (`PATCH /api/sources/{name}`).
 - Health: "failed N runs in a row", "0 items found" warnings.
+- Built differently from the artboard: a disabled row is tinted (`--sc-low`), not faded to
+  opacity .7, which fails 4.5:1 text contrast; the Source cell shows the scraper, as the API has
+  no per-source description; the intro line names no interval (the API doesn't expose it).
 
 ### 7. Dashboard (`/dashboard`)
 - Stat tiles (links): New in 24h, Matches for the active profile, In pipeline, Source health.

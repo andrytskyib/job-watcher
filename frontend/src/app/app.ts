@@ -10,7 +10,7 @@ const NAV = [
   { path: '/vacancies', label: 'Vacancies', icon: 'work' },
   { path: '/pipeline', label: 'Pipeline', icon: 'view_kanban' },
   { path: '/profiles', label: 'Filter profiles', icon: 'tune' },
-  { path: '/sources', label: 'Sources', icon: 'rss_feed' },
+  { path: '/sources', label: 'Sources', icon: 'dns' },
 ];
 
 /**
@@ -113,6 +113,10 @@ const NAV = [
       padding: 0 4px;
     }
     @media (max-width: 720px) {
+      /* Wrapped rows: without this a short page shares its spare height with the top bar. */
+      .shell {
+        align-content: flex-start;
+      }
       .nav {
         flex: 1 1 100%;
         max-width: none;

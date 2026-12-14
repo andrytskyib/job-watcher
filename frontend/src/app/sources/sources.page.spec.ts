@@ -1,9 +1,12 @@
+import { formatDate } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ScrapeRun, SourceStatus } from '../api.service';
-import { SourcesPage, duration } from './sources.page';
+import { utc } from '../vacancies/vacancy-card';
+import { SourceRow } from './sources.store';
+import { SourcesPage, duration, when } from './sources.page';
 
 const src = (name: string, over: Partial<SourceStatus> = {}): SourceStatus => ({
   name,
@@ -57,7 +60,7 @@ describe('SourcesPage', () => {
     };
     const row = (name: string) =>
       [...el.querySelectorAll<HTMLElement>('tbody tr')].find(
-        (r) => r.querySelector('strong')!.textContent === name,
+        (r) => r.querySelector('.name')!.textContent === name,
       )!;
     const button = (name: string, text: string) =>
       [...row(name).querySelectorAll<HTMLButtonElement>('button')].find((b) =>
@@ -100,8 +103,12 @@ describe('SourcesPage', () => {
     expect(row('ok').textContent).toContain('12 / 2');
     expect(row('broken').textContent).toContain('error');
     expect(row('broken').textContent).toContain('HTTP 500');
-    expect(row('broken').textContent).toContain('Failed 2 runs in a row');
-    expect(row('broken').textContent).toContain('—');
+    expect(row('broken').textContent).toContain('failed 2 runs in a row');
+    expect(row('broken').querySelector('code')!.textContent).toBe('HTTP 500');
+    expect(row('broken').textContent).toContain('0 / 2'); // a failed run still shows its counts
+    expect(row('fresh').textContent).toContain('—');
+    expect(row('off').textContent).toContain('disabled in sources.yaml');
+    expect(row('off').classList).toContain('off');
     expect(row('empty').textContent).toContain('0 items found');
     expect(row('fresh').textContent).toContain('never run');
     expect(toggle('off').disabled).toBe(true);
@@ -116,7 +123,7 @@ describe('SourcesPage', () => {
     http.expectOne('/api/sources').flush('boom', { status: 500, statusText: 'err' });
     http.expectOne((r) => r.url === '/api/runs').flush([]);
     await settle();
-    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not load the sources');
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not load sources');
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     TestBed.tick();
     http.expectOne('/api/sources').flush([]);
@@ -221,5 +228,24 @@ describe('duration', () => {
   it('formats seconds and minutes; an unfinished run has none', () => {
     expect(duration(run('x', { finished_at: '2026-12-01T10:02:05' }))).toBe('2 min 5 s');
     expect(duration(run('x', { finished_at: null }))).toBe('');
+  });
+});
+
+describe('when', () => {
+  const row = (over: Partial<SourceRow>) =>
+    ({ ...src('x'), failedInARow: 0, running: false, saving: false, ...over }) as SourceRow;
+  it('says Today for a run today, the date otherwise', () => {
+    const at = '2026-12-01T10:00:03';
+    const r = row({ last_run_at: at, last: run('x') });
+    // `now` built from the run's own local instant, so the check holds in any time zone.
+    const local = new Date(utc(at));
+    const soon = new Date(local.getTime() + 60_000);
+    const later = new Date(local);
+    later.setDate(later.getDate() + 4);
+    const time = formatDate(local, 'HH:mm', 'en-US');
+    expect(when(r, soon)).toBe(`Today ${time} · 3 s`);
+    expect(when(r, later)).toBe(`${formatDate(local, 'MMM d', 'en-US')}, ${time} · 3 s`);
+    expect(when(row({ running: true }))).toBe('started just now');
+    expect(when(row({}))).toBe('');
   });
 });
