@@ -59,7 +59,7 @@ Runtime state for a source; the declarative list lives in `config/sources.yaml`.
 | config | JSON | |
 | last_run_at | datetime \| null | |
 | last_status | str(20) \| null | |
-| last_error | text \| null | |
+| last_error | text \| null | short summary shown in the UI (`HTTP 500`, URLs replaced), ≤ 500 chars; also `scrape_runs.error`. Rows written before 2026-12-15 may hold the raw message |
 
 ### Source kind
 

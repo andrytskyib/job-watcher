@@ -2,11 +2,13 @@
 See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e test."""
 
 import logging
+import re
 from collections.abc import Set
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
+import httpx
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,8 +27,20 @@ from app.sources_config import SourcesFile
 CLOSE_AFTER_MISSED_RUNS = 2
 REPOST_WINDOW = timedelta(days=30)  # an original last seen longer ago is a new job
 MAX_ERROR_CHARS = 500  # errors come from untrusted pages: one bounded line
+# scheme://anything, or a dotted host followed by a path (dou.ua/jobs/?q=...)
+_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+|\b[\w-]+(?:\.[\w-]+)+/\S*", re.I)
 
 log = logging.getLogger(__name__)
+
+
+def error_summary(exc: Exception) -> str:
+    """The short text the UI shows (docs/UI_DESIGN.md, Security requirements): no full URLs,
+    one bounded line. The full message is in the debug traceback."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    # Cap before the regex: it is quadratic on long tokens, and the text may come from a page.
+    msg = _URL.sub("<url>", str(exc)[: MAX_ERROR_CHARS * 4]) or type(exc).__name__
+    return " ".join(msg.split())[:MAX_ERROR_CHARS]
 
 
 @dataclass
@@ -86,7 +100,7 @@ async def run_once(
             run.found_count, run.new_count = len(dtos), new
             per_source[src.name] = (len(dtos), new)
         except Exception as exc:
-            msg = " ".join((str(exc) or type(exc).__name__).split())[:MAX_ERROR_CHARS]
+            msg = error_summary(exc)
             log.error("source %s failed: %s", src.name, msg)
             log.debug("source %s traceback", src.name, exc_info=exc)  # raw page text inside
             db.rollback()  # drop this source's partial work; Source/ScrapeRun are committed

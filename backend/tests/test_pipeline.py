@@ -3,9 +3,11 @@ Unmarked (not e2e) so the unit gate covers app/pipeline.py."""
 
 import asyncio
 import re
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import func, select
 
@@ -14,7 +16,7 @@ from app.config import settings
 from app.filters.engine import evaluate
 from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
-from app.pipeline import _columns, run_once
+from app.pipeline import _columns, error_summary, run_once
 from app.scrapers.base import VacancyDTO
 from app.services import decision_cache
 from app.services.decision_cache import row_dto
@@ -328,3 +330,24 @@ def test_columns_keep_hourly_period_and_cap_category():
     cols = _columns(dto)
     assert cols["salary_period"] == "hour"
     assert cols["category"] == "x" * 100
+
+
+def test_error_summary_is_short_and_has_no_urls():
+    req = httpx.Request("GET", "https://djinni.co/jobs/?primary_keyword=JavaScript&token=x")
+    resp = httpx.Response(500, request=req)
+    exc = httpx.HTTPStatusError(
+        f"Server error '500' for url '{req.url}'", request=req, response=resp
+    )
+    assert error_summary(exc) == "HTTP 500"
+    assert error_summary(ValueError("bad page at https://dou.ua/x?y=1 \n now")) == (
+        "bad page at <url> now"
+    )
+    assert error_summary(ValueError("robots.txt denies djinni.co/jobs/?k=JS")) == (
+        "robots.txt denies <url>"
+    )
+    assert error_summary(ValueError()) == "ValueError"
+    assert len(error_summary(ValueError("x" * 9000))) == 500
+    t0 = time.perf_counter()
+    for junk in ("a-" * 100_000, "a." * 100_000):
+        assert len(error_summary(ValueError(junk))) <= 500
+    assert time.perf_counter() - t0 < 1  # uncapped, these took tens of seconds
