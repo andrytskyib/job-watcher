@@ -10,7 +10,8 @@ from sqlalchemy import func, select
 
 from app import fetchers, models
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
-from app.pipeline import run_once
+from app.pipeline import _columns, run_once
+from app.scrapers.base import VacancyDTO
 from app.sources_config import SourcesFile, load_sources
 
 DOU_ITEM = "382544"  # Preply, "Senior II Full-Stack Engineer (Front-end Heavy)"
@@ -242,3 +243,23 @@ def test_repost_after_the_window_is_a_new_job(db, monkeypatch):
     run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "999999")})
     repost = dou(db, "999999")
     assert repost.reposted_from is None and repost.first_seen_at == t0 + timedelta(days=31)
+
+
+def test_category_and_salary_period_are_stored(db):
+    """The list re-evaluates stored rows (ADR 0007): both are inputs of the engine."""
+    run(db)
+    v = dou(db, DOU_ITEM)
+    assert v.category == "Front End"
+    periods = set(db.scalars(select(Vacancy.salary_period).where(Vacancy.salary_min.is_not(None))))
+    assert periods == {"month"}
+    assert db.scalar(select(Vacancy.salary_period).where(Vacancy.salary_min.is_(None))) is None
+
+
+def test_hourly_period_and_long_category_survive_the_upsert():
+    dto = VacancyDTO(
+        source="dou", external_id="1", url="https://x", title="Dev",
+        salary_min=40, salary_currency="USD", salary_period="hour", category="x" * 500,
+    )  # fmt: skip
+    cols = _columns(dto)
+    assert cols["salary_period"] == "hour"
+    assert cols["category"] == "x" * 100

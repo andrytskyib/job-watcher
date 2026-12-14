@@ -26,6 +26,8 @@ Unique on `(source, external_id)`.
 | employment_type, seniority | str(50) \| null | |
 | salary_min, salary_max | int \| null | |
 | salary_currency | str(10) \| null | |
+| salary_period | `hour`\|`month`\|`year` \| null | null = monthly (ADR 0005 #8); the list re-evaluates rows (ADR 0007) |
+| category | str(100) \| null | the source's raw category, input of the category filter |
 | description | text | default `""` |
 | description_is_full | bool | default `False` = snippet; must-have can't `MISMATCH` on it |
 | tags | JSON list[str] | |

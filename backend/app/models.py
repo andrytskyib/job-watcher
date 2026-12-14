@@ -1,10 +1,12 @@
 import enum
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, get_args
 
 from sqlalchemy import JSON, Enum, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
+
+from app.scrapers.base import SalaryPeriod
 
 # Test hook: app.e2e swaps this to freeze the clock (FAKE_NOW, POST /__test__/clock).
 fake_now: Callable[[], datetime | None] | None = None
@@ -43,6 +45,7 @@ def check_scraper_name(value: str) -> str:
 _CHOICES = {  # None = unknown, always allowed
     "work_format": {"remote", "hybrid", "office"},
     "english_level": {"A1", "A2", "B1", "B2", "C1", "C2", "none"},  # none = not required
+    "salary_period": set(get_args(SalaryPeriod)),
 }
 
 
@@ -63,6 +66,8 @@ class Vacancy(Base):
     salary_min: Mapped[int | None]
     salary_max: Mapped[int | None]
     salary_currency: Mapped[str | None] = mapped_column(String(10))
+    salary_period: Mapped[str | None] = mapped_column(String(10))  # hour/month/year, null = month
+    category: Mapped[str | None] = mapped_column(String(100))  # source's raw category
     description: Mapped[str] = mapped_column(Text, default="")
     tags: Mapped[list[str]] = mapped_column(default=list)
     published_at: Mapped[datetime | None]
@@ -88,7 +93,7 @@ class Vacancy(Base):
     def _check_source(self, _key: str, value: str) -> str:
         return check_scraper_name(value)
 
-    @validates("work_format", "english_level")
+    @validates("work_format", "english_level", "salary_period")
     def _check_choice(self, key: str, value: str | None) -> str | None:
         if value is not None and value not in _CHOICES[key]:
             raise ValueError(f"invalid {key} {value!r}; expected one of {sorted(_CHOICES[key])}")

@@ -154,6 +154,8 @@ def _columns(dto: VacancyDTO) -> dict[str, Any]:
         "salary_min": e.salary_min,
         "salary_max": e.salary_max,
         "salary_currency": e.salary_currency,
+        "salary_period": e.salary_period,
+        "category": dto.category[:100] if dto.category else None,  # untrusted, column width
         "seniority": ", ".join(levels) or None,
         "employment_type": ", ".join(sorted(e.employment_types)) or None,
         "provenance": e.provenance,
