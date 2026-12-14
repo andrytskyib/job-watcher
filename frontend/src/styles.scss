@@ -37,3 +37,59 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+// Custom roles (docs/UI_DESIGN.md, Design tokens): light-dark() follows body's color-scheme.
+html {
+  --app-warn-container: light-dark(#ffe08a, #574500);
+  --app-on-warn-container: light-dark(#3d2f00, #ffe08a);
+  --app-ok-container: light-dark(#c8efc9, #1f4d26);
+  --app-on-ok-container: light-dark(#0b3d13, #b7f0bb);
+  --app-mismatch-container: light-dark(#ffdad6, #93000a);
+  --app-on-mismatch-container: light-dark(#410002, #ffdad6);
+}
+
+:focus-visible {
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+// Static chips: match / unverified / mismatch / ok. Icon + text, never colour alone.
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+  &.match {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+  &.unverified {
+    background: var(--app-warn-container);
+    color: var(--app-on-warn-container);
+  }
+  &.mismatch {
+    background: var(--app-mismatch-container);
+    color: var(--app-on-mismatch-container);
+  }
+  &.ok {
+    background: var(--app-ok-container);
+    color: var(--app-on-ok-container);
+  }
+}
+
+.page {
+  padding: 24px 28px;
+  @media (max-width: 720px) {
+    padding: 14px;
+  }
+}

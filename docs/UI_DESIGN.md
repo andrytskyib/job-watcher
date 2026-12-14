@@ -145,7 +145,8 @@ The backend evaluates the working copy on the fly: `docs/decisions/0007-evaluate
 ## App shell (8)
 
 - `mat-sidenav-container`: `mat-sidenav mode="side"` (240 px) with `mat-nav-list` on ≥ 721 px;
-  below that a top `mat-toolbar` with a scrollable icon+label nav (`mat-tab-nav-bar`).
+  below that a top `mat-toolbar` with a scrollable icon+label nav of `mat-button` links (not
+  `mat-tab-nav-bar`: it needs a tab panel, and one `router-outlet` serves both layouts).
 - Items: Dashboard, Vacancies (new count), Pipeline (count), Filter profiles, Sources. Active item
   has `aria-current="page"`.
 - Footer: "Next run in N min" and the theme button, named "Switch to dark theme" / "Switch to light
