@@ -187,15 +187,25 @@ describe('SourcesPage', () => {
   });
 
   it('the toggle saves, and rolls back when the save fails', async () => {
-    const { http, load, settle, toggle, button, snack } = await render();
+    const { http, el, load, settle, toggle, button, runAll, snack } = await render();
     await load([src('ok')]);
     toggle('ok').click();
     await settle();
     expect(button('ok', 'Run now').disabled).toBe(true);
+    // Until the save lands: still focusable for keyboard users, but a click is ignored.
+    expect(toggle('ok').disabled).toBe(false);
+    expect(toggle('ok').getAttribute('aria-disabled')).toBe('true');
+    expect(el.querySelector('[role="progressbar"]')!.getAttribute('aria-label')).toBe('Saving');
+    toggle('ok').click();
+    await settle();
+    expect(toggle('ok').checked).toBe(false);
+    expect(runAll().disabled).toBe(true); // a run must see the saved state
     const req = http.expectOne({ url: '/api/sources/ok', method: 'PATCH' });
     expect(req.request.body).toEqual({ enabled: false });
     req.flush(src('ok', { enabled: false }));
     await settle();
+    expect(toggle('ok').getAttribute('aria-disabled')).toBeNull();
+    expect(runAll().disabled).toBe(false);
     expect(snack).toHaveBeenCalledWith('ok disabled', 'OK', { duration: 3000 });
 
     toggle('ok').click();

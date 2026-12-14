@@ -17,7 +17,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            await scheduler.close_shared_fetcher()
+            from app.e2e import close_fetchers
+
+            await close_fetchers()
         return
     task = asyncio.create_task(scheduler.start())
     try:

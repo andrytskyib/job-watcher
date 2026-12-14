@@ -11,6 +11,8 @@ export interface SourceRow extends SourceStatus {
   /** Newest runs that failed back to back. */
   failedInARow: number;
   running: boolean;
+  /** Its toggle is being saved. */
+  saving: boolean;
 }
 
 /** Screen 6: sources, their last run, Run now / Run all and the enabled toggle. */
@@ -24,7 +26,9 @@ export class SourcesStore {
   readonly runs = rxResource({ stream: () => this.api.listRuns(200) });
   /** Names of the sources in the run that is going; the backend runs one at a time. */
   readonly running = signal<ReadonlySet<string>>(new Set());
-  readonly busy = computed(() => this.running().size > 0);
+  /** Names whose toggle save is in flight: a run waits for it, so it sees the saved state. */
+  readonly saving = signal<ReadonlySet<string>>(new Set());
+  readonly busy = computed(() => this.running().size > 0 || this.saving().size > 0);
 
   readonly rows = computed<SourceRow[]>(() => {
     const runs = this.runs.hasValue() ? this.runs.value() : [];
@@ -36,6 +40,7 @@ export class SourcesStore {
         last: mine[0],
         failedInARow: ok === -1 ? mine.length : ok,
         running: this.running().has(s.name),
+        saving: this.saving().has(s.name),
       };
     });
   });
@@ -57,12 +62,15 @@ export class SourcesStore {
         all?.map((x) => (x.name === s.name ? { ...x, enabled: on } : x)),
       );
     set(enabled);
+    this.saving.update((n) => new Set([...n, s.name]));
     try {
       await firstValueFrom(this.api.setSourceEnabled(s.name, enabled));
       this.snack.open(`${s.name} ${enabled ? 'enabled' : 'disabled'}`, 'OK', { duration: 3000 });
     } catch {
       set(!enabled);
       this.snack.open(`Could not save the toggle of ${s.name}`, 'OK', { duration: 5000 });
+    } finally {
+      this.saving.update((n) => new Set([...n].filter((x) => x !== s.name)));
     }
   }
 

@@ -184,6 +184,13 @@ def test_runs_fetch_through_their_worker(client: TestClient):
     assert set(e2e._fetchers) == {"2"}
 
 
+def test_close_fetchers_closes_every_worker(client: TestClient):
+    stubs = [_StubFetcher(), _StubFetcher()]
+    e2e._fetchers.update({"1": stubs[0], "2": stubs[1]})
+    asyncio.run(e2e.close_fetchers())
+    assert [s.closed for s in stubs] == [True, True] and e2e._fetchers == {}
+
+
 def test_a_worker_builds_its_own_fetcher(client: TestClient):
     token = e2e._worker.set("4")
     try:

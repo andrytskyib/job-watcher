@@ -82,8 +82,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run,
   `PATCH /api/sources/{name} {"enabled": bool}` the UI toggle).
   A run is awaited inside the request, and returns 409 while another run is going.
-  The run POSTs and the toggle PATCH answer 403 to a foreign `Origin` (not in `cors_origins`, not the app's own; no
-  `Origin` is allowed), and API and scheduled runs share one process-wide `PoliteFetcher`.
+  The run POSTs and the toggle PATCH answer 403 to a foreign `Origin` (not in `cors_origins`,
+  not the app's own; no `Origin` is allowed), and API and scheduled runs share one
+  process-wide `PoliteFetcher` (e2e mode: one per Playwright worker, see `app/e2e.py`).
+  The UI toggle is applied in `run_once`, so the scheduler obeys it too.
 - **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard.
 
 ## Config split: YAML vs DB

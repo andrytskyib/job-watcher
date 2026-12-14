@@ -78,6 +78,12 @@ class _WorkerFetcher:
         return await _fetchers[w].get_text(url.replace(_FAKE, f"{_FAKE}w{w}/", 1), params)
 
 
+async def close_fetchers() -> None:
+    """Shutdown: e2e runs never use the scheduler's shared fetcher, only these."""
+    while _fetchers:
+        await _fetchers.popitem()[1].aclose()
+
+
 @contextmanager
 def _exclusive_per_worker() -> Iterator[None]:
     """scheduler.exclusive, per worker: one worker's run never answers 409 to another."""

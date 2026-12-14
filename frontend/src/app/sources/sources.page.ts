@@ -45,7 +45,9 @@ export function chip(s: SourceRow): { label: string; cls: string } {
         <div
           class="bar"
           role="progressbar"
-          [attr.aria-label]="store.busy() ? 'Running' : 'Loading sources'"
+          [attr.aria-label]="
+            store.running().size ? 'Running' : store.saving().size ? 'Saving' : 'Loading sources'
+          "
         >
           <i></i>
         </div>
@@ -127,6 +129,8 @@ export function chip(s: SourceRow): { label: string; cls: string } {
                         role="switch"
                         [checked]="s.enabled"
                         [disabled]="!s.enabled_in_config"
+                        [attr.aria-disabled]="s.saving || null"
+                        (click)="s.saving ? $event.preventDefault() : null"
                         [attr.aria-label]="'Enable ' + s.name"
                         [attr.aria-describedby]="s.enabled_in_config ? null : 'yaml-off'"
                         (change)="store.setEnabled(s, $any($event.target).checked)"
