@@ -1,11 +1,11 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { forkJoin, map } from 'rxjs';
-import { ApiService, VacancyQuery } from '../api.service';
+import { ApiService, Status, VacancyQuery } from '../api.service';
 import { fromProfile } from '../vacancies/profile-params';
 
 /** Statuses on the board that are still in play (rejected is out of it). */
-export const IN_PIPELINE = ['saved', 'applied', 'interview'] as const;
+const IN_PIPELINE = ['saved', 'applied', 'interview'] as const satisfies Status[];
 
 /** Screen 7: global counts, the active profile's matches, source health and recent runs. */
 @Injectable()
@@ -51,7 +51,15 @@ export class DashboardStore {
 
   private readonly all = [this.summary, this.profiles, this.sources, this.runs, this.matches];
   readonly loading = computed(() => !this.summary.hasValue() && this.summary.isLoading());
-  readonly error = computed(() => this.all.some((r) => r.error()));
+  /** Only the totals take the whole page down; other parts show "—" and are named here. */
+  readonly error = computed(() => !!this.summary.error());
+  readonly failed = computed(() =>
+    [
+      (this.profiles.error() || this.matches.error()) && 'matches',
+      this.sources.error() && 'source health',
+      this.runs.error() && 'recent runs',
+    ].filter((x): x is string => typeof x === 'string'),
+  );
   readonly empty = computed(
     () => this.summary.hasValue() && !Object.values(this.summary.value().by_source).length,
   );
@@ -74,6 +82,6 @@ export class DashboardStore {
   });
 
   reload(): void {
-    this.all.forEach((r) => r.reload());
+    this.all.filter((r) => r.error()).forEach((r) => r.reload());
   }
 }

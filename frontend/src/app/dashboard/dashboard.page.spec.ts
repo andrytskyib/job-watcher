@@ -140,20 +140,69 @@ describe('DashboardPage', () => {
     expect(el.textContent).not.toContain('match your profile');
   });
 
-  it('shows an error state with retry', async () => {
-    const { el, settle, load } = await render();
+  it('failed totals take the page down; retry refetches only them', async () => {
+    const { http, el, settle, load } = await render();
     (await load('x')).forEach((r) => r.flush(page(0, 0)));
     await settle();
     const alert = el.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('Could not load the dashboard');
+    expect(alert.textContent).toContain('vacancy totals');
     alert.querySelector('button')!.click();
     TestBed.tick();
-    const again = await load(summary());
-    expect(again.length).toBe(2); // once, not again when the equal profiles arrive
-    again.forEach((r) => r.flush(page(0, 0)));
+    http.expectOne('/api/vacancies/summary').flush(summary());
+    http.expectNone((r) => r.url !== '/api/vacancies/summary');
     await settle();
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(el.textContent).toContain('No runs yet');
+  });
+
+  it('other failures keep the totals and name what failed', async () => {
+    const { http, el, settle, group } = await render();
+    const fail = { status: 500, statusText: 'err' };
+    http.expectOne('/api/vacancies/summary').flush(summary());
+    http.expectOne('/api/profiles').flush('x', fail);
+    http.expectOne('/api/sources').flush('x', fail);
+    http.expectOne('/api/runs?limit=8').flush('x', fail);
+    await settle();
+    expect(group('dou').textContent).toContain('18');
+    expect(group('Matches').textContent).toContain('—');
+    expect(group('Source health').textContent).toContain('—');
+    expect(el.textContent).not.toContain('No runs yet');
+    expect(el.querySelector('section.runs p')!.textContent!.trim()).toBe('—');
+    const alert = el.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('Could not load matches, source health, recent runs.');
+    alert.querySelector('button')!.click();
+    TestBed.tick();
+    http.expectNone('/api/vacancies/summary');
+    http.expectOne('/api/profiles').flush([]);
+    http.expectOne('/api/sources').flush([src('dou-frontend')]);
+    http.expectOne('/api/runs?limit=8').flush([run()]);
+    await new Promise((r) => setTimeout(r));
+    TestBed.tick();
+    http.match((r) => r.url === '/api/vacancies').forEach((r) => r.flush(page(3, 1)));
+    await settle();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(group('Matches').textContent).toContain('3');
+    expect(group('Source health').textContent).toContain('1 / 1');
+  });
+
+  it('a failed matches call retries itself, not the profiles', async () => {
+    const { http, el, settle, group, load } = await render();
+    const fail = { status: 500, statusText: 'err' };
+    (await load(summary(), [profile]))[0].flush('x', fail); // forkJoin cancels the other
+    await settle();
+    expect(group('Matches · Angular remote').textContent).toContain('—');
+    const alert = el.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('Could not load matches.');
+    alert.querySelector('button')!.click();
+    TestBed.tick();
+    http.expectNone('/api/profiles');
+    const again = http.match((r) => r.url === '/api/vacancies');
+    expect(again.length).toBe(2);
+    again.forEach((r) => r.flush(page(19, 4)));
+    await settle();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(group('Matches · Angular remote').textContent).toContain('19');
   });
 
   it('labels a run and its start time', () => {

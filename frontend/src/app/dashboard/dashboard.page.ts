@@ -47,7 +47,11 @@ export function started(iso: string, now = new Date()): string {
           <div class="skel"></div>
         </div>
       } @else if (store.error()) {
-        <app-state-panel [error]="true" text="Could not load the dashboard.">
+        <app-state-panel
+          [error]="true"
+          text="Could not load the dashboard."
+          detail="The vacancy totals did not load."
+        >
           <button class="btn" type="button" (click)="store.reload()">Retry</button>
         </app-state-panel>
       } @else if (store.empty()) {
@@ -60,8 +64,14 @@ export function started(iso: string, now = new Date()): string {
         </app-state-panel>
       } @else if (store.summary.hasValue()) {
         @let s = store.summary.value();
-        @let m = store.matches.value();
+        @let m = store.matches.hasValue() ? store.matches.value() : undefined;
         @let h = store.health();
+        @if (store.failed().length) {
+          <p class="small err" role="alert">
+            Could not load {{ store.failed().join(', ') }}.
+            <button class="btn-t" type="button" (click)="store.reload()">Retry</button>
+          </p>
+        }
         <div class="grid">
           <div class="card elev stat" role="group" aria-label="New in 24h">
             <a class="lbl" routerLink="/vacancies" [queryParams]="params(store.newLink())"
@@ -87,10 +97,10 @@ export function started(iso: string, now = new Date()): string {
           </div>
           <div class="card elev stat" role="group" aria-label="Source health">
             <a class="lbl" routerLink="/sources">Source health</a>
-            <b>{{ h.ok }} / {{ h.total }}</b>
-            @if (h.failed.length) {
+            <b>{{ store.sources.hasValue() ? h.ok + ' / ' + h.total : '—' }}</b>
+            @if (store.sources.hasValue() && h.failed.length) {
               <span class="small err">{{ h.failed.join(', ') }} failed last run</span>
-            } @else {
+            } @else if (store.sources.hasValue()) {
               <span class="small muted">No failed runs</span>
             }
           </div>
@@ -134,7 +144,7 @@ export function started(iso: string, now = new Date()): string {
             <h2 id="runs-h">Recent runs</h2>
             <a class="btn-t" routerLink="/sources">All sources</a>
           </div>
-          @if (store.runs.value()?.length) {
+          @if (store.runs.hasValue() && store.runs.value().length) {
             <div class="scroll">
               <table class="t">
                 <thead>
@@ -165,8 +175,10 @@ export function started(iso: string, now = new Date()): string {
                 </tbody>
               </table>
             </div>
-          } @else {
+          } @else if (store.runs.hasValue()) {
             <p class="small muted">No runs yet.</p>
+          } @else {
+            <p class="small muted">—</p>
           }
         </section>
       }
@@ -248,6 +260,14 @@ export function started(iso: string, now = new Date()): string {
     }
     .t {
       min-width: 620px;
+    }
+    /* A long, non-HTTP error wraps inside its chip instead of widening the table. */
+    .t .chip {
+      height: auto;
+      min-height: 28px;
+      padding-block: 4px;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .t th[scope='row'] {
       font-size: inherit;

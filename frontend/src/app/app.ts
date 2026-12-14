@@ -146,7 +146,7 @@ const NAV = [
         justify-content: center;
         gap: 2px;
         height: 56px;
-        padding: 0 10px;
+        padding: 0 6px;
         border-radius: 16px;
         font-size: 11px;
         line-height: 14px;
@@ -162,7 +162,7 @@ const NAV = [
         display: none;
       }
       .theme {
-        width: 48px;
+        width: 40px;
         padding: 0;
         justify-content: center;
       }

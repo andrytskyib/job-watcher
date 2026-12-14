@@ -403,3 +403,9 @@ def test_summary_counts_every_row_by_source_status_and_age(client, add):
         },
         "new_24h": 1,  # published_at wins over first_seen_at
     }
+
+
+def test_summary_of_an_empty_db_has_every_status_at_zero(client):
+    r = client.get("/api/vacancies/summary")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"by_source": {}, "by_status": {s: 0 for s in Status}, "new_24h": 0}
