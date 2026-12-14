@@ -20,6 +20,7 @@ export type VacancyDetail = Schemas['VacancyDetail'];
 export type SourceStatus = Schemas['SourceStatusOut'];
 export type ScrapeRun = Schemas['ScrapeRunOut'];
 export type RunSummary = Schemas['RunSummaryOut'];
+export type Summary = Schemas['Summary'];
 
 type ListParams = NonNullable<
   operations['list_vacancies_api_vacancies_get']['parameters']['query']
@@ -68,6 +69,11 @@ export class ApiService {
 
   updateVacancy(id: number, patch: { status?: Status; notes?: string }): Observable<Vacancy> {
     return this.http.patch<Vacancy>(`/api/vacancies/${id}`, patch);
+  }
+
+  /** Global counts for the dashboard; no profile applied. */
+  summary(): Observable<Summary> {
+    return this.http.get<Summary>('/api/vacancies/summary');
   }
 
   listProfiles(): Observable<Profile[]> {

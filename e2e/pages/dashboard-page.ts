@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 
-// TODO(dashboard page): placeholder until /dashboard exists.
 export class DashboardPage {
   constructor(readonly page: Page) {}
 

@@ -60,8 +60,7 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
-    // TODO(dashboard page): enable once /dashboard exists.
-    test.fixme(`dashboard page has no serious violations (${theme}) @a11y`, async ({
+    test(`dashboard page has no serious violations (${theme}) @a11y`, async ({
       page,
       dashboard,
     }) => {

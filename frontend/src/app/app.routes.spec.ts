@@ -7,6 +7,7 @@ describe('routes', () => {
       Boolean(r.loadComponent),
     );
     expect(pages.map((r) => r.path)).toEqual([
+      'dashboard',
       'vacancies',
       'vacancies/:id',
       'pipeline',
