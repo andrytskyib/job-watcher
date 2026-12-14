@@ -124,3 +124,47 @@ def test_rebinding_host_is_rejected(api, db: Session):
     assert r.status_code == 400
     assert db.scalars(select(ScrapeRun)).all() == []
     assert api.get("/api/runs", headers={"Host": "127.0.0.1:8100"}).status_code == 200
+
+
+def test_toggle_source_off_and_on(api, db: Session):
+    r = api.patch("/api/sources/djinni-javascript", json={"enabled": False})
+    assert r.status_code == 200
+    assert (r.json()["enabled"], r.json()["enabled_in_config"]) == (False, True)
+    listed = {s["name"]: s for s in api.get("/api/sources").json()}
+    assert listed["djinni-javascript"]["enabled"] is False
+    assert listed["linkedin-alerts"]["enabled_in_config"] is False
+
+    assert set(api.post("/api/runs").json()["per_source"]) == {"dou-frontend"}
+    r = api.post("/api/sources/djinni-javascript/run")
+    assert (r.status_code, r.json()["detail"]) == (409, "Source is disabled")
+
+    assert api.patch("/api/sources/djinni-javascript", json={"enabled": True}).json()["enabled"]
+    assert "djinni-javascript" in api.post("/api/runs").json()["per_source"]
+
+
+def test_toggle_on_cannot_override_yaml(api):
+    assert (
+        api.patch("/api/sources/linkedin-alerts", json={"enabled": True}).json()["enabled"] is False
+    )
+
+
+def test_toggle_rejects_a_non_bool(api):
+    assert api.patch("/api/sources/dou-frontend", json={"enabled": "false"}).status_code == 422
+
+
+def test_toggle_unknown_source_404(api):
+    assert api.patch("/api/sources/nope", json={"enabled": False}).status_code == 404
+
+
+def test_toggle_unknown_scraper_409(api, monkeypatch):
+    monkeypatch.setattr("app.api.runs.all_scrapers", dict)
+    assert api.patch("/api/sources/dou-frontend", json={"enabled": False}).status_code == 409
+
+
+def test_toggle_foreign_origin_403(api):
+    r = api.patch(
+        "/api/sources/dou-frontend",
+        json={"enabled": False},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert r.status_code == 403

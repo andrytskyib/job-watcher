@@ -37,12 +37,22 @@ class RunSummary:
     hidden: int
 
 
+def switched_off(db: Session) -> set[str]:
+    """Sources turned off in the UI (`Source.enabled`); the yaml's `enabled` must also be true."""
+    return set(db.scalars(select(Source.name).where(Source.enabled.is_(False))))
+
+
 async def run_once(
     db: Session, sources: SourcesFile, fetcher: Fetcher, only: Set[str] | None = None
 ) -> RunSummary:
-    """Runs every enabled source, or only those named in `only`."""
+    """Runs every enabled source (yaml and UI), or only those named in `only`."""
     scrapers = all_scrapers()
-    active = [s for s in sources.sources if s.enabled and (only is None or s.name in only)]
+    off = switched_off(db)
+    active = [
+        s
+        for s in sources.sources
+        if s.enabled and s.name not in off and (only is None or s.name in only)
+    ]
     per_source: dict[str, tuple[int, int]] = {}
     errors: dict[str, str] = {}
     seen: dict[int, tuple[Vacancy, VacancyDTO]] = {}  # vacancy id -> row, what was scraped

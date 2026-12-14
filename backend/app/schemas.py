@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 from app.filters.profile import (
     MAX_SALARY,
@@ -276,7 +276,12 @@ class ScrapeRunOut(BaseModel):
 class SourceStatusOut(BaseModel):
     name: str
     scraper: str
-    enabled: bool  # from sources.yaml
+    enabled: bool  # sources.yaml AND the UI toggle (Source.enabled)
+    enabled_in_config: bool  # sources.yaml alone; false locks the UI toggle
     last_run_at: datetime | None  # null = never ran
     last_status: str | None
     last_error: str | None  # untrusted page text: render as text, never innerHTML
+
+
+class SourcePatch(BaseModel):
+    enabled: StrictBool

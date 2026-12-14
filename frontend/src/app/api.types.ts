@@ -92,6 +92,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sources/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update Source */
+    patch: operations['update_source_api_sources__name__patch'];
+    trace?: never;
+  };
   '/api/sources/{name}/run': {
     parameters: {
       query?: never;
@@ -470,10 +487,17 @@ export interface components {
       /** New */
       new: number;
     };
+    /** SourcePatch */
+    SourcePatch: {
+      /** Enabled */
+      enabled: boolean;
+    };
     /** SourceStatusOut */
     SourceStatusOut: {
       /** Enabled */
       enabled: boolean;
+      /** Enabled In Config */
+      enabled_in_config: boolean;
       /** Last Error */
       last_error: string | null;
       /** Last Run At */
@@ -1005,6 +1029,41 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SourceStatusOut'][];
+        };
+      };
+    };
+  };
+  update_source_api_sources__name__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SourcePatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SourceStatusOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

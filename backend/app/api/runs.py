@@ -6,11 +6,18 @@ from sqlalchemy import select
 from app.config import settings
 from app.db import DB
 from app.models import ScrapeRun, Source
-from app.pipeline import RunSummary
-from app.schemas import RunSummaryOut, ScrapeRunOut, SourceCounts, SourceStatusOut
+from app.pipeline import RunSummary, switched_off
+from app.schemas import (
+    RunSummaryOut,
+    ScrapeRunOut,
+    SourceCounts,
+    SourcePatch,
+    SourceStatusOut,
+)
 from app.scrapers.base import Fetcher
+from app.scrapers.registry import all_scrapers
 from app.services.scheduler import RunInProgress, run_sources, shared_fetcher
-from app.sources_config import SourcesFile, load_sources
+from app.sources_config import SourceConfig, SourcesFile, load_sources
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
@@ -20,11 +27,12 @@ def get_fetcher() -> Fetcher:
 
 
 def same_origin_or_allowed(request: Request) -> None:
-    """Bodiless POSTs are CORS "simple requests": any page could start a run without a
-    preflight. A browser sends Origin; no Origin (curl, server-to-server) is allowed."""
+    """Guards the run POSTs and the source toggle PATCH. Bodiless POSTs are CORS "simple
+    requests": any page could start a run without a preflight. A browser sends Origin; no
+    Origin (curl, server-to-server) is allowed."""
     origin = request.headers.get("origin")
     if origin and origin not in {*settings.cors_origins, str(request.base_url).rstrip("/")}:
-        raise HTTPException(403, "Cross-origin run requests are not allowed")
+        raise HTTPException(403, "Cross-origin write requests are not allowed")
 
 
 FetcherDep = Annotated[Fetcher, Depends(get_fetcher)]
@@ -62,6 +70,8 @@ async def run_source(name: str, db: DB, fetcher: FetcherDep) -> RunSummaryOut:
         raise HTTPException(404, "Source not found")
     if not src.enabled:
         raise HTTPException(409, "Source is disabled in sources.yaml")
+    if name in switched_off(db):
+        raise HTTPException(409, "Source is disabled")
     return await _run(db, cfg, fetcher, {name})
 
 
@@ -87,20 +97,40 @@ def list_runs(db: DB, limit: int = Query(50, ge=1, le=200)) -> list[ScrapeRunOut
     ]
 
 
+def _status(s: SourceConfig, row: Source | None) -> SourceStatusOut:
+    return SourceStatusOut(
+        name=s.name,
+        scraper=s.scraper,
+        enabled=s.enabled and (row is None or row.enabled),
+        enabled_in_config=s.enabled,
+        last_run_at=row.last_run_at if row else None,
+        last_status=row.last_status if row else None,
+        last_error=row.last_error if row else None,
+    )
+
+
 @router.get("/sources", response_model=list[SourceStatusOut])
 def list_sources(db: DB) -> list[SourceStatusOut]:
     state = {s.name: s for s in db.scalars(select(Source))}
-    out = []
-    for s in load_sources().sources:
-        row = state.get(s.name)
-        out.append(
-            SourceStatusOut(
-                name=s.name,
-                scraper=s.scraper,
-                enabled=s.enabled,
-                last_run_at=row.last_run_at if row else None,
-                last_status=row.last_status if row else None,
-                last_error=row.last_error if row else None,
-            )
-        )
-    return out
+    return [_status(s, state.get(s.name)) for s in load_sources().sources]
+
+
+@router.patch(
+    "/sources/{name}",
+    response_model=SourceStatusOut,
+    dependencies=[Depends(same_origin_or_allowed)],
+)
+def update_source(name: str, patch: SourcePatch, db: DB) -> SourceStatusOut:
+    src = next((s for s in load_sources().sources if s.name == name), None)
+    if src is None:
+        raise HTTPException(404, "Source not found")
+    row = db.scalar(select(Source).where(Source.name == name))
+    if row is None:
+        cls = all_scrapers().get(src.scraper)
+        if cls is None:
+            raise HTTPException(409, f"Unknown scraper {src.scraper!r}")
+        row = Source(name=name, kind=cls.name, config=src.params)
+        db.add(row)
+    row.enabled = patch.enabled
+    db.commit()
+    return _status(src, row)

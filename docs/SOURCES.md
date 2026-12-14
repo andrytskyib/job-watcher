@@ -5,6 +5,8 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
 
 ## General rules
 
+- A source runs only when `enabled` is true in `sources.yaml` **and** in the Sources page
+  toggle (`Source.enabled` in the DB). The toggle can switch a source off, never on against the yaml.
 - Respect robots.txt; only fetch allowed paths.
 - User-Agent: `JobWatcher/0.1 (personal, non-commercial job monitor)`.
 - ≥2 s between requests to one host (`rate_limit.min_delay_seconds`), `max_concurrency: 1`.

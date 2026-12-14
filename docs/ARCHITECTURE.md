@@ -79,9 +79,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
   makes it the one active profile, list items carry stats from the stored decisions;
   `POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
-  `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run).
+  `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run,
+  `PATCH /api/sources/{name} {"enabled": bool}` the UI toggle).
   A run is awaited inside the request, and returns 409 while another run is going.
-  The run POSTs answer 403 to a foreign `Origin` (not in `cors_origins`, not the app's own; no
+  The run POSTs and the toggle PATCH answer 403 to a foreign `Origin` (not in `cors_origins`, not the app's own; no
   `Origin` is allowed), and API and scheduled runs share one process-wide `PoliteFetcher`.
 - **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard.
 

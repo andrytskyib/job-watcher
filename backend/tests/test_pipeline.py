@@ -119,6 +119,17 @@ def test_disabled_source_of_the_same_kind_penalises_nothing(db):
     assert dou(db, DOU_ITEM).missed_runs == 0
 
 
+def test_ui_disabled_source_of_the_same_kind_penalises_nothing(db):
+    cfg = with_second_dou()
+    run(db, cfg)
+    db.scalar(select(Source).where(Source.name == "dou-python")).enabled = False  # UI toggle
+    db.commit()
+    for _ in range(2):  # dou-python switched off: its vacancies are unknown, not gone
+        summary = run(db, cfg, edit={"dou-frontend": drop_item(DOU_ITEM)})
+        assert "dou-python" not in summary.per_source
+    assert (dou(db, DOU_ITEM).missed_runs, dou(db, DOU_ITEM).closed_at) == (0, None)
+
+
 def test_skipped_source_of_the_same_kind_penalises_nothing(db):
     cfg = with_second_dou()
     run(db, cfg)
