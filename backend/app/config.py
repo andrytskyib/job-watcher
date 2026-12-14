@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "e2e", "prod"] = "dev"
     fake_now: datetime | None = None  # frozen clock for app.models.utcnow (e2e only)
     sources_file: Path | None = None  # None = config/sources.yaml
-    frontend_dist: Path | None = None  # serve this Angular build at "/" (e2e only)
+    frontend_dist: Path | None = None  # serve this Angular build at "/"
     # Salary conversion for the filter engine: 1 unit = N USD. Env: RATES='{"USD": 1, ...}'.
     rates: dict[str, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = {
         "USD": 1.0,

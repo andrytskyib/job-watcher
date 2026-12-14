@@ -1,14 +1,32 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import profiles, runs, vacancies
 from app.config import settings
 from app.services import scheduler
+
+
+def mount_spa(app: FastAPI, dist: Path) -> None:
+    """Serve the Angular build at "/": real files as is, any other path gets index.html."""
+    dist = dist.resolve()
+    if not (dist / "index.html").is_file():
+        raise RuntimeError(f"FRONTEND_DIST has no index.html: {dist}")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith(("api/", "__")) or path == "api" or "\x00" in path:
+            raise HTTPException(404)  # NUL: resolve() would raise
+        f = (dist / path).resolve()
+        if path and f.is_relative_to(dist) and f.is_file():
+            return FileResponse(f)
+        return FileResponse(dist / "index.html")
 
 
 @contextlib.asynccontextmanager
@@ -49,4 +67,8 @@ def health() -> dict[str, str]:
 if settings.app_env == "e2e":  # test-only routes; in any other mode they don't exist (404)
     from app.e2e import mount_e2e
 
-    mount_e2e(app)  # last: it may add the SPA catch-all route
+    mount_e2e(app)
+
+
+if settings.frontend_dist:  # Docker and e2e; last, since it is a catch-all
+    mount_spa(app, settings.frontend_dist)

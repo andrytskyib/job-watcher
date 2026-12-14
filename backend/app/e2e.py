@@ -5,7 +5,6 @@
 - /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
   Runs fetch them as /__fake_sources__/w<worker>/<path> through a fetcher of their own worker,
   and the run lock is per worker: parallel workers never see each other's failures or runs.
-- Optional SPA serving of the Angular build (settings.frontend_dist), same origin as the API.
 
 The scheduler is OFF in e2e mode (main.py's lifespan skips it): tests trigger runs explicitly.
 """
@@ -249,15 +248,3 @@ def mount_e2e(app: FastAPI) -> None:
         if key in _failing:
             return Response("fake failure", _failing[key])
         return FileResponse(_inside(FIXTURES / "sources", path))
-
-    if settings.frontend_dist:
-        dist = settings.frontend_dist.resolve()
-
-        @app.get("/{path:path}", include_in_schema=False)
-        def spa(path: str) -> FileResponse:
-            if path.startswith(("api/", "__")) or path == "api":
-                raise HTTPException(404)
-            f = (dist / path).resolve()
-            if path and f.is_relative_to(dist) and f.is_file():
-                return FileResponse(f)
-            return FileResponse(dist / "index.html")
