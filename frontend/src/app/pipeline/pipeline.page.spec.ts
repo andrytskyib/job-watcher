@@ -60,15 +60,9 @@ describe('PipelinePage', () => {
     expect(titles('saved')).toEqual(['V1']);
     expect(titles('applied')).toEqual(['V2', 'V3']);
     expect(titles('interview')).toEqual([]);
-    expect(col('applied').querySelector('h2')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'applied, 2 cards',
-    );
-    expect(col('saved').querySelector('h2')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'saved, 1 card',
-    );
-    expect(el.querySelector('section[aria-labelledby="col-interview"]')!.textContent).toContain(
-      'Drop a card here',
-    );
+    expect(col('interview').textContent).toContain('Drop a card here');
+    expect(col('applied').querySelector('h2')!.getAttribute('aria-label')).toBe('applied, 2 cards');
+    expect(col('saved').querySelector('h2')!.getAttribute('aria-label')).toBe('saved, 1 card');
     expect(col('saved').textContent).toContain('Acme · DOU');
     expect(el.querySelector('.score.s-hi')!.getAttribute('aria-label')).toBe('Score 85 of 100');
   });
@@ -206,6 +200,26 @@ describe('PipelinePage', () => {
     http.expectNone('/api/vacancies/2');
   });
 
+  it('shows only what the source states on the card meta line', async () => {
+    const { load, settle, el } = await render();
+    load().flush(
+      board([
+        {
+          ...vacancy(1, 'saved'),
+          work_format: 'remote',
+          location: 'Remote',
+          salary_min: 3800,
+          salary_max: 5200,
+          salary_currency: 'USD',
+        } as Vacancy,
+        { ...vacancy(2, 'saved'), work_format: null, location: 'Kyiv' } as Vacancy,
+      ]),
+    );
+    await settle();
+    const metas = [...el.querySelectorAll('li.kc .small')].map((m) => m.textContent!.trim());
+    expect(metas).toEqual(['Acme · DOU · Remote · 3,800–5,200 USD', 'Acme · DOU · Kyiv']);
+  });
+
   it('says when the board holds only part of the pipeline', async () => {
     const { load, settle, el } = await render();
     load().flush(board([vacancy(1, 'saved')], 130));
@@ -227,6 +241,9 @@ describe('PipelinePage', () => {
     await settle();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain(
       'Could not load the pipeline.',
+    );
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain(
+      'Your moves are not lost: nothing was saved while offline.',
     );
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     TestBed.tick();

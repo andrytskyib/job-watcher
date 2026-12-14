@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Vacancy } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
-import { scoreBand, sourceName } from '../vacancies/vacancy-card';
+import { cap, salary, scoreBand, sourceName } from '../vacancies/vacancy-card';
 import { COLUMNS, Column, PipelineStore } from './pipeline.store';
 
 /**
@@ -36,7 +36,11 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
         }
       }
       @if (store.board.error()) {
-        <app-state-panel [error]="true" text="Could not load the pipeline.">
+        <app-state-panel
+          [error]="true"
+          text="Could not load the pipeline."
+          detail="Your moves are not lost: nothing was saved while offline."
+        >
           <button class="btn" type="button" (click)="store.board.reload()">Retry</button>
         </app-state-panel>
       } @else if (store.board.hasValue()) {
@@ -57,11 +61,13 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
                 [class.target]="grab()?.col === i"
                 [attr.aria-labelledby]="'col-' + c.status"
               >
-                <h2 [id]="'col-' + c.status">
-                  <span>{{ c.status }}</span><span class="muted"
-                    ><span class="sr">, </span>{{ c.cards.length
-                    }}<span class="sr"> {{ c.cards.length === 1 ? 'card' : 'cards' }}</span></span
-                  >
+                <h2
+                  [id]="'col-' + c.status"
+                  [attr.aria-label]="
+                    c.status + ', ' + c.cards.length + (c.cards.length === 1 ? ' card' : ' cards')
+                  "
+                >
+                  <span>{{ c.status }}</span><span class="muted">{{ c.cards.length }}</span>
                 </h2>
                 <ul cdkDropList [cdkDropListData]="c.status" (cdkDropListDropped)="dropped($event)">
                   @for (v of c.cards; track v.id) {
@@ -87,7 +93,7 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
                           >
                         }
                       </div>
-                      <span class="small muted">{{ v.company }} · {{ sourceName(v.source) }}</span>
+                      <span class="small muted">{{ meta(v) }}</span>
                       <div class="acts">
                         <button
                           class="icon-btn"
@@ -229,7 +235,16 @@ export class PipelinePage {
   private injector = inject(Injector);
   protected readonly cols = COLUMNS;
   protected readonly scoreBand = scoreBand;
-  protected readonly sourceName = sourceName;
+
+  /**
+   * "Saved Co · DOU · Remote · Kyiv · 3,000–4,000 USD": only what the source states; the
+   * location is skipped when it repeats the work format ("Remote" twice).
+   */
+  protected meta(v: Vacancy): string {
+    const format = v.work_format && cap(v.work_format);
+    const where = v.location?.toLowerCase() === format?.toLowerCase() ? null : v.location;
+    return [v.company, sourceName(v.source), format, where, salary(v)].filter(Boolean).join(' · ');
+  }
   /** The card picked up with the keyboard and the column it is over. */
   protected readonly grab = signal<{ id: number; col: number } | null>(null);
 

@@ -36,4 +36,12 @@ test.describe('pipeline', () => {
     await page.reload();
     await expect(pipeline.card('interview', 'Applied Labs')).toBeVisible();
   });
+
+  test('only the board scrolls sideways, never the page', async ({ page, pipeline }) => {
+    await pipeline.goto();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });
