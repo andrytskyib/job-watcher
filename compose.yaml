@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    ports:
+      - '127.0.0.1:8000:8000' # no auth: keep it on this machine
+    env_file:
+      - path: backend/.env
+        required: false
+    environment: # beat a local-dev backend/.env
+      APP_ENV: prod
+      DATABASE_URL: sqlite:////data/jobwatcher.db
+      FRONTEND_DIST: /app/frontend
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:
