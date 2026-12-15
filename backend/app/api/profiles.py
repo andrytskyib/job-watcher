@@ -1,6 +1,8 @@
+import logging
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException
+from pydantic import ValidationError
 from sqlalchemy import func, select, update
 
 from app.db import DB
@@ -9,6 +11,7 @@ from app.models import FilterDecision, FilterProfileRow, Vacancy, utcnow
 from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"])
+log = logging.getLogger(__name__)
 
 
 def _get(db: DB, profile_id: int) -> FilterProfileRow:
@@ -36,18 +39,26 @@ def _stats(db: DB, ids: list[int]) -> dict[int, ProfileStats]:
 
 
 def _out(rows: list[FilterProfileRow], db: DB) -> list[ProfileOut]:
-    stats = _stats(db, [r.id for r in rows])
-    return [
-        ProfileOut(
-            id=r.id,
-            name=r.name,
-            profile=FilterProfile.model_validate(r.profile),
-            notify=r.notify,
-            is_active=r.is_active,
-            stats=stats.get(r.id, ProfileStats()),
+    """A stored profile that no longer validates is logged and left out, the way the pipeline
+    skips it: one bad row never makes the whole list fail."""
+    stats, out = _stats(db, [r.id for r in rows]), []
+    for r in rows:
+        try:
+            profile = FilterProfile.model_validate(r.profile)
+        except ValidationError:
+            log.error("filter profile %r (#%s) is invalid, not listed", r.name, r.id, exc_info=True)
+            continue
+        out.append(
+            ProfileOut(
+                id=r.id,
+                name=r.name,
+                profile=profile,
+                notify=r.notify,
+                is_active=r.is_active,
+                stats=stats.get(r.id, ProfileStats()),
+            )
         )
-        for r in rows
-    ]
+    return out
 
 
 def _sync(p: FilterProfileRow) -> None:
@@ -80,6 +91,11 @@ def update_profile(profile_id: int, body: ProfilePatch, db: DB) -> ProfileOut:
             update(FilterProfileRow).where(FilterProfileRow.id != p.id).values(is_active=False)
         )
     _sync(p)
+    try:  # a stored profile that no longer validates is fixed by sending a full one
+        FilterProfile.model_validate(p.profile)
+    except ValidationError:
+        db.rollback()
+        raise HTTPException(422, "Stored profile is invalid: send a full `profile`") from None
     db.commit()
     return _out([p], db)[0]
 
