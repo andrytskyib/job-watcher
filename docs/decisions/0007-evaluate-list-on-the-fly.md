@@ -26,7 +26,8 @@
 6. **Budget** (`tests/test_vacancies_speed.py`): warm ≤ 300 ms on 5,000 rows; cold ≤ 2 s on 1,000
    rows narrowed by `days`. Measured (3 KB descriptions, M-series laptop): `evaluate()` ≈ 1 ms per
    vacancy, half of it enrichment; 5,000 rows cold 5.1 s, warm 36 ms; 1,000 rows cold 1.0 s.
-   The budget holds under coverage tracing (`make check`); it is for a dev laptop, CI included.
+   The budget holds under coverage (`make check`) and on CI, measured with the `sysmon` coverage
+   core since [ADR 0009](0009-ci-timing-and-image-check.md) (cold 1,000 rows: 0.81 s on a laptop).
    The original 300 ms target for a cold 5,000-row list is not reachable with the current engine.
 7. **Schema**: `vacancies.salary_period` and `vacancies.category` (nullable, migration
    `b4d2f6a8c901`). Re-evaluating a stored row otherwise reads $40/h as $40/month (a wrong drop).

@@ -46,6 +46,16 @@ jobs:
           (cd e2e && npm ci && npx playwright install --with-deps)
       - name: Pre-push gates (all browsers via CI=1)
         run: scripts/gates/pre-push.sh
+      - name: Docker image builds and answers /api/health (ADR 0009)
+        run: |
+          docker build -t job-watcher .
+          # No network: its scheduler is live and must never scrape from CI. Removed on exit.
+          trap 'docker rm -f jw >/dev/null' EXIT
+          docker run -d --name jw --network none job-watcher
+          health='import urllib.request as u; u.urlopen("http://127.0.0.1:8000/api/health")'
+          for i in $(seq 1 30); do docker exec jw python -c "$health" && exit 0; sleep 2; done
+          docker logs jw
+          exit 1
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4

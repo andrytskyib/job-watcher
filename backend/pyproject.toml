@@ -55,6 +55,8 @@ warn_required_dynamic_aliases = true
 [tool.coverage.run]
 source = ["app"]
 branch = false
+# sys.monitoring (Python 3.12+): near-zero overhead, so timing budgets measure the code (ADR 0009)
+core = "sysmon"
 omit = ["alembic/*"]
 
 [tool.coverage.report]
