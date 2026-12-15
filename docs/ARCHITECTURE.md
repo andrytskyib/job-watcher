@@ -71,8 +71,9 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 - **Store**: upsert by `(source, external_id)`; update `last_seen_at`. After every source ran,
   a new id with the same source + `dedupe_key` as a row that no source of this run saw, last
   seen within 30 days, is a repost: `reposted_from` is set and the original `first_seen_at`
-  kept; only for kinds whose every source answered, as for closing. A vacancy missing from 2 runs is closed, but only for kinds whose every source
-  answered with items and none is disabled (unknown ≠ missing).
+  kept; only for kinds whose every source answered, as for closing. A vacancy missing from 2
+  runs is closed, but only for kinds whose every source answered with items and none is
+  disabled (unknown ≠ missing).
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now, first_seen_at=None) -> Decision`. No DB, no
   network; `rates` and `now` injected; the pipeline passes the stored `first_seen_at` (the age

@@ -125,8 +125,8 @@ def test_audit_semgrep_blind_spots_under_frontend_src(
     }
     (tmp_path / "semgrep.json").write_text(json.dumps(report))
     assert audit.sast([]) == [
-        "semgrep error Timeout: None",
-        "semgrep error ['OutOfMemory']: None",
+        "semgrep error Timeout frontend/src/app/big.ts: None",
+        "semgrep error ['OutOfMemory'] frontend/src/app/huge.ts: None",
         "semgrep skipped frontend/src/app/tests/helper.ts (too_big)",
     ]
     # Without --verbose semgrep leaves out paths.skipped: the check would pass blind.

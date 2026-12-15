@@ -98,7 +98,8 @@ def sast(entries: list[dict[str, Any]]) -> list[str]:
         parse = any(t in str(e.get("type")) for t in ("Syntax", "Lexical", "PartialParsing"))
         unfinished = str(e.get("path")).startswith(SINK_SCOPE) and not parse
         if e.get("level") == "error" or unfinished:
-            found.append(f"semgrep error {e.get('type')}: {str(e.get('message'))[:200]}")
+            where = f" {e['path']}" if e.get("path") else ""
+            found.append(f"semgrep error {e.get('type')}{where}: {str(e.get('message'))[:200]}")
     # Listed with --verbose (always, even when empty): a file under SINK_SCOPE that semgrep
     # skipped (too big, ignored) never reached the HTML-sink rule.
     if sg is not None and "skipped" not in sg.get("paths", {}):
