@@ -27,6 +27,9 @@ Decisions 6–8 (user, 2026-12-13):
 8. Salary with numbers but no period → monthly; no currency, or a currency not in `rates` →
    salary `UNKNOWN` [sal-no-period-is-monthly, sal-no-currency-unknown, sal-currency-not-in-rates].
 
+Decision 9 (user, 2026-12-14): a repost links only to an original last seen within 30 days; an
+older one makes it a new job (`REPOST_WINDOW` in `backend/app/pipeline.py`).
+
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against

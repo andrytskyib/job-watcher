@@ -54,7 +54,8 @@ Full semantics: [FILTERS.md](FILTERS.md). Rationale: [ADR 0001](decisions/0001-u
 - **Telegram notifications** per saved profile, batched per run (one message per run, not per vacancy).
 - **Multiple saved profiles**, e.g. "Angular remote" and "Fullstack Kyiv hybrid".
 - **"Filtered out" view** listing dropped vacancies with their `MISMATCH` reasons.
-- **Repost detection**: same content under a new id keeps the original `first_seen_at`.
+- **Repost detection**: same content under a new id keeps the original `first_seen_at`, when the
+  original was last seen within 30 days; an older one counts as a new job.
 - **Closed-vacancy tracking**: mark closed after missing from 2+ consecutive runs.
 - **Source health warnings**: e.g. a source returning 0 items or failing repeatedly.
 - **Re-evaluation** of stored vacancies when the profile changes, without re-scraping.

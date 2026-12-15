@@ -78,14 +78,13 @@ Classify the vacancy as `remote | hybrid | office | unknown` (explicit field fir
 |---|---|
 | remote, no restriction | `MATCH` if remote_ok [wf-remote-plain, wf-remote-worldwide] |
 | remote, restricted ("US only") | `MISMATCH` if my_country is excluded [wf-remote-us-only]; `MATCH` if included [wf-remote-europe-or-ukraine] |
-| hybrid | `MISMATCH` if not hybrid_ok; else `MATCH` if my_locations is empty or location ∈ my_locations, `MISMATCH` if location ∉ my_locations [wf-hybrid-kyiv-ok, wf-hybrid-wrong-city] |
+| hybrid | `MISMATCH` if not hybrid_ok [wf-hybrid-not-accepted]; else `MATCH` if my_locations is empty or location ∈ my_locations, `MISMATCH` if location ∉ my_locations [wf-hybrid-kyiv-ok, wf-hybrid-any-city, wf-hybrid-wrong-city] |
 | office | same with office_ok [wf-office-lviv-vs-kyiv, wf-office-alias-kiev, wf-office-not-accepted, wf-office-abroad, wf-office-any-city] |
 | hybrid / office, no location | format not allowed → `MISMATCH` [wf-office-not-allowed-no-location]; allowed and my_locations set → `UNKNOWN` [wf-office-no-location, wf-hybrid-no-location]; my_locations empty → `MATCH` [wf-office-any-city-no-location] |
 | unknown (e.g. only "Kyiv") | `UNKNOWN`: no remote mention is **not** a drop [wf-city-only-remote-profile] |
 
 Locations compare after normalization with aliases: Kyiv = Kiev = Київ, Lviv = Львів, …
-[wf-office-alias-kiev]. Empty `my_locations` = any city is fine: hybrid/office → `MATCH` when
-hybrid_ok/office_ok allows that format [wf-office-any-city]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
+[wf-office-alias-kiev]. DOU "Київ, віддалено" = remote available [wf-remote-parsed-from-text].
 A country-only location ("Ukraine") for my Ukrainian city is `UNKNOWN` (city not stated); a
 different known city or a foreign country stays `MISMATCH` [wf-office-country-only]. The same
 holds for an oblast of my city ("Київська область") or the country's region ("Europe")
@@ -141,7 +140,10 @@ Djinni "English - None" = not required → `MATCH` [en-explicitly-not-required].
 
 ### Age: `max_age_days`
 Age from `published_at`, falling back to `first_seen_at` (passed to `evaluate`); older →
-`MISMATCH` [age-*, age-fallback-first-seen-too-old].
+`MISMATCH` [age-*, age-fallback-first-seen-too-old]. Aware dates are converted to naive UTC.
+A date up to a day ahead is clock skew (age 0); one more than a day ahead is unknown, so the
+next date is tried [age-future-date-falls-back-to-first-seen]; with none left the age is
+unknown: `MATCH`, and no freshness in the score [age-future-date-unknown].
 
 ### Relocation: `accept_relocation`
 `False` + relocation **required** → `MISMATCH`. An offered relocation package is not a
@@ -171,7 +173,7 @@ crypto-js) is not the crypto domain [dom-web-crypto-api].
 ## Score (0–100), only for visible vacancies
 Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary
 above my min, +5 seniority fit, +10 whitelisted company, +0..10 freshness (linear over
-`max_age_days` or 14 days), −10 for unknown salary [score-unknown-salary-weighs-10], −2 for unknown English (a
+`max_age_days` or 14 days; none when the age is unknown, see Age), −10 for unknown salary [score-unknown-salary-weighs-10], −2 for unknown English (a
 requirement rarely excludes) [score-unknown-english-weighs-2], −5 per other `UNKNOWN`, −10 agency in `penalize` mode. Clamp to 0–100.
 Weights are tunable; tests only pin `min_score`/`max_score` where a case is about score.
 
@@ -180,7 +182,7 @@ Weights are tunable; tests only pin `min_score`/`max_score` where a case is abou
 - A **Filtered out** view (hidden by default) lists dropped vacancies with their MISMATCH
   reasons, for spotting bad rules.
 
-## Related behaviour (not filters; specified in `tests/e2e/test_pipeline.py`)
+## Related behaviour (not filters; specified in `backend/tests/test_pipeline.py` and `backend/tests/e2e/test_pipeline.py`)
 Dedupe by normalized company + title across sources → one card with all links; repost (same
 content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
 health warns when a run finds 0 items or parse errors spike.
@@ -200,3 +202,6 @@ health warns when a run finds 0 items or parse errors spike.
    format is `MISMATCH` regardless of location.
 8. Salary with numbers but no period → monthly. No currency, or a currency not in `rates` →
    salary `UNKNOWN`.
+
+## Decisions (user, 2026-12-14; ADR 0005)
+9. A repost links only to an original last seen within 30 days; an older one makes it a new job.

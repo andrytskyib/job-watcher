@@ -424,10 +424,16 @@ def _english(p: FilterProfile, v: _V) -> FilterResult | None:
 def _age_days(v: _V) -> float | None:
     """Days since publication, falling back to when we first saw it. None = unknown: no date,
     one that can't be converted, or one more than a day in the future (clock skew → 0)."""
-    published = _naive_utc(v.dto.published_at) or _naive_utc(v.first_seen_at)
-    if published is None:
+    for when in (v.dto.published_at, v.first_seen_at):
+        if (days := _days_since(v.now, _naive_utc(when))) is not None:
+            return days
+    return None
+
+
+def _days_since(now: datetime, when: datetime | None) -> float | None:
+    if when is None:
         return None
-    days = (v.now - published).total_seconds() / 86400
+    days = (now - when).total_seconds() / 86400
     return None if days < -1 else max(0.0, days)
 
 

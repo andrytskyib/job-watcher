@@ -131,6 +131,21 @@ cases:
     expected_result: kept
     expected_reasons: { work_format: MATCH }
 
+  - id: wf-hybrid-not-accepted
+    note: hybrid_ok false drops a hybrid vacancy even in my city.
+    profile:
+      { work_format: { remote_ok: true, hybrid_ok: false, office_ok: true, my_locations: [Kyiv] } }
+    vacancy: { location: Kyiv, work_format: hybrid }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wf-hybrid-any-city
+    note: 'Decisions #7: empty my_locations means any city is fine, for hybrid too.'
+    profile: { work_format: { remote_ok: false, hybrid_ok: true, office_ok: false } }
+    vacancy: { location: Lviv, work_format: hybrid }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
   - id: wf-office-not-allowed-no-location
     note: 'Decisions #7: a disallowed format is MISMATCH even without a location.'
     profile: { work_format: { remote_ok: true, hybrid_ok: false, office_ok: false } }
@@ -657,6 +672,14 @@ cases:
     expected_result: kept
     expected_reasons: { age: MATCH }
     reason_contains: { age: unknown }
+
+  - id: age-future-date-falls-back-to-first-seen
+    note: A published_at far in the future is unusable, so first_seen_at (10 days old > 7) decides.
+    profile: { max_age_days: 7 }
+    vacancy: { published_at: 2030-01-01T00:00:00 }
+    first_seen_at: 2026-12-02T12:00:00
+    expected_result: dropped
+    expected_reasons: { age: MISMATCH }
 
   - id: age-fresh
     profile: { max_age_days: 7 }
