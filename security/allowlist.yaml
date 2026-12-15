@@ -4,6 +4,7 @@
 #
 # - tool: pip-audit | npm | bandit | semgrep
 #   id: PYSEC-2024-1 | GHSA-xxxx-xxxx-xxxx | B608 | python.lang.security.audit.foo
+#       (semgrep: the check id exactly as the SAST gate prints it, ADR 0006)
 #   path: backend/app/x.py   # bandit/semgrep only: limit the waiver to one file
 #   reason: why this is a false positive or not exploitable here
 #   expires: 2027-03-01

@@ -93,10 +93,72 @@ def test_audit_semgrep_error_levels(
     monkeypatch.setattr(audit, "GATES", tmp_path)
     (tmp_path / "bandit.json").write_text('{"results": []}')
     errors = [{"level": lv, "type": "Rule parse error", "message": "x"} for lv in levels]
-    (tmp_path / "semgrep.json").write_text(json.dumps({"results": [], "errors": errors}))
+    report = {"results": [], "errors": errors, "paths": {"skipped": []}}
+    (tmp_path / "semgrep.json").write_text(json.dumps(report))
     found = audit.sast([])
     assert len(found) == blocking
     assert all(f.startswith("semgrep error Rule parse error") for f in found)
+
+
+def test_audit_semgrep_blind_spots_under_frontend_src(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frontend file skipped, or not finished (Timeout, OutOfMemory, …), never fully reached
+    the HTML-sink rule: that blocks. A parse error is harmless to a regex rule."""
+    audit = load("audit")
+    monkeypatch.setattr(audit, "GATES", tmp_path)
+    (tmp_path / "bandit.json").write_text('{"results": []}')
+    report = {
+        "results": [],
+        "errors": [
+            {"level": "warn", "type": "Timeout", "path": "frontend/src/app/big.ts"},
+            {"level": "warn", "type": ["OutOfMemory"], "path": "frontend/src/app/huge.ts"},
+            {"level": "warn", "type": "Syntax error", "path": "frontend/src/app/odd.ts"},
+            {"level": "warn", "type": "Timeout", "path": "backend/app/x.py"},
+        ],
+        "paths": {
+            "skipped": [
+                {"path": "frontend/src/app/tests/helper.ts", "reason": "too_big"},
+                {"path": "frontend/node_modules/x/a.ts", "reason": "semgrepignore_patterns_match"},
+            ]
+        },
+    }
+    (tmp_path / "semgrep.json").write_text(json.dumps(report))
+    assert audit.sast([]) == [
+        "semgrep error Timeout: None",
+        "semgrep error ['OutOfMemory']: None",
+        "semgrep skipped frontend/src/app/tests/helper.ts (too_big)",
+    ]
+    # Without --verbose semgrep leaves out paths.skipped: the check would pass blind.
+    (tmp_path / "semgrep.json").write_text(json.dumps({"results": [], "errors": [], "paths": {}}))
+    assert audit.sast([]) == [
+        "semgrep report lists no skipped paths: run it with --verbose (sast.sh)"
+    ]
+
+
+def test_audit_pinned_pack_ids_drop_the_cache_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """sast.sh runs the packs from .gates/semgrep-packs; ids and waivers drop that prefix.
+
+    The id is a real one from a probe run (rule file python/lang/security/audit/
+    subprocess-shell-true.yaml): <rule file dir>.<rule id>, without the file name.
+    """
+    audit = load("audit")
+    monkeypatch.setattr(audit, "GATES", tmp_path)
+    (tmp_path / "bandit.json").write_text('{"results": []}')
+    check = "python.lang.security.audit.subprocess-shell-true"
+    hit = {
+        "check_id": f"gates.semgrep-packs.{check}",
+        "path": "backend/app/x.py",
+        "start": {"line": 3},
+        "extra": {"severity": "ERROR"},
+    }
+    report = {"results": [hit], "errors": [], "paths": {"skipped": []}}
+    (tmp_path / "semgrep.json").write_text(json.dumps(report))
+    assert audit.sast([]) == [f"semgrep {check} backend/app/x.py:3"]
+    entry = {"tool": "semgrep", "id": check, "path": "backend/app/x.py"}
+    assert audit.sast([entry]) == []
 
 
 def test_audit_allowlist_expiry_and_waivers(
@@ -109,10 +171,12 @@ def test_audit_allowlist_expiry_and_waivers(
         f"entries:\n- {{tool: npm, id: GHSA-1, reason: ok, expires: {future}}}\n"
         f"- {{tool: npm, id: GHSA-2, reason: old, expires: {past}}}\n- {{tool: npm, id: GHSA-3}}\n"
         f"- {{tool: semgrep, id: security.semgrep.no-html-sinks, reason: x, expires: {future}}}\n"
+        f"- {{tool: semgrep, id: rules.no-html-sinks, reason: moved, expires: {future}}}\n"
     )
     monkeypatch.setattr(audit, "ROOT", tmp_path)
     entries, errors = audit.load_allowlist()
-    assert len(errors) == 3  # expired + missing reason/expiry + HTML-sink waiver without path
+    # expired + missing reason/expiry + HTML-sink waivers without path (any --config prefix)
+    assert len(errors) == 4
     assert audit.waived(entries, "npm", {"GHSA-1"})
     assert not audit.waived(entries, "pip-audit", {"GHSA-1"})
 

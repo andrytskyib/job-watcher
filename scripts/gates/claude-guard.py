@@ -331,6 +331,8 @@ def _pathspec(args: list[str]) -> bool:
         a = args[i]
         if a == "--":
             return i + 1 < len(args)
+        # ponytail: shlex drops quotes, so a quoted `'>'` word before a path also reads as a
+        # redirect and the path is skipped. Fine for a speed bump; track quoted tokens if needed.
         redir = re.match(r"^(\d*|&)?(>>?|<)(.*)$", a)  # `2>`, `>out`, `<in`, `>&2`
         if redir:  # a redirect, not a file: a bare operator also consumes its target word
             i += 1 if redir.group(3) else 2

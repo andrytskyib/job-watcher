@@ -12,6 +12,7 @@ rules:
     paths:
       include: ['frontend/src/**']
     # Any mention of innerHTML/outerHTML (property, ['innerHTML'], [innerHtml], +=, object
-    # keys, Renderer2.setProperty) plus the other HTML-parsing APIs. Case-insensitive.
+    # keys, Renderer2.setProperty) plus the other HTML-parsing APIs, DOMParser included (its
+    # parsed nodes can be appended to the live DOM) and execCommand('insertHTML'). Case-insensitive.
     pattern-regex: >-
-      (?i)\b(?:inner|outer)html\b|\bsrcdoc\b|\bsethtmlunsafe\b|\bparsehtmlunsafe\b|\bcreatecontextualfragment\b|\binsertadjacenthtml\b|\bdocument\s*\.\s*write(?:ln)?\b|\bbypasssecuritytrust\w*|\bdomsanitizer\b
+      (?i)\b(?:inner|outer)html\b|\bsrcdoc\b|\bsethtmlunsafe\b|\bparsehtmlunsafe\b|\bcreatecontextualfragment\b|\binsertadjacenthtml\b|\bdocument\s*\.\s*write(?:ln)?\b|\bbypasssecuritytrust\w*|\bdomsanitizer\b|\bdomparser\b|\binserthtml\b

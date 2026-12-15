@@ -58,7 +58,7 @@ coverage: test-unit ## Coverage reports (XML in .gates/, frontend HTML in fronte
 audit: ## pip-audit + npm audit (high/critical), waivers in security/allowlist.yaml
 	$(G)/audit.sh
 
-sast: ## bandit + semgrep (python, typescript, owasp-top-ten)
+sast: ## bandit + semgrep (pinned python/typescript/owasp packs + local rules in security/semgrep)
 	$(G)/sast.sh
 
 openapi: ## Regenerate frontend/src/app/api.types.ts from the backend's OpenAPI schema

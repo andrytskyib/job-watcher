@@ -26,6 +26,14 @@ range.createContextualFragment(s);
 // ruleid: no-html-sinks
 document.write(s);
 // ruleid: no-html-sinks
+document.writeln(s);
+// ruleid: no-html-sinks
+document.execCommand('insertHTML', false, s);
+// ruleid: no-html-sinks
+Document.parseHTMLUnsafe(s);
+// ruleid: no-html-sinks
+el.append(...new DOMParser().parseFromString(s, 'text/html').body.childNodes);
+// ruleid: no-html-sinks
 if (el.innerHTML === s) console.log(s); // any mention is flagged on purpose
 
 // ok: no-html-sinks

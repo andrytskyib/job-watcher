@@ -1,0 +1,8 @@
+# Only these are skipped. This file replaces semgrep's built-in ignores (tests/, *.min.js, …),
+# which silently skipped e.g. frontend/src/app/tests/ (ADR 0006). scripts/gates/audit.py fails
+# the SAST gate on any path skipped under frontend/src.
+node_modules/
+dist/
+.venv/
+backend/tests/fixtures/
+e2e/fixtures/
