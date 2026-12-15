@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SOURCES, STATUSES, VacancyQuery } from '../api.service';
 import { VacanciesStore } from './vacancies.store';
@@ -9,6 +9,11 @@ let uid = 0;
 @Component({
   selector: 'app-keywords',
   imports: [MatIconModule],
+  host: {
+    '(document:pointerdown)': 'pressed = true',
+    '(document:pointerup)': 'released()',
+    '(document:pointercancel)': 'released()', // a touch scroll ends with no pointerup
+  },
   template: `
     <div class="field">
       <label [for]="id"
@@ -19,7 +24,8 @@ let uid = 0;
         maxlength="100"
         [placeholder]="placeholder()"
         (keydown)="key($event)"
-        (blur)="add($event)"
+        (blur)="blurred($event)"
+        (focus)="pending = null"
       />
     </div>
     @if (values()?.length) {
@@ -55,6 +61,13 @@ export class Keywords {
   readonly values = input<string[] | undefined>([]);
   readonly changed = output<string[]>();
   protected readonly id = `kw-${++uid}`;
+  protected pressed = false;
+  protected pending: HTMLInputElement | null = null;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
 
   protected key(e: KeyboardEvent): void {
     if (e.key !== 'Enter' && e.key !== ',') return;
@@ -62,8 +75,26 @@ export class Keywords {
     this.add(e);
   }
 
+  /** A press elsewhere blurs the field before its click lands. Adding the chip right away would
+   * shift the layout under the pointer and the release would miss (a section header stays shut),
+   * so wait until the press is over. Keyboard blur (Tab) adds at once. */
+  protected blurred(e: FocusEvent): void {
+    if (this.pressed) this.pending = e.target as HTMLInputElement;
+    else this.add(e);
+  }
+
+  protected released(): void {
+    this.pressed = false;
+    const el = this.pending;
+    this.pending = null;
+    if (el) this.timer = setTimeout(() => this.commit(el)); // after this release's click
+  }
+
   protected add(e: Event): void {
-    const el = e.target as HTMLInputElement;
+    this.commit(e.target as HTMLInputElement);
+  }
+
+  private commit(el: HTMLInputElement): void {
     const v = el.value.trim();
     el.value = '';
     const list = this.values() ?? [];

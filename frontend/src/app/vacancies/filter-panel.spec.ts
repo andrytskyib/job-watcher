@@ -106,6 +106,48 @@ describe('FilterPanel', () => {
     await vi.waitFor(() => expect(router.url).toBe('/?must=b'));
   });
 
+  it('leaving the field adds the keyword; a pointer press first lets its click land', async () => {
+    const { router, input, settle } = await render('/');
+    const must = input('Must have');
+    must.value = 'a';
+    must.dispatchEvent(new FocusEvent('blur')); // Tab away: added at once
+    await vi.waitFor(() => expect(router.url).toBe('/?must=a'));
+    await settle();
+
+    document.dispatchEvent(new PointerEvent('pointerdown'));
+    must.value = 'b';
+    must.dispatchEvent(new FocusEvent('blur'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.url).toBe('/?must=a'); // nothing moves while the button is down
+    document.dispatchEvent(new PointerEvent('pointerup'));
+    await vi.waitFor(() => expect(router.url).toBe('/?must=a&must=b'));
+    await settle();
+
+    // A touch scroll ends in pointercancel: it releases too, and the next Tab adds at once.
+    document.dispatchEvent(new PointerEvent('pointerdown'));
+    must.value = 'c';
+    must.dispatchEvent(new FocusEvent('blur'));
+    document.dispatchEvent(new PointerEvent('pointercancel'));
+    await vi.waitFor(() => expect(router.url).toBe('/?must=a&must=b&must=c'));
+    await settle();
+    must.value = 'd';
+    must.dispatchEvent(new FocusEvent('blur'));
+    await vi.waitFor(() => expect(router.url).toBe('/?must=a&must=b&must=c&must=d'));
+  });
+
+  it('refocusing the field before the release keeps what is typed there', async () => {
+    const { router, input } = await render('/');
+    const must = input('Must have');
+    document.dispatchEvent(new PointerEvent('pointerdown'));
+    must.value = 'x';
+    must.dispatchEvent(new FocusEvent('blur'));
+    must.dispatchEvent(new FocusEvent('focus'));
+    document.dispatchEvent(new PointerEvent('pointerup'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.url).toBe('/');
+    expect(must.value).toBe('x');
+  });
+
   it('writes all three work format flags; all off with no place turns the filter off', async () => {
     const { router, checkbox, settle } = await render();
     expect(checkbox('Remote OK').checked).toBe(false); // not configured
