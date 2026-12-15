@@ -10,9 +10,12 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
 - Respect robots.txt; only fetch allowed paths.
 - User-Agent: `JobWatcher/0.1 (personal, non-commercial job monitor)`.
 - ≥2 s between requests to one host (`rate_limit.min_delay_seconds`), `max_concurrency: 1`.
+  `PoliteFetcher.from_config` refuses less, except with `APP_ENV=e2e` (local fake pages).
+- Only the origins (scheme, host, port) of the configured `base_url`s are fetched
+  (`PoliteFetcher.from_config`).
 - Random jitter `0..jitter_minutes` on every scheduled run.
 - Responses cached by the polite `Fetcher` (TTL 10 min); scrapers never create their own HTTP client.
-- Responses capped at 5 MiB and 60 s total; redirects followed on the same host only.
+- Responses capped at 5 MiB and 60 s total; redirects followed on the same origin only.
 - Source-side `params` narrow by **broad category only**. All real filtering is ours
   ([FILTERS.md](FILTERS.md)).
 - `parse` extracts only facts the source states; `None` = source didn't say. Text-derived
@@ -38,7 +41,8 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
 uv run python -m scripts.refresh_fixtures <source-name>
 ```
 
-It checks robots.txt, fetches once with the polite UA, sanitizes (strips non-JSON-LD
+It fetches once through the app's `PoliteFetcher` (robots.txt and the delay on every hop,
+same-origin redirects only, the size cap), sanitizes (strips non-JSON-LD
 `<script>`, `<style>`, `<svg>`, `<noscript>`, `<iframe>`, `<link>`, `<meta>`, hidden inputs,
 comments; RSS keeps the first 12 items) and saves to the fixture path. Then re-run the parser
 tests and review the diff of `expected.json` by hand. Never auto-accept.

@@ -7,17 +7,17 @@ Then re-run the parser tests and review the diff of expected.json by hand (never
 """
 
 import argparse
+import asyncio
 import re
 import sys
-import time
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from typing import Any
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
-from app.fetchers import FIXTURES, robots_allows
-from app.sources_config import load_sources
+from app.fetchers import PoliteFetcher, fixture_path
+from app.sources_config import SourcesFile, load_sources
 
 RSS_MAX_ITEMS = 12
 _DROP_TAGS = "style, svg, noscript, iframe, link, meta, input[type=hidden]"
@@ -42,43 +42,48 @@ def sanitize_rss(xml: str, max_items: int = RSS_MAX_ITEMS) -> str:
     return head + "".join(items[:max_items]) + "</channel></rss>\n"
 
 
-def fetch(url: str, user_agent: str, client: httpx.Client | None = None, delay: float = 2) -> str:
-    # robots.txt is fetched with our User-Agent and a timeout (urllib's reader uses neither).
-    parts = urlsplit(url)
-    c = client or httpx.Client(timeout=30, follow_redirects=True)
-    with c:
-        c.headers["User-Agent"] = user_agent
-        rr = c.get(f"{parts.scheme}://{parts.netloc}/robots.txt")
-        if rr.status_code not in (200, 404):
-            sys.exit(f"robots.txt returned {rr.status_code}: not fetching {url}")
-        if not robots_allows(rr.text if rr.status_code == 200 else None, url, user_agent):
-            sys.exit(f"robots.txt disallows {url}")
-        time.sleep(delay)  # politeness: >= 2 s between requests (CLAUDE.md)
-        r = c.get(url)
-        if r.url.host != parts.hostname:  # its robots.txt was never checked
-            sys.exit(f"{url} redirected to another host: {r.url.host}")
-        r.raise_for_status()
-        return r.text
+def fetch(
+    cfg: SourcesFile,
+    url: str,
+    params: dict[str, Any],
+    client: httpx.AsyncClient | None = None,
+) -> str:
+    """The app's PoliteFetcher: robots.txt and the delay on every hop, same-origin redirects
+    only, the size cap. Any refusal ends the script with its reason."""
+
+    async def go() -> str:
+        f = PoliteFetcher.from_config(cfg, client)
+        try:
+            return await f.get_text(url, params)
+        finally:
+            await f.aclose()
+
+    try:
+        return asyncio.run(go())
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:  # PermissionError ⊂ OSError
+        sys.exit(f"not fetched: {exc}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("source", help="source name from config/sources.yaml")
     ap.add_argument("--from-file", type=Path, help="sanitize a saved download instead of fetching")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     cfg = load_sources()
     src = next((s for s in cfg.sources if s.name == args.source), None)
     if not src or not src.fixture:
         sys.exit(f"unknown source or no fixture path configured: {args.source}")
+    try:
+        dest = fixture_path(src.fixture)  # before any request: a bad path fetches nothing
+    except ValueError as exc:
+        sys.exit(str(exc))
     if args.from_file:
         raw = args.from_file.read_text(encoding="utf-8")
     else:
-        query = urlencode(src.params)
-        raw = fetch(f"{src.base_url}?{query}" if query else src.base_url, cfg.defaults.user_agent)
+        raw = fetch(cfg, src.base_url, src.params)
 
     clean = sanitize_rss(raw) if src.fixture.endswith(".xml") else sanitize_html(raw)
-    dest = FIXTURES / src.fixture
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(clean, encoding="utf-8")
     print(f"wrote {dest} ({len(clean)} bytes). Now: run the parser tests, review expected.json.")

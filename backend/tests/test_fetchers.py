@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable
 import httpx
 import pytest
 
+from app.config import settings
 from app.fetchers import (
     FIXTURES,
     ROBOTS_TTL,
@@ -335,3 +336,33 @@ def test_compressed_answer_despite_identity_is_refused() -> None:
     gz = httpx.Response(200, content=gzip.compress(b"page"), headers={"Content-Encoding": "gzip"})
     with pytest.raises(UnexpectedEncoding, match="compressed"):
         Env(site(page=gz)).get(PAGE)
+
+
+@pytest.mark.parametrize(
+    "url", ["https://elsewhere.example/jobs", "http://djinni.co/jobs/", "https://djinni.co:8443/"]
+)
+def test_from_config_fetches_only_configured_origins(url: str) -> None:
+    f = PoliteFetcher.from_config(load_sources())
+    with pytest.raises(PermissionError, match="not a configured source"):
+        asyncio.run(f.get_text(url))
+    asyncio.run(f.aclose())
+
+
+def test_from_config_lets_every_configured_source_through() -> None:
+    cfg = load_sources()
+    ok = httpx.MockTransport(lambda req: httpx.Response(404 if "robots" in req.url.path else 200))
+    f = PoliteFetcher.from_config(cfg, httpx.AsyncClient(transport=ok))
+    f.min_delay = 0
+    for s in cfg.sources:
+        if httpx.URL(s.base_url).scheme == "https":
+            assert asyncio.run(f.get_text(s.base_url)) == ""
+    asyncio.run(f.aclose())
+
+
+def test_from_config_refuses_a_delay_under_2_s_outside_e2e(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = load_sources()
+    cfg.defaults.rate_limit.min_delay_seconds = 0.5
+    with pytest.raises(ValueError, match="be polite"):
+        PoliteFetcher.from_config(cfg)
+    monkeypatch.setattr(settings, "app_env", "e2e")
+    asyncio.run(PoliteFetcher.from_config(cfg).aclose())

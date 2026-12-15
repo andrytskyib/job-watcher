@@ -9,6 +9,7 @@ from typing import Any, Self
 
 import httpx
 
+from app.config import settings
 from app.sources_config import SourcesFile
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
@@ -33,7 +34,15 @@ def robots_allows(robots_txt: str | None, url: str, user_agent: str) -> bool:
 
 Key = tuple[str, tuple[tuple[str, str], ...]]
 MAX_REDIRECTS = 5
+MIN_DELAY = 2.0  # seconds between requests to one host (CLAUDE.md); APP_ENV=e2e may go lower
 ROBOTS_TTL = 24 * 3600.0  # seconds: a new Disallow is honoured within a day
+
+
+Origin = tuple[str, str, int | None]
+
+
+def origin(url: httpx.URL) -> Origin:
+    return url.scheme, url.host, url.port
 
 
 def cache_key(url: str, params: dict[str, Any] | None) -> Key:
@@ -57,8 +66,10 @@ class PoliteFetcher:
         client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
+        allowed_origins: frozenset[Origin] | None = None,
     ) -> None:
         self.user_agent, self.min_delay = user_agent, min_delay
+        self.allowed_origins = allowed_origins  # None = any origin (tests)
         self.max_bytes, self.cache_ttl, self.total_timeout = max_bytes, cache_ttl, total_timeout
         self._client = client or httpx.AsyncClient(timeout=30)
         # Per request, so an injected client is never mutated. identity, and a compressed
@@ -74,8 +85,16 @@ class PoliteFetcher:
         self._lock = asyncio.Lock()
 
     @classmethod
-    def from_config(cls, cfg: SourcesFile) -> Self:
-        return cls(cfg.defaults.user_agent, cfg.defaults.rate_limit.min_delay_seconds)
+    def from_config(cls, cfg: SourcesFile, client: httpx.AsyncClient | None = None) -> Self:
+        """Only the origins (scheme, host, port) of sources.yaml's base_urls are fetched, as for
+        redirects, so a link found in a page can never send us elsewhere; a delay under
+        MIN_DELAY is refused outside APP_ENV=e2e."""
+        delay = cfg.defaults.rate_limit.min_delay_seconds
+        if delay < MIN_DELAY and settings.app_env != "e2e":
+            raise ValueError(f"rate_limit.min_delay_seconds {delay} < {MIN_DELAY}: be polite")
+        urls = [httpx.URL(s.base_url) for s in cfg.sources]
+        origins = frozenset(origin(u) for u in urls if u.scheme in ("http", "https"))
+        return cls(cfg.defaults.user_agent, delay, client=client, allowed_origins=origins)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -87,6 +106,8 @@ class PoliteFetcher:
     async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
         if httpx.URL(url).scheme not in ("http", "https"):
             raise ValueError(f"{url}: only http(s) URLs are fetched")
+        if self.allowed_origins is not None and origin(httpx.URL(url)) not in self.allowed_origins:
+            raise PermissionError(f"{url}: origin is not a configured source")
         key = cache_key(url, params)
         if (text := self._cached(key)) is not None:
             return text
@@ -109,7 +130,7 @@ class PoliteFetcher:
             if not resp.is_redirect:
                 return resp, text
             nxt = url.join(resp.headers["Location"])
-            if (nxt.scheme, nxt.host, nxt.port) != (url.scheme, url.host, url.port):
+            if origin(nxt) != origin(url):
                 raise RuntimeError(f"{url} redirected to {nxt}: other origin, not followed")
             url = nxt
         raise RuntimeError(f"{url}: more than {MAX_REDIRECTS} redirects")
@@ -157,6 +178,14 @@ class PoliteFetcher:
             self._last[url.host] = self._clock()
 
 
+def fixture_path(rel: str) -> Path:
+    """A configured fixture path inside FIXTURES; ValueError if it escapes (sources.yaml)."""
+    path = (FIXTURES / rel).resolve()
+    if not path.is_relative_to(FIXTURES):
+        raise ValueError(f"fixture path escapes the fixtures dir: {rel}")
+    return path
+
+
 class FixtureFetcher:
     """Serves each source's saved fixture by (base_url, params): offline runs and tests."""
 
@@ -169,7 +198,4 @@ class FixtureFetcher:
         fixture = self.by_key.get(cache_key(url, params))
         if fixture is None:
             raise ValueError(f"no fixture configured for {url} {params or {}}")
-        path = (FIXTURES / fixture).resolve()
-        if not path.is_relative_to(FIXTURES):
-            raise ValueError(f"fixture path escapes the fixtures dir: {fixture}")
-        return path.read_text("utf-8")
+        return fixture_path(fixture).read_text("utf-8")
