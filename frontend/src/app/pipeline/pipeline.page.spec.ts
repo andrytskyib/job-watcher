@@ -243,7 +243,7 @@ describe('PipelinePage', () => {
       'Could not load the pipeline.',
     );
     expect(el.querySelector('[role="alert"]')!.textContent).toContain(
-      'Your moves are not lost: nothing was saved while offline.',
+      'Moves you already made are saved; retry to see the current board.',
     );
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     TestBed.tick();

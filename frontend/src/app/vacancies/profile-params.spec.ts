@@ -14,6 +14,24 @@ import {
 const map = (o: Record<string, string | string[]>) => convertToParamMap(o);
 
 describe('parseQuery', () => {
+  it('drops enum values and numbers the API would reject (no 422 from a hand-edited link)', () => {
+    const q = parseQuery(
+      map({
+        tab: 'foo',
+        sort: 'random',
+        must_mode: 'some',
+        agency: 'hide',
+        english: 'B2',
+        page: '-1',
+        page_size: '500',
+        days: '2.5',
+        overlap: '24',
+        salary_min: '1e3',
+      }),
+    );
+    expect(q).toEqual({ agency: 'hide', english: 'B2', overlap: 24, salary_min: 1000 });
+  });
+
   it('types params, repeats lists and drops blanks and junk', () => {
     const q = parseQuery(
       map({

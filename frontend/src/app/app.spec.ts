@@ -55,6 +55,22 @@ describe('App', () => {
     expect(toggle().textContent).toContain('Theme: system');
   });
 
+  it('system mode leaves the choice to the OS: "light dark", nothing stored', async () => {
+    const { toggle } = await render();
+    // light-dark() tokens follow body's color-scheme, so an OS switch after load applies with
+    // no script, as long as nothing pins color-scheme to one theme.
+    expect(document.body.style.colorScheme).toBe('light dark');
+    expect(localStorage.getItem('theme')).toBeNull();
+    expect(toggle().getAttribute('aria-label')).toBe('Theme: system');
+  });
+
+  it('the icon-only mobile button names the new theme after a click', async () => {
+    const { toggle, click } = await render();
+    click();
+    expect(toggle().getAttribute('aria-label')).toBe('Theme: light');
+    expect(toggle().title).toBe('Theme: light');
+  });
+
   it('ignores junk in storage', async () => {
     localStorage.setItem('theme', 'foo');
     const { toggle } = await render();

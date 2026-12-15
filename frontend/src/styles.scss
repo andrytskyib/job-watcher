@@ -37,26 +37,27 @@ body {
   height: 100%;
 }
 // Job Watcher design (docs/UI_DESIGN.md, design canvas): tokens and classes ported from the
-// canvas stylesheet. light-dark() follows body's color-scheme, so the theme toggle drives both
-// these tokens and Angular Material's.
+// canvas stylesheet. Where Material has the same role the token is an alias of --mat-sys-*, so
+// one theme drives both; warn/ok have no Material role and stay light-dark() pairs, which
+// follow body's color-scheme like Material's own tokens.
 html {
-  --primary: light-dark(#005cbb, #abc7ff);
-  --on-primary: light-dark(#fff, #002f65);
-  --primary-c: light-dark(#d7e3ff, #00458f);
-  --on-primary-c: light-dark(#001b3f, #d7e3ff);
-  --sec-c: light-dark(#dae2f9, #3e4759);
-  --on-sec-c: light-dark(#131c2b, #dae2f9);
-  --surface: light-dark(#f9f9ff, #111318);
-  --sc-low: light-dark(#f3f3fa, #191c20);
-  --sc: light-dark(#ededf4, #1d2024);
-  --sc-high: light-dark(#e7e8ee, #282a2f);
-  --on-surface: light-dark(#191c20, #e2e2e9);
-  --on-sv: light-dark(#44474e, #c4c6d0);
-  --outline: light-dark(#74777f, #8e9099);
-  --outline-v: light-dark(#c4c6d0, #44474e);
-  --error: light-dark(#ba1a1a, #ffb4ab);
-  --error-c: light-dark(#ffdad6, #93000a);
-  --on-error-c: light-dark(#410002, #ffdad6);
+  --primary: var(--mat-sys-primary);
+  --on-primary: var(--mat-sys-on-primary);
+  --primary-c: var(--mat-sys-primary-container);
+  --on-primary-c: var(--mat-sys-on-primary-container);
+  --sec-c: var(--mat-sys-secondary-container);
+  --on-sec-c: var(--mat-sys-on-secondary-container);
+  --surface: var(--mat-sys-surface);
+  --sc-low: var(--mat-sys-surface-container-low);
+  --sc: var(--mat-sys-surface-container);
+  --sc-high: var(--mat-sys-surface-container-high);
+  --on-surface: var(--mat-sys-on-surface);
+  --on-sv: var(--mat-sys-on-surface-variant);
+  --outline: var(--mat-sys-outline);
+  --outline-v: var(--mat-sys-outline-variant);
+  --error: var(--mat-sys-error);
+  --error-c: var(--mat-sys-error-container);
+  --on-error-c: var(--mat-sys-on-error-container);
   --warn-c: light-dark(#ffe08a, #574500);
   --on-warn-c: light-dark(#3d2f00, #ffe08a);
   --ok-c: light-dark(#c8efc9, #1f4d26);
@@ -93,17 +94,23 @@ a {
   line-height: 1;
   vertical-align: middle;
 }
+/* Visually hidden, still read by screen readers. Its parent needs position: relative, or the
+   1 px box can widen a horizontal scroller (it made /pipeline 1221 px wide on a phone). */
 .sr {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
 /* page */
 .main {
+  position: relative; /* contains .sr */
   flex: 999 1 560px;
   min-width: 0;
   padding: 24px 28px 40px;

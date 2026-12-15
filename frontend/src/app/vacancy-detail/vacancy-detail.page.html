@@ -75,16 +75,18 @@
       </div>
       <div class="head-side">
         <!-- Kept on request: one prominent way to the original posting. -->
-        <a
-          class="btn-o"
-          data-testid="open-original"
-          [href]="v.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          [attr.aria-label]="'Open original on ' + sourceName(v.source) + ' (new tab)'"
-          >Open original on {{ sourceName(v.source)
-          }}<mat-icon aria-hidden="true">open_in_new</mat-icon></a
-        >
+        @if (isWebUrl(v.url)) {
+          <a
+            class="btn-o"
+            data-testid="open-original"
+            [href]="v.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            [attr.aria-label]="'Open original on ' + sourceName(v.source) + ' (new tab)'"
+            >Open original on {{ sourceName(v.source)
+            }}<mat-icon aria-hidden="true">open_in_new</mat-icon></a
+          >
+        }
         <div class="field status">
           <label for="status">Status</label>
           <select id="status" (change)="store.update({ status: $any($event.target).value })">
@@ -135,7 +137,7 @@
                 <tbody>
                   @for (r of d.results; track r.filter) {
                     <tr>
-                      <th scope="row">{{ r.filter }}</th>
+                      <th scope="row">{{ label(r.filter) }}</th>
                       <td>
                         <span [class]="'chip ' + verdictClass[r.verdict]">{{ r.verdict }}</span>
                       </td>

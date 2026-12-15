@@ -152,7 +152,9 @@ The backend evaluates the working copy on the fly: `docs/decisions/0007-evaluate
   has `aria-current="page"`.
 - Footer: "Next run in N min" and the button **Theme: system / light / dark**, which cycles in that
   order. `light` | `dark` are stored in `localStorage.theme`; *system* removes the key and follows
-  the OS. On mobile the footer is hidden, as in the canvas.
+  the OS. On mobile the footer is hidden, as in the canvas, except the theme button, which stays
+  as an icon (its `aria-label` names the theme).
+- Not built yet (no API): the nav counts and "Next run in N min" (#18).
 
 ## Screens and states
 
@@ -187,12 +189,15 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 ### 3. Vacancy detail / explain (`/vacancies/:id`)
 - Root `data-testid="vacancy-detail"` (e2e `drawer` locator renamed); title is an `h2`; keeps the
   `vacancy-description` testid, the "Notes" label and the "Save notes" button.
-- Back link, score, title, meta line, status select.
+- Back link, score, title, meta line, status select, and an **Open original on <source>** button
+  (kept on request: one prominent way to the posting; only for http(s) links).
 - **Why it is shown / hidden**: verdict chip (visible / hidden by …), base profile name plus
   "unsaved changes" when the working copy in the URL differs from it, evaluation time, table of the decision trace: Filter · Verdict (MATCH / UNKNOWN / MISMATCH chip) · Effect
   (can hide / score only) · Reason. Unconfigured filters are not listed.
 - Description as plain text (never HTML), tags.
 - Side: actions (Save, Mark applied, Hide), *Posted on* (all source links), notes + *Save notes*.
+- A status or notes change PATCHes the vacancy; the reply is the bare row, so the list and the
+  page merge only `status`/`notes` and keep the evaluated fields (score, reasons) they have.
 - Empty = "Vacancy not found".
 
 ### 4. Filter profiles (`/profiles`)

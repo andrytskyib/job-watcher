@@ -9,13 +9,19 @@
   </span>
 </div>
 <p class="legend small muted">
-  Changes apply at once and live in the URL. “Can hide” rules hide a vacancy only when it clearly
-  contradicts them; missing data never hides anything. “Score only” rules just change the score.
+  Changes apply at once and live in the URL.
+  <span id="hard-legend"
+    >“Can hide” rules hide a vacancy only when it clearly contradicts them; missing data never hides
+    anything.</span
+  >
+  “Score only” rules just change the score.
   <button class="link" type="button" (click)="store.clearFilters()">Clear all filters</button>
 </p>
 
 <details open>
-  <summary>Role &amp; keywords <span class="hard" [title]="hardTip">can hide</span></summary>
+  <summary aria-describedby="hard-legend">
+    Role &amp; keywords <span class="hard" [title]="hardTip">can hide</span>
+  </summary>
   <div class="body">
     <app-check-chips
       label="Categories"
@@ -62,7 +68,9 @@
 </details>
 
 <details open>
-  <summary>Work format &amp; location <span class="hard" [title]="hardTip">can hide</span></summary>
+  <summary aria-describedby="hard-legend">
+    Work format &amp; location <span class="hard" [title]="hardTip">can hide</span>
+  </summary>
   <div class="body">
     <div class="inline">
       @for (w of flags; track w.key) {
@@ -95,7 +103,9 @@
 </details>
 
 <details open>
-  <summary>Seniority &amp; employment <span class="hard" [title]="hardTip">can hide</span></summary>
+  <summary aria-describedby="hard-legend">
+    Seniority &amp; employment <span class="hard" [title]="hardTip">can hide</span>
+  </summary>
   <div class="body">
     <app-check-chips
       label="Seniority"
@@ -113,7 +123,7 @@
 </details>
 
 <details open>
-  <summary>
+  <summary aria-describedby="hard-legend">
     Salary
     <span class="hard" title="Hides a vacancy that clearly contradicts it, once a salary is set"
       >can hide when set</span
@@ -169,7 +179,9 @@
 </details>
 
 <details [open]="open().english">
-  <summary>English &amp; time zone <span class="hard" [title]="hardTip">can hide</span></summary>
+  <summary aria-describedby="hard-legend">
+    English &amp; time zone <span class="hard" [title]="hardTip">can hide</span>
+  </summary>
   <div class="body">
     <div class="field">
       <label for="eng">My English level</label>
@@ -229,7 +241,9 @@
 </details>
 
 <details [open]="open().companies">
-  <summary>Companies &amp; domains <span class="hard" [title]="hardTip">can hide</span></summary>
+  <summary aria-describedby="hard-legend">
+    Companies &amp; domains <span class="hard" [title]="hardTip">can hide</span>
+  </summary>
   <div class="body">
     <app-keywords
       label="Company blacklist"

@@ -158,6 +158,15 @@ describe('ProfilesPage', () => {
     await reload(list);
   });
 
+  it('duplicates under the first free name', async () => {
+    const { http, load, button } = await render();
+    await load([profile(1), profile(2, { name: 'P1 copy' }), profile(3, { name: 'P1 copy 2' })]);
+    button('Duplicate P1').click();
+    const dup = http.expectOne((r) => r.method === 'POST');
+    expect(dup.request.body.name).toBe('P1 copy 3');
+    dup.flush(profile(4));
+  });
+
   it('creates a profile named in the dialog', async () => {
     const { http, load, reload, button } = await render('Python jobs');
     await load([]);

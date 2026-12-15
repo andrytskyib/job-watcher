@@ -39,7 +39,7 @@ const NAV = [
           >
         }
         <div class="foot small muted">
-          <!-- TODO(#18): "Next run in N min" needs the scheduler's next run time in the API. -->
+          <!-- TODO(#18): "Next run in N min" and the nav counts need the API (scheduler, counts). -->
           <button
             class="btn-t theme"
             type="button"

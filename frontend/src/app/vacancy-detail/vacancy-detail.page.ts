@@ -1,16 +1,19 @@
 import { Component, Pipe, PipeTransform, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { FilterResult, STATUSES, Status, VacancyDetail } from '../api.service';
+import { FilterResult, STATUSES, Status } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
 import {
   ACTIONS,
-  FORMAT_ICON,
   ago,
   cap,
+  formatIcon,
+  isWebUrl,
+  label,
   salary,
   scoreBand,
   sourceName,
+  sources,
 } from '../vacancies/vacancy-card';
 import { VacancyDetailStore } from './vacancy-detail.store';
 
@@ -49,21 +52,16 @@ export class VacancyDetailPage {
   protected readonly sourceName = sourceName;
   protected readonly ago = ago;
   protected readonly cap = cap;
+  protected readonly label = label;
+  protected readonly formatIcon = formatIcon;
+  protected readonly sources = sources;
+  protected readonly isWebUrl = isWebUrl;
 
-  protected formatIcon(f: string | null): string {
-    return (f && FORMAT_ICON[f]) || 'help';
-  }
-
-  /** The hard filters that returned MISMATCH: "salary, english". */
+  /** The hard filters that returned MISMATCH: "salary, english", named as on the card. */
   protected hiddenBy(results: FilterResult[]): string {
     return results
       .filter((r) => r.hard && r.verdict === 'MISMATCH')
-      .map((r) => r.filter)
+      .map((r) => label(r.filter))
       .join(', ');
-  }
-
-  /** The original posting first, then the same job on other sites. */
-  protected sources(v: VacancyDetail): { id: number; source: string; url: string }[] {
-    return [v, ...v.duplicates];
   }
 }

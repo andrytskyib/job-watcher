@@ -37,8 +37,12 @@ export class ProfilesStore {
     );
   }
 
+  /** "<name> copy", or "<name> copy 2", 3…: the first name no profile has yet (names are unique). */
   duplicate(p: Profile): Promise<void> {
-    const name = `${p.name} copy`.slice(0, 100);
+    const taken = new Set((this.profiles.value() ?? []).map((x) => x.name));
+    const base = `${p.name} copy`.slice(0, 96);
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
     return this.run(this.api.createProfile({ name, profile: p.profile }), `Created "${name}"`);
   }
 

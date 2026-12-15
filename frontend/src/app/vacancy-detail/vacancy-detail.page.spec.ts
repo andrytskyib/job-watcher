@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
@@ -63,7 +67,9 @@ describe('VacancyDetailPage', () => {
     // A bad id never asks the API.
     const bad = !/^\/vacancies\/\d+/.test(url);
     if (bad) http.expectNone((r) => r.url.startsWith('/api/vacancies/'));
-    const req = bad ? undefined! : http.expectOne((r) => r.url === '/api/vacancies/7');
+    const req: TestRequest | undefined = bad
+      ? undefined
+      : http.expectOne((r) => r.url === '/api/vacancies/7');
     const settle = async () => {
       await harness.fixture.whenStable();
       harness.fixture.detectChanges();
@@ -76,9 +82,9 @@ describe('VacancyDetailPage', () => {
     const { req, el, settle } = await render('/vacancies/7?must=angular&profile=1&tab=filtered', [
       profile(1, { must: ['angular'] }),
     ]);
-    expect(req.request.params.getAll('must')).toEqual(['angular']);
-    expect(req.request.params.has('tab')).toBe(false); // only the working copy is evaluated
-    req.flush(detail());
+    expect(req!.request.params.getAll('must')).toEqual(['angular']);
+    expect(req!.request.params.has('tab')).toBe(false); // only the working copy is evaluated
+    req!.flush(detail());
     await settle();
     expect(el.querySelector('h1')!.textContent).toBe('Angular Developer');
     expect(el.textContent).toContain('Why it is shown');
@@ -86,7 +92,7 @@ describe('VacancyDetailPage', () => {
     expect(el.textContent).toContain('Profile “Main”');
     expect(el.textContent).not.toContain('unsaved changes');
     const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent!.trim());
-    expect(rows[0]).toContain('must_have');
+    expect(rows[0]).toContain('must have'); // named as on the card, not the raw key
     expect(el.querySelectorAll('tbody tr')[1].querySelector('.chip.unv')!.textContent).toBe(
       'UNKNOWN',
     );
@@ -105,8 +111,8 @@ describe('VacancyDetailPage', () => {
 
   it('without profile params, explains the active profile and keeps the view params', async () => {
     const { req, el, settle } = await render('/vacancies/7?tab=filtered&page=2', [profile(1)]);
-    expect(req.request.params.keys()).toEqual([]);
-    req.flush(detail());
+    expect(req!.request.params.keys()).toEqual([]);
+    req!.flush(detail());
     await settle();
     expect(el.textContent).not.toContain('unsaved changes');
     expect(el.querySelector('a.back')!.getAttribute('href')).toBe('/vacancies?page=2&tab=filtered');
@@ -116,7 +122,7 @@ describe('VacancyDetailPage', () => {
     const { req, el, settle } = await render('/vacancies/7?must=react&profile=1', [
       profile(1, { must: ['angular'] }),
     ]);
-    req.flush(detail({ decision: { ...detail().decision, visible: false, results: [] } }));
+    req!.flush(detail({ decision: { ...detail().decision, visible: false, results: [] } }));
     await settle();
     expect(el.textContent).toContain('unsaved changes');
     expect(el.textContent).toContain('Why it is hidden');
@@ -126,25 +132,42 @@ describe('VacancyDetailPage', () => {
 
   it('shows the stored status in the status select', async () => {
     const { req, el, settle } = await render();
-    req.flush({ ...detail(), status: 'applied' });
+    req!.flush({ ...detail(), status: 'applied' });
     await settle();
     expect(el.querySelector<HTMLSelectElement>('#status')!.value).toBe('applied');
+  });
+
+  it('links only http(s) postings: no "Open original" for any other scheme', async () => {
+    const { req, el, settle } = await render();
+    req!.flush(
+      detail({
+        url: 'javascript:alert(1)',
+        duplicates: [{ id: 9, source: 'djinni', url: 'https://djinni.co/9' }],
+      }),
+    );
+    await settle();
+    expect(el.querySelector('[data-testid="open-original"]')).toBeNull();
+    const links = el.querySelectorAll('[data-testid="source-link"]');
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['https://djinni.co/9']);
   });
 
   it('names the hard filters that hide it', async () => {
     const { req, el, settle } = await render();
     const results: FilterResult[] = [
       { filter: 'salary', hard: true, verdict: 'MISMATCH', reason: 'too low' },
+      { filter: 'work_format', hard: true, verdict: 'MISMATCH', reason: 'office' },
       { filter: 'nice_to_have', hard: false, verdict: 'MISMATCH', reason: 'no rxjs' },
     ];
-    req.flush(detail({ decision: { ...detail().decision, visible: false, results } }));
+    req!.flush(detail({ decision: { ...detail().decision, visible: false, results } }));
     await settle();
-    expect(el.querySelector('.chip.miss')!.textContent).toContain('hard MISMATCH on salary');
+    expect(el.querySelector('.chip.miss')!.textContent).toContain(
+      'hard MISMATCH on salary, work format',
+    );
   });
 
   it('saves notes and status, keeping the decision', async () => {
     const { http, req, el, settle, snack } = await render();
-    req.flush(detail());
+    req!.flush(detail());
     await settle();
     el.querySelector<HTMLTextAreaElement>('textarea')!.value = 'call back';
     [...el.querySelectorAll<HTMLButtonElement>('button')]
@@ -180,13 +203,13 @@ describe('VacancyDetailPage', () => {
 
   it('says when the vacancy does not exist, and offers a retry on other errors', async () => {
     const a = await render();
-    a.req.flush('gone', { status: 404, statusText: 'Not Found' });
+    a.req!.flush('gone', { status: 404, statusText: 'Not Found' });
     await a.settle();
     expect(a.el.textContent).toContain('Vacancy not found');
     TestBed.resetTestingModule();
 
     const b = await render();
-    b.req.flush('boom', { status: 500, statusText: 'err' });
+    b.req!.flush('boom', { status: 500, statusText: 'err' });
     await b.settle();
     expect(b.el.querySelector('[role="alert"]')!.textContent).toContain('Could not load');
     [...b.el.querySelectorAll<HTMLButtonElement>('button')]

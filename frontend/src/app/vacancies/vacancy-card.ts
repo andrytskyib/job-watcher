@@ -36,11 +36,36 @@ export const scoreBand = (s: number) => (s >= 80 ? 's-hi' : s >= 60 ? 's-mid' : 
 export const sourceName = (s: string) =>
   ({ dou: 'DOU', djinni: 'Djinni', linkedin: 'LinkedIn' })[s] ?? s;
 
-export const FORMAT_ICON: Record<string, string> = {
+const FORMAT_ICON: Record<string, string> = {
   remote: 'home_work',
   hybrid: 'domain',
   office: 'apartment',
 };
+
+/** The Material icon for a work format; `help` when the source does not state it. */
+export const formatIcon = (f: string | null) => (f && FORMAT_ICON[f]) || 'help';
+
+interface Posting {
+  id: number;
+  source: string;
+  url: string;
+}
+
+/**
+ * The original posting first, then the same job on other sites; only http(s) links. Angular
+ * already blocks `javascript:` in [href]; this is defence in depth for third-party URLs.
+ */
+export function sources(v: Posting & { duplicates: Posting[] }): Posting[] {
+  return [v, ...v.duplicates].filter((p) => isWebUrl(p.url));
+}
+
+export function isWebUrl(url: string): boolean {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
 
 /** The API sends naive UTC datetimes ("2026-12-14T10:03:43"): read those as UTC, not local. */
 export const utc = (iso: string) => (/(z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + 'Z');
@@ -66,7 +91,7 @@ export const ACTIONS: { status: Status; label: string; icon: string }[] = [
 @Component({
   selector: 'app-vacancy-card',
   imports: [MatIconModule, MatTooltipModule, RouterLink],
-  host: { '[style.opacity]': "vacancy().status === 'hidden' ? 0.55 : null" },
+  host: { '[class.dimmed]': "vacancy().status === 'hidden'" },
   template: `
     @let v = vacancy();
     <article class="card" data-testid="vacancy-card">
@@ -175,6 +200,15 @@ export const ACTIONS: { status: Status; label: string; icon: string }[] = [
     :host {
       display: block;
     }
+    /* A hidden card recedes by surface and text tokens, not opacity: text keeps AA contrast. */
+    :host(.dimmed) .card {
+      background: var(--sc-low);
+      box-shadow: none;
+      color: var(--on-sv);
+    }
+    :host(.dimmed) h3 a {
+      color: var(--on-sv);
+    }
     .head {
       display: flex;
       gap: 14px;
@@ -209,15 +243,12 @@ export class VacancyCard {
   /** The detail page explains the same working copy (decision 5); Back restores the list. */
   protected readonly link = computed(() => toParams(this.store.query()));
   protected readonly actions = ACTIONS;
-  /** The original posting first, then the same job on other sites. */
-  protected readonly sources = computed(() => [this.vacancy(), ...this.vacancy().duplicates]);
+  protected readonly sources = computed(() => sources(this.vacancy()));
   protected readonly salary = salary;
   protected readonly label = label;
   protected readonly scoreBand = scoreBand;
   protected readonly sourceName = sourceName;
   protected readonly ago = ago;
   protected readonly cap = cap;
-  protected formatIcon(f: string | null): string {
-    return (f && FORMAT_ICON[f]) || 'help';
-  }
+  protected readonly formatIcon = formatIcon;
 }

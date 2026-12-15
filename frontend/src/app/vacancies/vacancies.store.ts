@@ -54,17 +54,17 @@ export class VacanciesStore {
       active ? { ...view, profile: active.id, ...fromProfile(active.profile) } : view;
     // Only a loaded list can say an id is unknown; a failed load keeps the URL as it is.
     const unknownId = q.profile !== undefined && this.profiles.hasValue() && !this.baseProfile();
+    const notFound = active ? `Profile not found; using "${active.name}"` : 'Profile not found';
     // `profile` marks the URL as a complete working copy, even an empty one: no merging later.
     if (hasRetired(p))
-      return { q: { ...q, profile: unknownId ? active?.id : (q.profile ?? active?.id) } };
+      return unknownId
+        ? { q: { ...q, profile: active?.id }, note: notFound }
+        : { q: { ...q, profile: q.profile ?? active?.id } };
     if (!hasProfileParams(p)) return active ? { q: withActive(q) } : null;
     if (unknownId) {
       const rest = { ...q, profile: undefined };
       const onlyId = Object.keys(profileParams(rest)).length === 0;
-      return {
-        q: onlyId ? withActive(rest) : { ...rest, profile: active?.id },
-        note: active ? `Profile not found; using "${active.name}"` : 'Profile not found',
-      };
+      return { q: onlyId ? withActive(rest) : { ...rest, profile: active?.id }, note: notFound };
     }
     if (q.tab === 'filtered' && q.sort === '-score') return { q: { ...q, sort: '-date' } };
     return null;

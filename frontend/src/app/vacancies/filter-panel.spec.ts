@@ -58,6 +58,16 @@ describe('FilterPanel', () => {
     return { fixture, router, el, input, keywords, checkbox, section, settle };
   }
 
+  it('explains every "can hide" badge to screen readers through its focusable summary', async () => {
+    const { el } = await render();
+    const badges = el.querySelectorAll('summary .hard');
+    expect(badges.length).toBeGreaterThan(0);
+    for (const b of badges) {
+      const id = b.closest('summary')!.getAttribute('aria-describedby')!;
+      expect(el.querySelector('#' + id)!.textContent).toContain('missing data never');
+    }
+  });
+
   it('shows the working copy from the URL', async () => {
     const { keywords, input, checkbox } = await render(
       '/?must=rxjs&must=signals&country=Ukraine&salary_min=3000&currency=EUR&english=B2&remote_ok=1&office_ok=0&seniority=senior',

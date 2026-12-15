@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { WIDE } from '../shared/breakpoints';
 import { StatePanel } from '../shared/state-panel';
 import { FilterPanel } from './filter-panel';
 import { VacanciesStore } from './vacancies.store';
@@ -22,7 +23,7 @@ export class VacanciesPage {
   protected store = inject(VacanciesStore);
   protected readonly wide = toSignal(
     inject(BreakpointObserver)
-      .observe('(min-width: 721px)')
+      .observe(WIDE)
       .pipe(map((s) => s.matches)),
     { initialValue: true },
   );

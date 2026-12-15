@@ -8,12 +8,10 @@ type Schemas = components['schemas'];
 
 export const SOURCES = ['dou', 'djinni', 'linkedin'] as const;
 export const STATUSES = ['new', 'saved', 'applied', 'interview', 'rejected', 'hidden'] as const;
-export type SourceKind = (typeof SOURCES)[number];
 export type Status = (typeof STATUSES)[number];
 export type Sort = '-score' | 'date' | '-date' | 'salary' | '-salary';
 export type Tab = 'matches' | 'filtered';
 export type FilterProfile = Schemas['FilterProfile'];
-export type FilterName = Schemas['FilterName'];
 export type FilterResult = Schemas['FilterResult'];
 export type Profile = Schemas['ProfileOut'];
 export type VacancyDetail = Schemas['VacancyDetail'];
@@ -31,12 +29,6 @@ type Retired = 'include' | 'exclude' | 'exclude_companies' | 'location' | 'remot
 export type VacancyQuery = {
   [K in Exclude<keyof ListParams, Retired>]?: NonNullable<ListParams[K]>;
 };
-
-export interface DuplicateRef {
-  id: number;
-  source: string;
-  url: string;
-}
 
 export type Vacancy = Schemas['VacancyOut'];
 

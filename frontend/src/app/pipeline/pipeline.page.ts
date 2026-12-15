@@ -39,7 +39,7 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
         <app-state-panel
           [error]="true"
           text="Could not load the pipeline."
-          detail="Your moves are not lost: nothing was saved while offline."
+          detail="Moves you already made are saved; retry to see the current board."
         >
           <button class="btn" type="button" (click)="store.board.reload()">Retry</button>
         </app-state-panel>

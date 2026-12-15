@@ -30,6 +30,18 @@ const NUMS = [
   'page',
   'page_size',
 ] as const;
+/** Inclusive integer ranges, as the API validates them (backend/app/schemas.py). */
+const RANGES: Record<(typeof NUMS)[number], [number, number]> = {
+  profile: [1, Number.MAX_SAFE_INTEGER],
+  salary_min: [0, 10_000_000],
+  salary_max: [0, 10_000_000],
+  work_from: [0, 24],
+  work_to: [0, 24],
+  overlap: [0, 24],
+  days: [1, 3650],
+  page: [1, Number.MAX_SAFE_INTEGER],
+  page_size: [1, 100],
+};
 const BOOLS = ['remote_ok', 'hybrid_ok', 'office_ok', 'show_duplicates'] as const;
 const STRS = [
   'must_mode',
@@ -44,6 +56,17 @@ const STRS = [
   'tab',
   'sort',
 ] as const;
+
+/** The allowed values of enum params, as the API validates them (backend/app/schemas.py). */
+const ENUMS: Partial<Record<(typeof STRS)[number], readonly string[]>> = {
+  must_mode: ['any', 'all'],
+  period: ['hour', 'month', 'year'],
+  english: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+  agency: ['show', 'penalize', 'hide'],
+  relocation: ['hide'],
+  tab: ['matches', 'filtered'],
+  sort: ['-score', 'date', '-date', 'salary', '-salary'],
+};
 
 /** Every param that belongs to the profile (`profile` included); the rest are view params. */
 export const PROFILE_KEYS = [
@@ -88,13 +111,24 @@ export const hasProfileParams = (p: ParamMap) =>
 /** As the backend reads a bool param. */
 const truthy = (v: string | null) => ['1', 'true', 'yes', 'on'].includes(v?.toLowerCase() ?? '');
 
-/** URL -> typed query; retired params are mapped to their new names (never merged with a profile). */
+/**
+ * URL -> typed query; retired params are mapped to their new names (never merged with a profile).
+ * A number out of range or an enum value the API does not know is dropped, so a hand-edited link
+ * (`?tab=foo`, `?page=-1`) falls back to the default instead of making the API answer 422.
+ */
 export function parseQuery(p: ParamMap): VacancyQuery {
   const q: Record<string, unknown> = {};
   for (const k of LISTS) if (p.has(k)) q[k] = p.getAll(k).filter((s) => s.trim());
-  for (const k of NUMS) if (p.get(k) && !isNaN(+p.get(k)!)) q[k] = +p.get(k)!;
+  for (const k of NUMS) {
+    const n = Number(p.get(k) || NaN);
+    const [lo, hi] = RANGES[k];
+    if (Number.isInteger(n) && n >= lo && n <= hi) q[k] = n;
+  }
   for (const k of BOOLS) if (p.has(k)) q[k] = truthy(p.get(k));
-  for (const k of STRS) if (p.get(k)) q[k] = p.get(k);
+  for (const k of STRS) {
+    const v = p.get(k);
+    if (v && (ENUMS[k]?.includes(v) ?? true)) q[k] = v;
+  }
   const r = q as VacancyQuery;
   // Retired (docs/UI_DESIGN.md, *Retired and changed params*): same rules as the backend.
   if (!r.must?.length && p.getAll('include').length) {

@@ -101,8 +101,9 @@ describe('VacanciesStore', () => {
 
   it('a retired link with an unknown profile id still does not merge the active one', async () => {
     const active = profile(5, { is_active: true, profile: toProfile({ must: ['angular'] }) });
-    const { router, list } = await setup('/?remote=false&profile=999', [active]);
+    const { router, list, snack } = await setup('/?remote=false&profile=999', [active]);
     await vi.waitFor(() => expect(router.url).toBe('/?profile=5'));
+    expect(snack).toHaveBeenCalledWith('Profile not found; using "P5"', 'OK', { duration: 4000 });
     (await list()).flush(page([]));
   });
 

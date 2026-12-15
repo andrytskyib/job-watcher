@@ -117,6 +117,17 @@ describe('VacancyCard', () => {
     expect(el.querySelector('[data-testid="status-badge"]')).toBeNull();
   });
 
+  it('links only http(s) postings', async () => {
+    const el = await render({
+      duplicates: [
+        { id: 4, source: 'djinni', url: 'javascript:alert(1)' },
+        { id: 5, source: 'djinni', url: 'not a url' },
+      ],
+    });
+    const links = el.querySelectorAll<HTMLAnchorElement>('[data-testid="source-link"]');
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['https://dou.ua/3']);
+  });
+
   it('marks a saved card pressed and shows its status; a hidden one is dimmed', async () => {
     const el = await render({ status: 'saved', location: null, work_format: null });
     expect(el.querySelector('button[aria-label="Save"]')!.className).toContain('on');
@@ -124,7 +135,8 @@ describe('VacancyCard', () => {
     expect(el.querySelector('.meta')!.textContent).toContain('Not stated');
     TestBed.resetTestingModule();
     const hidden = await render({ status: 'hidden' });
-    expect((hidden as HTMLElement).style.opacity).toBe('0.55');
+    expect((hidden as HTMLElement).classList).toContain('dimmed');
+    expect((hidden as HTMLElement).style.opacity).toBe(''); // tokens, not opacity (AA contrast)
   });
 
   it('on the Filtered out tab: HIDDEN, every reason, no actions', async () => {
