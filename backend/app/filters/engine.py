@@ -57,8 +57,9 @@ def _negated(text: str, start: int) -> bool:
     """A negator within 5 words before `start`, in the same sentence: "No gambling or betting",
     "we don't work with gambling or betting". Over-negating only ever keeps a vacancy."""
     before = re.split(r"[.!?;\n]", text[max(0, start - 80) : start])[-1]
-    for rx, repl in _CONTRACTIONS:
-        before = rx.sub(repl, before)
+    if "'" in before or "’" in before:  # every contraction has one
+        for rx, repl in _CONTRACTIONS:
+            before = rx.sub(repl, before)
     return any(w in _NEGATORS for w in re.findall(r"\w+", before.casefold())[-5:])
 
 
@@ -457,7 +458,10 @@ def _relocation(p: FilterProfile, v: _V) -> FilterResult | None:
     f = FilterName.relocation
     if p.accept_relocation:
         return _r(f, MATCH, "relocation accepted")
-    for sentence in re.split(r"[.!?;\n]", f"{v.title}\n{v.desc}"):
+    text = f"{v.title}\n{v.desc}"
+    if not _RELOCATION.search(text):  # each sentence needs one: skip the per-sentence scan
+        return _r(f, MATCH, "no relocation requirement found")
+    for sentence in re.split(r"[.!?;\n]", text):
         rel, req = _RELOCATION.search(sentence), _REQUIRED.search(sentence)
         if not rel or not req or _OFFERED.search(sentence):
             continue
@@ -475,7 +479,9 @@ _ZONES: dict[str, int] = {
     "PST": -8, "PDT": -7, "MST": -7, "MDT": -6, "EST": -5, "EDT": -4,
     "GMT": 0, "UTC": 0, "WET": 0, "BST": 1, "CET": 1, "CEST": 2, "EET": 2, "EEST": 3,
 }  # fmt: skip
-_ZONE = r"(?P<zone>(?-i:PST|PDT|MST|MDT|EST|EDT|GMT|UTC|WET|BST|CET|CEST|EET|EEST))"
+_ZONE_NAMES = "|".join(_ZONES)
+_ZONE = rf"(?P<zone>(?-i:{_ZONE_NAMES}))"
+_ANY_ZONE = re.compile(_ZONE_NAMES)
 _OFFSET = r"(?: ?(?P<sign>[+\-−]) ?(?P<off>\d{1,2})(?!\d))?"
 _H = r"(?<!\d)(?P<{0}>\d{{1,2}})(?::[0-5]\d)? ?(?P<{0}ap>am|pm)?"
 _HOURS_ZONE = re.compile(
@@ -524,6 +530,8 @@ def _zone_offset(m: re.Match[str]) -> int:
 def _stated_windows(text: str) -> list[tuple[str, set[int]]]:
     """(label, UTC hours) for each stated working window."""
     out: list[tuple[str, set[int]]] = []
+    if not _ANY_ZONE.search(text):  # all three patterns need a (case-sensitive) zone name
+        return out
     for sentence in re.split(r"[.!?;\n]", text):
         found = False
         for m in _HOURS_ZONE.finditer(sentence):

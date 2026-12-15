@@ -1,11 +1,13 @@
 """enrich.py extractors, including branches the golden table doesn't reach."""
 
+import random
+import re
 import time
 from typing import Any
 
 import pytest
 
-from app.filters.enrich import _PROVENANCE_KEYS, _text_salary, enrich, has_token
+from app.filters.enrich import _PROVENANCE_KEYS, _text_salary, clean_text, enrich, has_token
 from app.scrapers.base import VacancyDTO
 
 
@@ -303,3 +305,14 @@ def test_long_whitespace_is_linear() -> None:
     assert _text_salary(text) is None
     assert enrich(vac(title=text, description=text, location=text)).salary_min is None
     assert time.perf_counter() - start < 0.5
+
+
+def test_clean_text_matches_the_regex_it_replaced() -> None:
+    def old(t: str) -> str:
+        return re.sub(r"\s+", lambda m: "\n" if "\n" in m[0] else " ", t).strip()
+
+    rnd = random.Random(7)
+    alphabet = ["a", "б", " ", "\t", "\n", "\r", "\xa0", "\u2028", "\x1c", "\f"]
+    for _ in range(2000):
+        t = "".join(rnd.choice(alphabet) for _ in range(rnd.randint(0, 12)))
+        assert clean_text(t) == old(t), repr(t)

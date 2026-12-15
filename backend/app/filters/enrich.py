@@ -63,7 +63,9 @@ def word_re(body: str) -> re.Pattern[str]:
 def clean_text(text: str) -> str:
     """Cap the length and collapse whitespace runs (one newline or one space): every text
     regex below may then assume single separators, which keeps them linear."""
-    return re.sub(r"\s+", lambda m: "\n" if "\n" in m[0] else " ", text[:_MAX_TEXT]).strip()
+    # Same as re.sub(r"\s+", newline-if-any-else-space): str.split() and \s share isspace().
+    lines = (" ".join(part.split()) for part in text[:_MAX_TEXT].split("\n"))
+    return "\n".join(line for line in lines if line)
 
 
 _CLAUSE_END = re.compile(r"[.;+\n]")
@@ -164,8 +166,13 @@ def regions_in(text: str) -> list[str]:
     return [name for name, rx in _REGION_RES.items() if rx.search(text)]
 
 
+_RESTRICTION_CUE = re.compile(r"only|located|based|resid|living", re.IGNORECASE)
+
+
 def _restricted_regions(text: str) -> list[str]:
     found: list[str] = []
+    if not _RESTRICTION_CUE.search(text):  # every _RESTRICTION_RE branch needs one: skip the scan
+        return found
     for m in _RESTRICTION_RE.finditer(text):
         if m["a"]:
             subject = _last_words(text, m.start())
