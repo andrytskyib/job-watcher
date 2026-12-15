@@ -111,9 +111,10 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
     `&`; a literal `<Generics>` survives). When it looks like HTML, before or after decoding (a
     known tag such as `<p>`/`<li>`/`<script>` followed by `>`, `/` or attributes with an `=`,
     or any closing tag), it is converted to text: `script`/`style`/`noscript`/`template` go
-    with their text, and a line ends after every element except inline ones (`b`, `a`, `span`…). A heuristic that favours keeping words: an unlisted
-    tag without a closing tag (`<details ontoggle=…>`) survives, so the field stays untrusted
-    and is rendered as text only (Angular interpolation, never `[innerHTML]`; a SAST rule enforces it, ADR 0006).
+    with their text, and a line ends after every element except inline ones (`b`, `a`, `span`…).
+    A heuristic that favours keeping words: an unlisted tag without a closing tag
+    (`<details ontoggle=…>`) survives, so the field stays untrusted and is rendered as text only
+    (Angular interpolation, never `[innerHTML]`; a SAST rule enforces it, ADR 0006).
   - `location`, `work_format`, `english_level` come from the card only. JSON-LD
     `jobLocation`/`applicantLocationRequirements` disagree with the card and are ignored;
     `jobLocationType: TELECOMMUTE` is not used for `work_format` (no card label → `None`).

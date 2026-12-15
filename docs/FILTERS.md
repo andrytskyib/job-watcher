@@ -7,7 +7,7 @@ A vacancy is **hidden only if at least one hard filter returns `MISMATCH`**. `UN
 the vacancy visible with an `unverified: <field>` badge.
 
 - Code: `backend/app/filters/profile.py` (types), `backend/app/filters/engine.py` (logic).
-- Executable spec: `backend/tests/filters/golden_cases.yaml` (115 cases). **Every rule change
+- Executable spec: `backend/tests/filters/golden_cases.yaml`. **Every rule change
   adds or updates a row there first.** Case ids are cited below in `[brackets]`.
 - Changing these semantics needs the user's approval.
 
@@ -171,10 +171,12 @@ dom-negated-dont]; cryptography (Web Crypto,
 crypto-js) is not the crypto domain [dom-web-crypto-api].
 
 ## Score (0–100), only for visible vacancies
-Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary
-above my min, +5 seniority fit, +10 whitelisted company, +0..10 freshness (linear over
-`max_age_days` or 14 days; none when the age is unknown, see Age), −10 for unknown salary [score-unknown-salary-weighs-10], −2 for unknown English (a
-requirement rarely excludes) [score-unknown-english-weighs-2], −5 per other `UNKNOWN`, −10 agency in `penalize` mode. Clamp to 0–100.
+Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary above
+my min, +5 seniority fit, +10 whitelisted company, +0..10 freshness (linear over `max_age_days`
+or 14 days; none when the age is unknown, see Age), −10 for unknown salary
+[score-unknown-salary-weighs-10], −2 for unknown English (a requirement rarely excludes)
+[score-unknown-english-weighs-2], −5 per other `UNKNOWN`, −10 agency in `penalize` mode. Clamp
+to 0–100.
 Weights are tunable; tests only pin `min_score`/`max_score` where a case is about score.
 
 ## Display

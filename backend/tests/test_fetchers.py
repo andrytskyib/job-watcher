@@ -7,7 +7,14 @@ from collections.abc import AsyncIterator, Callable
 import httpx
 import pytest
 
-from app.fetchers import FIXTURES, ROBOTS_TTL, FixtureFetcher, PoliteFetcher, ResponseTooLarge
+from app.fetchers import (
+    FIXTURES,
+    ROBOTS_TTL,
+    FixtureFetcher,
+    PoliteFetcher,
+    ResponseTooLarge,
+    UnexpectedEncoding,
+)
 from app.sources_config import SourcesFile, load_sources
 
 UA = "job-watcher-test/1.0"
@@ -326,5 +333,5 @@ def test_concurrent_same_url_fetches_once() -> None:
 
 def test_compressed_answer_despite_identity_is_refused() -> None:
     gz = httpx.Response(200, content=gzip.compress(b"page"), headers={"Content-Encoding": "gzip"})
-    with pytest.raises(ResponseTooLarge, match="compressed"):
+    with pytest.raises(UnexpectedEncoding, match="compressed"):
         Env(site(page=gz)).get(PAGE)

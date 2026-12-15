@@ -68,13 +68,16 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   suffixes (LLC, LTD, Inc, GmbH, Corp, ТОВ, ФОП) dropped. Duplicates across sources are
   grouped into one card with all source links. A repost (same content, new id) keeps the
   original `first_seen_at`.
-- **Store**: upsert by `(source, external_id)`; update `last_seen_at`. A new id with the
-  same source + `dedupe_key` as a row missing from this run and last seen within 30 days is a repost: `reposted_from` is
-  set and the original `first_seen_at` kept. A vacancy missing from 2 runs is closed, but only
-  for kinds whose every source answered with items and none is disabled (unknown ≠ missing).
+- **Store**: upsert by `(source, external_id)`; update `last_seen_at`. After every source ran,
+  a new id with the same source + `dedupe_key` as a row that no source of this run saw, last
+  seen within 30 days, is a repost: `reposted_from` is set and the original `first_seen_at`
+  kept; only for kinds whose every source answered, as for closing. A vacancy missing from 2 runs is closed, but only for kinds whose every source
+  answered with items and none is disabled (unknown ≠ missing).
 - **Filter engine** (`app/filters/engine.py`): pure function
-  `evaluate(profile, vacancy, *, rates, now) -> Decision`. No DB, no network; `rates` and `now`
-  injected. The result is stored as a `FilterDecision` trace ([DATA_MODEL.md](DATA_MODEL.md)).
+  `evaluate(profile, vacancy, *, rates, now, first_seen_at=None) -> Decision`. No DB, no
+  network; `rates` and `now` injected; the pipeline passes the stored `first_seen_at` (the age
+  fallback when the source gives no usable date). The result is stored as a `FilterDecision`
+  trace ([DATA_MODEL.md](DATA_MODEL.md)).
 - **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
   makes it the one active profile, list items carry stats from the stored decisions;

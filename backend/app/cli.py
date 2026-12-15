@@ -3,9 +3,8 @@
 import argparse
 import asyncio
 import sys
-import unicodedata
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,19 +14,10 @@ from app.db import SessionLocal, make_engine
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
 from app.models import Base, FilterDecision, FilterProfileRow, Vacancy
-from app.pipeline import run_once
+from app.pipeline import run_once, safe_line
 from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
 from app.sources_config import SourceConfig, SourcesFile, load_sources
-
-_UNSAFE = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # controls, format (bidi), surrogates, line seps
-
-
-def _safe(s: str | None) -> str:
-    """Third-party text for a terminal: control/format chars (ESC, CR/LF, bidi) -> space."""
-    return " ".join(
-        "".join(" " if unicodedata.category(c) in _UNSAFE else c for c in s or "").split()
-    )
 
 
 @asynccontextmanager
@@ -42,13 +32,20 @@ async def _fetcher(cfg: SourcesFile, fixtures: bool) -> AsyncIterator[Fetcher]:
         await polite.aclose()
 
 
-def _session(fixtures: bool) -> Session:
+@contextmanager
+def _session(fixtures: bool) -> Iterator[Session]:
     if not fixtures:
-        return SessionLocal()
+        with SessionLocal() as db:
+            yield db
+        return
     # Throwaway DB: fixture runs never touch jobwatcher.db and need no migration.
     engine = make_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return sessionmaker(engine, expire_on_commit=False)()
+    try:
+        Base.metadata.create_all(engine)
+        with sessionmaker(engine, expire_on_commit=False)() as db:
+            yield db
+    finally:
+        engine.dispose()
 
 
 async def _run_once(cfg: SourcesFile, fixtures: bool) -> int:
@@ -58,7 +55,7 @@ async def _run_once(cfg: SourcesFile, fixtures: bool) -> int:
     for name, (found, new) in s.per_source.items():
         print(f"{name}: found {found}, new {new}")
     for name, err in s.errors.items():
-        print(f"{name}: ERROR {_safe(err)}")
+        print(f"{name}: ERROR {safe_line(err)}")
     print(f"visible {s.visible}, hidden {s.hidden}")
     return 1 if s.errors else 0
 
@@ -68,8 +65,8 @@ async def _scrape(cfg: SourcesFile, src: SourceConfig, fixtures: bool) -> int:
         dtos = await all_scrapers()[src.scraper](fetcher).fetch(src.base_url, src.params)
     for d in dtos:
         print(
-            f"{_safe(d.external_id)}  {_safe(d.title)} — {_safe(d.company)}"
-            f"  [{_safe(d.location) or '?'}]"
+            f"{safe_line(d.external_id)}  {safe_line(d.title)} — {safe_line(d.company)}"
+            f"  [{safe_line(d.location) or '?'}]"
         )
     print(f"{len(dtos)} vacancies")
     return 0
@@ -81,7 +78,7 @@ def _explain(vacancy_id: int) -> int:
         if v is None:
             print(f"no vacancy with id {vacancy_id}", file=sys.stderr)
             return 1
-        print(f"#{v.id} {_safe(v.title)} — {_safe(v.company)}")
+        print(f"#{v.id} {safe_line(v.title)} — {safe_line(v.company)}")
         rows = db.execute(
             select(FilterDecision, FilterProfileRow.name)
             .join(FilterProfileRow, FilterProfileRow.id == FilterDecision.profile_id)
@@ -92,15 +89,17 @@ def _explain(vacancy_id: int) -> int:
         return 0
     for d, profile in rows:
         print(
-            f"\nprofile {_safe(profile)}: {'visible' if d.visible else 'hidden'}, score {d.score}"
+            f"\nprofile {safe_line(profile)}: "
+            f"{'visible' if d.visible else 'hidden'}, score {d.score}"
         )
         for r in d.results:
             kind = "hard" if r["hard"] else "soft"
-            line = f"{_safe(r['filter']):<16} {_safe(r['verdict']):<9} {kind}  {_safe(r['reason'])}"
+            name, verdict = safe_line(r["filter"]), safe_line(r["verdict"])
+            line = f"{name:<16} {verdict:<9} {kind}  {safe_line(r['reason'])}"
             print(f"  {line}")
         for r in d.results:
             if r["verdict"] == Verdict.UNKNOWN:
-                print(f"  unverified: {_safe(r['filter'])}")
+                print(f"  unverified: {safe_line(r['filter'])}")
     return 0
 
 
@@ -111,7 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fixtures", action="store_true", help="in-memory DB + fixtures, no network")
     scrape = sub.add_parser("scrape", help="run one source and print parsed vacancies")
     scrape.add_argument("name", help="source name from config/sources.yaml")
-    scrape.add_argument("--fixtures", action="store_true")
+    scrape.add_argument(
+        "--fixtures", action="store_true", help="parse the saved fixture page, no network"
+    )
     explain = sub.add_parser("explain", help="print the stored filter decisions of one vacancy")
     explain.add_argument("id", type=int, help="vacancy id")
     args = p.parse_args(argv)

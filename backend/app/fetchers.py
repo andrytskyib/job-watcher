@@ -18,6 +18,10 @@ class ResponseTooLarge(ValueError):
     """The body exceeds max_bytes: pages are untrusted input, never parse it."""
 
 
+class UnexpectedEncoding(ValueError):
+    """A compressed body although we asked for identity: its real size is unknown, never read."""
+
+
 def robots_allows(robots_txt: str | None, url: str, user_agent: str) -> bool:
     """None = robots.txt is absent (404): everything is allowed, as urllib's parser does."""
     if robots_txt is None:
@@ -32,7 +36,7 @@ MAX_REDIRECTS = 5
 ROBOTS_TTL = 24 * 3600.0  # seconds: a new Disallow is honoured within a day
 
 
-def _key(url: str, params: dict[str, Any] | None) -> Key:
+def cache_key(url: str, params: dict[str, Any] | None) -> Key:
     return url, tuple(sorted((k, str(v)) for k, v in (params or {}).items()))
 
 
@@ -83,7 +87,7 @@ class PoliteFetcher:
     async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
         if httpx.URL(url).scheme not in ("http", "https"):
             raise ValueError(f"{url}: only http(s) URLs are fetched")
-        key = _key(url, params)
+        key = cache_key(url, params)
         if (text := self._cached(key)) is not None:
             return text
         async with self._lock:
@@ -137,7 +141,7 @@ class PoliteFetcher:
                     if resp.is_redirect:
                         return resp, ""  # never read a hop's body
                     if resp.headers.get("Content-Encoding", "identity").lower() != "identity":
-                        raise ResponseTooLarge(f"{url}: compressed despite identity, not read")
+                        raise UnexpectedEncoding(f"{url}: compressed despite identity, not read")
                     length = resp.headers.get("Content-Length", "")
                     if length.isdigit() and int(length) > self.max_bytes:
                         raise ResponseTooLarge(f"{url}: Content-Length over {self.max_bytes} bytes")
@@ -157,10 +161,12 @@ class FixtureFetcher:
     """Serves each source's saved fixture by (base_url, params): offline runs and tests."""
 
     def __init__(self, sources: SourcesFile) -> None:
-        self.by_key = {_key(s.base_url, s.params): s.fixture for s in sources.sources if s.fixture}
+        self.by_key = {
+            cache_key(s.base_url, s.params): s.fixture for s in sources.sources if s.fixture
+        }
 
     async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
-        fixture = self.by_key.get(_key(url, params))
+        fixture = self.by_key.get(cache_key(url, params))
         if fixture is None:
             raise ValueError(f"no fixture configured for {url} {params or {}}")
         path = (FIXTURES / fixture).resolve()

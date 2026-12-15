@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Vacancy
-from tests.test_pipeline import run
+from tests.pipeline_helpers import run
 
 pytestmark = pytest.mark.e2e
 

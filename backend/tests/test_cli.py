@@ -1,12 +1,15 @@
 """`python -m app.cli`: run-once, scrape, explain. In-process, so the socket guard holds."""
 
 from collections.abc import Callable
+from typing import Any
 
 import pytest
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import cli
 from app.cli import main
+from app.db import make_engine
 from app.fetchers import FixtureFetcher
 from app.models import FilterDecision, FilterProfileRow, Vacancy
 from app.sources_config import SourcesFile
@@ -32,6 +35,22 @@ def test_run_once_on_fixtures_succeeds(
     assert "dou-frontend: found 12, new 12" in out
     assert "djinni-javascript: found 11, new 11" in out
     assert "visible 23, hidden 0" in out
+
+
+def test_run_once_on_fixtures_disposes_its_throwaway_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engines: list[Engine] = []
+
+    def tracked(*a: Any, **k: Any) -> Engine:
+        engines.append(make_engine(*a, **k))
+        return engines[-1]
+
+    monkeypatch.setattr(cli, "make_engine", tracked)
+    disposed: list[Engine] = []
+    monkeypatch.setattr(Engine, "dispose", lambda self, close=True: disposed.append(self))
+    assert main(["run-once", "--fixtures"]) == 0
+    assert disposed == engines and len(engines) == 1
 
 
 def test_run_once_uses_dev_db_and_polite_fetcher(

@@ -5,13 +5,12 @@ import asyncio
 import re
 import time
 from datetime import datetime, timedelta
-from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import func, select
 
-from app import fetchers, models
+from app import models
 from app.config import settings
 from app.filters.engine import evaluate
 from app.filters.profile import FilterProfile
@@ -21,33 +20,7 @@ from app.scrapers.base import VacancyDTO
 from app.services import decision_cache
 from app.services.decision_cache import row_dto
 from app.sources_config import SourcesFile, load_sources
-
-DOU_ITEM = "382544"  # Preply, "Senior II Full-Stack Engineer (Front-end Heavy)"
-
-
-class FixtureFetcher(fetchers.FixtureFetcher):
-    """`broken` sources fail; `edit` rewrites a source's page (drop an item, change an id)."""
-
-    def __init__(self, cfg: SourcesFile, broken: set[str] = frozenset(), edit=None) -> None:  # type: ignore[assignment]
-        super().__init__(cfg)
-        self.names = {fetchers._key(s.base_url, s.params): s.name for s in cfg.sources}
-        self.broken, self.edit = broken, edit or {}
-
-    async def get_text(self, url: str, params: dict[str, Any] | None = None) -> str:
-        name = self.names[fetchers._key(url, params)]
-        if name in self.broken:
-            raise RuntimeError("layout changed")
-        text = await super().get_text(url, params)
-        return self.edit[name](text) if name in self.edit else text
-
-
-def drop_item(ext_id: str):
-    return lambda xml: re.sub(rf"<item>(?:(?!</item>).)*?/{ext_id}/.*?</item>", "", xml, flags=re.S)
-
-
-def run(db, cfg: SourcesFile | None = None, **kw):
-    cfg = cfg or load_sources()
-    return asyncio.run(run_once(db, cfg, FixtureFetcher(cfg, **kw)))
+from tests.pipeline_helpers import DOU_ITEM, FixtureFetcher, copy_item, drop_item, run
 
 
 def with_second_dou(enabled: bool = True) -> SourcesFile:
@@ -182,22 +155,18 @@ def test_repost_keeps_original_first_seen(db, monkeypatch):
 
 def test_live_postings_with_same_key_are_not_linked(db):
     run(db)
-    both = {"dou-frontend": lambda xml: xml.replace("</channel>", _copy(xml) + "</channel>")}
+    both = {"dou-frontend": lambda xml: xml.replace("</channel>", copy_item(xml) + "</channel>")}
     run(db, edit=both)
     assert dou(db, "999999").reposted_from is None
 
 
 def test_duplicate_item_in_one_run_is_stored_once(db):
     twice = {
-        "dou-frontend": lambda xml: xml.replace("</channel>", _copy(xml, DOU_ITEM) + "</channel>")
+        "dou-frontend": lambda xml: xml.replace(
+            "</channel>", copy_item(xml, DOU_ITEM) + "</channel>"
+        )
     }
     assert run(db, edit=twice).per_source["dou-frontend"] == (12, 12)
-
-
-def _copy(xml: str, new_id: str = "999999") -> str:
-    item = re.search(rf"<item>(?:(?!</item>).)*?/{DOU_ITEM}/.*?</item>", xml, flags=re.S)
-    assert item
-    return item[0].replace(DOU_ITEM, new_id)
 
 
 def test_active_profile_stores_decisions_and_hides_mismatches(db):
@@ -290,26 +259,70 @@ def test_lifecycle_is_committed_even_if_evaluation_fails(db, monkeypatch):
 
     run(db)
 
-    def boom(*a, **k):
+    def boom(*a: object, **k: object) -> int:
         raise RuntimeError("engine bug")
 
     monkeypatch.setattr(pipeline, "_evaluate", boom)
-    try:
+    with pytest.raises(RuntimeError, match="engine bug"):
         run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
-    except RuntimeError:
-        pass
     db.rollback()
     assert dou(db, DOU_ITEM).missed_runs == 1
 
 
-def test_repost_after_the_window_is_a_new_job(db, monkeypatch):
+@pytest.mark.parametrize(
+    ("gap", "linked"),
+    [(timedelta(days=30), True), (timedelta(days=30, seconds=1), False)],
+)
+def test_repost_window_is_30_days(db, monkeypatch, gap, linked):
     t0 = datetime(2026, 12, 1, 9)
     monkeypatch.setattr(models, "fake_now", lambda: t0)
     run(db)
-    monkeypatch.setattr(models, "fake_now", lambda: t0 + timedelta(days=31))
+    monkeypatch.setattr(models, "fake_now", lambda: t0 + gap)
     run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "999999")})
     repost = dou(db, "999999")
-    assert repost.reposted_from is None and repost.first_seen_at == t0 + timedelta(days=31)
+    assert (repost.reposted_from is not None) == linked
+    assert repost.first_seen_at == (t0 if linked else t0 + gap)
+
+
+def test_repost_is_not_linked_to_an_original_live_in_a_later_source(db):
+    cfg = with_second_dou()  # dou-python runs first, dou-frontend second
+    run(db, cfg)
+    run(db, cfg, edit={"dou-python": lambda xml: xml.replace(DOU_ITEM, "999999")})
+    assert dou(db, "999999").reposted_from is None  # DOU_ITEM is still live in dou-frontend
+
+
+@pytest.mark.parametrize("kw", [{"broken": {"dou-frontend"}}, {"only": {"dou-python"}}])
+def test_repost_is_not_linked_while_a_sibling_source_did_not_answer(db, kw):
+    cfg = with_second_dou()
+    run(db, cfg)
+    rename = {"dou-python": lambda xml: xml.replace(DOU_ITEM, "999999")}
+    if "only" in kw:
+        asyncio.run(run_once(db, cfg, FixtureFetcher(cfg, edit=rename), only=kw["only"]))
+    else:
+        run(db, cfg, edit=rename, **kw)
+    assert dou(db, "999999").reposted_from is None  # DOU_ITEM may still be live there
+
+
+def test_invalid_profile_loses_its_old_decisions(db):
+    p = FilterProfileRow(name="p", profile={}, is_active=True)
+    db.add(p)
+    db.commit()
+    run(db)
+    assert db.scalar(select(func.count()).select_from(FilterDecision)) > 0
+    p.profile = {"seniority": ["wizard"]}
+    db.commit()
+    run(db)
+    assert db.scalar(select(func.count()).select_from(FilterDecision)) == 0
+
+
+def test_error_text_loses_control_and_bidi_characters(db):
+    class Evil(FixtureFetcher):
+        async def get_text(self, url, params=None):
+            raise RuntimeError("bad\x1b[31m page\u202e\x07")
+
+    cfg = load_sources()
+    err = asyncio.run(run_once(db, cfg, Evil(cfg))).errors["dou-frontend"]
+    assert err == "bad [31m page"
 
 
 def test_category_and_salary_period_are_stored(db):

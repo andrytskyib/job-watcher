@@ -3,6 +3,7 @@ See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e tes
 
 import logging
 import re
+import unicodedata
 from collections.abc import Set
 from dataclasses import dataclass
 from datetime import timedelta
@@ -10,7 +11,7 @@ from typing import Any
 
 import httpx
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -33,6 +34,17 @@ _URL = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+|\b[\w-]+(?:\.[\w-]+)+/\S*", re.I)
 log = logging.getLogger(__name__)
 
 
+_UNSAFE = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # controls, format (bidi), surrogates, line seps
+
+
+def safe_line(s: str | None) -> str:
+    """Third-party text for a terminal or log: control/format chars (ESC, CR/LF, bidi) -> space,
+    whitespace collapsed to one line."""
+    return " ".join(
+        "".join(" " if unicodedata.category(c) in _UNSAFE else c for c in s or "").split()
+    )
+
+
 def error_summary(exc: Exception) -> str:
     """The short text the UI shows (docs/UI_DESIGN.md, Security requirements): no full URLs,
     one bounded line. The full message is in the debug traceback."""
@@ -40,7 +52,7 @@ def error_summary(exc: Exception) -> str:
         return f"HTTP {exc.response.status_code}"
     # Cap before the regex: it is quadratic on long tokens, and the text may come from a page.
     msg = _URL.sub("<url>", str(exc)[: MAX_ERROR_CHARS * 4]) or type(exc).__name__
-    return " ".join(msg.split())[:MAX_ERROR_CHARS]
+    return safe_line(msg)[:MAX_ERROR_CHARS]
 
 
 @dataclass
@@ -70,6 +82,7 @@ async def run_once(
     per_source: dict[str, tuple[int, int]] = {}
     errors: dict[str, str] = {}
     seen: dict[int, tuple[Vacancy, VacancyDTO]] = {}  # vacancy id -> row, what was scraped
+    fresh: list[Vacancy] = []  # rows new in this run: repost candidates
     # scraper name -> every source of it succeeded, non-empty. A disabled or skipped (`only`)
     # source of a kind means nobody looked for its vacancies (unknown != missing), so that kind
     # never closes.
@@ -94,11 +107,12 @@ async def run_once(
         db.commit()
         try:
             dtos = {d.external_id: d for d in await cls(fetcher).fetch(src.base_url, src.params)}
-            new, rows = _store(db, cls.name, dtos, set(seen))
+            new, rows = _store(db, cls.name, dtos)
             seen.update({v.id: (v, dtos[v.external_id]) for v in rows})
+            fresh += new
             row.last_status, row.last_error = "ok", None
-            run.found_count, run.new_count = len(dtos), new
-            per_source[src.name] = (len(dtos), new)
+            run.found_count, run.new_count = len(dtos), len(new)
+            per_source[src.name] = (len(dtos), len(new))
         except Exception as exc:
             msg = error_summary(exc)
             log.error("source %s failed: %s", src.name, msg)
@@ -111,7 +125,9 @@ async def run_once(
         row.last_run_at = run.finished_at = utcnow()
         db.commit()
 
-    for kind in (k for k, ok in complete.items() if ok):
+    done = {k for k, ok in complete.items() if ok}
+    _link_reposts(db, [v for v in fresh if v.source in done], seen)  # liveness known: all ran
+    for kind in done:
         _mark_missing(db, kind, seen)
     db.commit()  # lifecycle updates never depend on the filter step
     decision_cache.clear()  # the list re-evaluates rewritten rows (ADR 0007)
@@ -121,21 +137,18 @@ async def run_once(
 
 
 def _store(
-    db: Session, source: str, dtos: dict[str, VacancyDTO], seen_before: set[int]
-) -> tuple[int, list[Vacancy]]:
-    """Upsert every DTO; returns (new count, stored rows)."""
-    now, new, rows = utcnow(), 0, []
+    db: Session, source: str, dtos: dict[str, VacancyDTO]
+) -> tuple[list[Vacancy], list[Vacancy]]:
+    """Upsert every DTO; returns (new rows, stored rows)."""
+    now, new, rows = utcnow(), [], []
     for dto in dtos.values():
         v = db.scalar(
             select(Vacancy).where(Vacancy.source == source, Vacancy.external_id == dto.external_id)
         )
         fields = _columns(dto)
         if v is None:
-            new += 1
             v = Vacancy(source=source, external_id=dto.external_id, first_seen_at=now)
-            original = _repost_original(db, source, fields["dedupe_key"], dtos, seen_before)
-            if original is not None:
-                v.reposted_from, v.first_seen_at = original.id, original.first_seen_at
+            new.append(v)
             db.add(v)
         for k, val in fields.items():
             setattr(v, k, val)
@@ -145,20 +158,24 @@ def _store(
     return new, rows
 
 
-def _repost_original(
-    db: Session, source: str, key: str, batch: dict[str, VacancyDTO], seen: set[int]
-) -> Vacancy | None:
-    """An earlier row with the same key that is gone from this run, last seen within
-    REPOST_WINDOW. Two live postings with the same key are separate jobs, so a row seen so far
-    in this run (or in this batch) never counts."""
-    q = (
-        select(Vacancy)
-        .where(Vacancy.source == source, Vacancy.dedupe_key == key)
-        .where(Vacancy.last_seen_at >= utcnow() - REPOST_WINDOW)
-        .where(Vacancy.external_id.not_in(batch))
-        .order_by(Vacancy.first_seen_at, Vacancy.id)
-    )
-    return next((v for v in db.scalars(q) if v.id not in seen), None)
+def _link_reposts(
+    db: Session, fresh: list[Vacancy], seen: dict[int, tuple[Vacancy, VacancyDTO]]
+) -> None:
+    """A new row's original: an earlier row with the same key that no source of this run saw,
+    last seen within REPOST_WINDOW. Two live postings with the same key are separate jobs, so a
+    row seen anywhere in this run never counts. Called only for kinds whose every source
+    answered (as for closing): otherwise "not seen" may just mean "not looked at". One clock
+    reading for the whole run."""
+    cutoff = utcnow() - REPOST_WINDOW
+    for v in fresh:
+        q = (
+            select(Vacancy)
+            .where(Vacancy.source == v.source, Vacancy.dedupe_key == v.dedupe_key)
+            .where(Vacancy.last_seen_at >= cutoff)
+            .order_by(Vacancy.first_seen_at, Vacancy.id)
+        )
+        if original := next((o for o in db.scalars(q) if o.id not in seen), None):
+            v.reposted_from, v.first_seen_at = original.id, original.first_seen_at
 
 
 def _columns(dto: VacancyDTO) -> dict[str, Any]:
@@ -209,6 +226,8 @@ def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
             parsed.append((p.id, FilterProfile.model_validate(p.profile)))
         except ValidationError:
             log.error("filter profile %s (#%s) is invalid, skipped", p.name, p.id, exc_info=True)
+            # Its old verdicts would outlive it unchanged: an invalid profile has no decisions.
+            db.execute(delete(FilterDecision).where(FilterDecision.profile_id == p.id))
     if not parsed:
         return len(seen)
     now, visible = utcnow(), 0
