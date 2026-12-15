@@ -14,7 +14,8 @@ from app.services import scheduler
 
 
 def mount_spa(app: FastAPI, dist: Path) -> None:
-    """Serve the Angular build at "/": real files as is, any other path gets index.html."""
+    """Serve the Angular build at "/": real files as is, a missing file 404, any other path
+    (a client-side route) gets index.html."""
     dist = dist.resolve()
     if not (dist / "index.html").is_file():
         raise RuntimeError(f"FRONTEND_DIST has no index.html: {dist}")
@@ -23,10 +24,14 @@ def mount_spa(app: FastAPI, dist: Path) -> None:
     def spa(path: str) -> FileResponse:
         if path.startswith(("api/", "__")) or path == "api" or "\x00" in path:
             raise HTTPException(404)  # NUL: resolve() would raise
+        path = "" if path == "index.html" else path  # served below, with no-cache
         f = (dist / path).resolve()
         if path and f.is_relative_to(dist) and f.is_file():
             return FileResponse(f)
-        return FileResponse(dist / "index.html")
+        if "." in Path(path).name:  # a missing file, e.g. an old hashed bundle: not the app
+            raise HTTPException(404)
+        # Revalidated on every load, so a rebuild never leaves it pointing at deleted bundles.
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @contextlib.asynccontextmanager
