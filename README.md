@@ -1,32 +1,124 @@
 # Job Watcher
 
-Personal job-vacancy monitor: FastAPI + SQLite backend, Angular frontend.
+A personal, single-user job-vacancy monitor. About every 60 minutes (plus random jitter) it
+collects vacancies from a configurable list of sources (DOU, Djinni), keeps them in SQLite,
+and filters them on its own side. An Angular UI shows the results, with a filter form,
+statuses, a pipeline board and a dashboard.
 
-## Backend (no Docker)
+Core rule: a vacancy is hidden only on an explicit mismatch. Missing data never hides one; it
+shows an `unverified: <field>` badge instead ([docs/FILTERS.md](docs/FILTERS.md),
+[ADR 0001](docs/decisions/0001-unknown-means-keep.md)).
 
-Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself).
+Stack: FastAPI, SQLAlchemy, Alembic and SQLite on the backend; Angular 22 with Material on
+the frontend. The scheduler is an asyncio task inside the backend process
+([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
-```sh
-cd backend
-cp .env.example .env
-uv sync
-uv run alembic upgrade head      # create / migrate the DB
-uv run python -m app.seed        # ~20 fake vacancies (skips if DB has data)
-uv run uvicorn app.main:app --reload   # http://localhost:8000/docs
-uv run pytest
-uv run ruff format . && uv run ruff check .
-```
+## Quick start: Docker
 
-After changing `app/models.py`: `uv run alembic revision --autogenerate -m "..."`.
-
-## Frontend (no Docker)
-
-Requires Node 22+. The dev server proxies `/api` to `localhost:8000` (`frontend/proxy.conf.json`).
+Requires Docker with Compose v2.
 
 ```sh
-cd frontend
-npm install
-npm start                 # http://localhost:4200
-npm test -- --watch=false
-npm run format            # prettier
+git clone https://github.com/andrytskyib/job-watcher.git && cd job-watcher
+docker compose up -d --build     # http://localhost:8000
+docker compose logs -f app       # migrations, then uvicorn
 ```
+
+- One image: an Angular production build, served by uvicorn. Runs as a non-root user.
+- On every start the container runs `alembic upgrade head`, then the scheduler. A source
+  that never ran, or is overdue, is scraped 0 to 5 minutes (the jitter) after startup;
+  otherwise at its last run + 60 min + jitter.
+- The database lives in the `data` volume (`/data/jobwatcher.db`). It survives
+  `docker compose restart`, `down`/`up` and image rebuilds. `docker compose down -v` deletes it.
+- The port is bound to `127.0.0.1` only, because the app has no login.
+- Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
+  Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev
+  `.env` won't break the container. No secrets are baked into the image, but every key in
+  `.env` is passed to the container at runtime (visible with `docker inspect`).
+- After `git pull`: `docker compose up -d --build`.
+
+## Quick start: local development
+
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and Node 22+.
+
+```sh
+make install                      # uv sync, npm ci, git hooks, Playwright chromium
+cp backend/.env.example backend/.env
+make migrate                      # create / migrate backend/jobwatcher.db
+make seed                         # optional: ~20 fake vacancies
+make dev                          # backend :8000 (API docs: /docs) + frontend :4200
+```
+
+Open http://localhost:4200. The Angular dev server proxies `/api` to `:8000`.
+
+To run the pipeline once on saved fixtures (no network, throwaway DB): `make run-once`.
+
+## Commands
+
+`make help` lists every target. The full table, with slash commands and subagents, is in
+[CLAUDE.md](CLAUDE.md#commands-repo-root). The everyday ones:
+
+| Task | Command |
+|---|---|
+| tests / lint / types | `make test` · `make lint` · `make typecheck` |
+| all checks | `make check` |
+| one source | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
+| why a vacancy is shown or hidden | `cd backend && uv run python -m app.cli explain ID` |
+| new migration | `cd backend && uv run alembic revision --autogenerate -m "..."` |
+| Playwright | `make e2e` |
+
+## Configuration
+
+- **`backend/.env`** (copy from [`backend/.env.example`](backend/.env.example), never
+  committed): `DATABASE_URL`, `CORS_ORIGINS`, `ALLOWED_HOSTS` (Host header allowlist against
+  DNS rebinding), `RATES` (salary conversion to
+  USD), `FRONTEND_DIST`. The example file documents each one.
+- **[`config/sources.yaml`](config/sources.yaml)**: which sources run, their URLs and
+  broad category, the schedule interval and jitter, the rate limit and the User-Agent. Changes
+  take effect on restart. In Docker the file is part of the image, so run
+  `docker compose up -d --build` after editing it.
+- **Filter profiles**: in the UI (stored in the DB).
+
+The app has no login and its API can change data. Keep it on localhost. To reach it from
+elsewhere, use a VPN or a reverse proxy with authentication (and add that hostname to
+`ALLOWED_HOSTS`). Never publish the port on `0.0.0.0`.
+
+## Sources and politeness
+
+Sources are declared in `config/sources.yaml`. Each one has a scraper class in
+`backend/app/scrapers/`. [docs/SOURCES.md](docs/SOURCES.md) describes every source, and
+`/add-source` walks through adding one. A source filters only by a broad category; all real
+filtering happens here.
+
+All fetching goes through one polite fetcher. It respects `robots.txt`, sends a clear
+User-Agent, waits at least 2 s between requests, caches responses and adds random jitter
+to the schedule. Tests never use the network: they run on sanitized fixtures.
+
+## LinkedIn
+
+LinkedIn is **never scraped**: its terms forbid it, and it blocks bots. The only LinkedIn
+path will be reading LinkedIn job-alert emails over IMAP. That source is not implemented
+yet: it is disabled, and the app does not read the `IMAP_*` settings, so don't set them.
+When it lands, use a dedicated app password, never your main one. See [ADR 0003](docs/decisions/0003-no-linkedin-scraping.md).
+
+## Quality gates
+
+Every commit and push runs the scripts in [`scripts/gates/`](scripts/gates). Git hooks
+(lefthook, installed by `make install`), Claude Code hooks and CI all call the same
+scripts ([ADR 0004](docs/decisions/0004-quality-gates.md)).
+
+- **pre-commit** (`make gate-commit`, staged files): hygiene, gitleaks, format, lint, types
+  (mypy --strict, tsc), affected unit tests, coverage of changed lines, the alembic check,
+  OpenAPI drift and commitlint. Agent commits also need an AI code and security review.
+- **pre-push** (`make gate-push`, whole codebase): all of the above, plus the full suites
+  with global coverage thresholds, `ng build` budgets, a backend smoke test, `pip-audit`
+  and `npm audit`, bandit and semgrep, the pipeline on fixtures, Playwright, and a branch
+  review.
+
+Gates are never bypassed: no `--no-verify` and no lowered thresholds. If a gate fails, fix
+the cause. Reviewed waivers live in [`security/allowlist.yaml`](security/allowlist.yaml).
+
+## Docs
+
+[PRODUCT](docs/PRODUCT.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) ·
+[FILTERS](docs/FILTERS.md) · [SOURCES](docs/SOURCES.md) · [DATA_MODEL](docs/DATA_MODEL.md) ·
+[UI_DESIGN](docs/UI_DESIGN.md) · [decisions](docs/decisions/)

@@ -86,7 +86,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   not the app's own; no `Origin` is allowed), and API and scheduled runs share one
   process-wide `PoliteFetcher` (e2e mode: one per Playwright worker, see `app/e2e.py`).
   The UI toggle is applied in `run_once`, so the scheduler obeys it too.
-- **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard.
+- **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard. In dev the Angular
+  server proxies `/api`. With `FRONTEND_DIST` set (Docker, e2e) the backend serves the build at
+  `/` (`main.mount_spa`: real files as is, other paths get `index.html`, `/api` and `/__*`
+  excluded) and refuses to start if that folder has no `index.html`.
 
 ## Config split: YAML vs DB
 
