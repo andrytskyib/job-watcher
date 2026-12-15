@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.fetchers import PoliteFetcher
 from app.models import Source, utcnow
-from app.pipeline import RunSummary, run_once
+from app.pipeline import RunSummary, run_once, switched_off
 from app.scrapers.base import Fetcher
 from app.sources_config import SourcesFile, load_sources
 
@@ -60,6 +60,7 @@ async def close_shared_fetcher() -> None:
         _fetcher = None
 
 
+# e2e mode (app/e2e.py) swaps this for a per-worker lock: run_sources looks it up by name.
 @contextmanager
 def exclusive() -> Iterator[None]:
     global _busy
@@ -140,9 +141,13 @@ class Scheduler:
             await self.sleep(await self.tick())
 
 
-async def scheduled_run(names: set[str]) -> RunSummary:
-    """Production `run`: fresh config and DB session per run, the shared fetcher."""
+async def scheduled_run(names: set[str]) -> RunSummary | None:
+    """Production `run`: fresh config and DB session per run, the shared fetcher. Sources
+    switched off in the UI are dropped; with none left nothing runs (the decision cache stays)."""
     with SessionLocal() as db:
+        names = names - switched_off(db)
+        if not names:
+            return None
         return await run_sources(db, load_sources(), shared_fetcher(), only=names)
 
 

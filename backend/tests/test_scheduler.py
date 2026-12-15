@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import fetchers, main
 from app.config import settings
 from app.models import Source
-from app.services import scheduler
+from app.services import decision_cache, scheduler
 from app.services.scheduler import RunInProgress, Scheduler, exclusive, run_sources
 from app.sources_config import SourcesFile, load_sources
 
@@ -181,8 +181,10 @@ def test_manual_run_reschedules_the_sources_it_ran(db: Session, monkeypatch: pyt
     assert "linkedin-alerts" not in s.due
 
 
-def test_scheduled_run_and_build_scheduler_wiring(db: Session, monkeypatch: pytest.MonkeyPatch):
-    class NoClose:  # SessionLocal() stand-in: the test still needs `db` afterwards
+def use_db(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """scheduled_run on `db` (left open: the test still needs it) and fixture pages."""
+
+    class NoClose:
         def __enter__(self) -> Session:
             return db
 
@@ -191,13 +193,33 @@ def test_scheduled_run_and_build_scheduler_wiring(db: Session, monkeypatch: pyte
 
     monkeypatch.setattr(scheduler, "_fetcher", fetchers.FixtureFetcher(load_sources()))
     monkeypatch.setattr(scheduler, "SessionLocal", NoClose)
+
+
+def test_scheduled_run_and_build_scheduler_wiring(db: Session, monkeypatch: pytest.MonkeyPatch):
+    use_db(db, monkeypatch)
     summary = asyncio.run(scheduler.scheduled_run({"dou-frontend"}))
-    assert set(summary.per_source) == {"dou-frontend"}
+    assert summary is not None and set(summary.per_source) == {"dou-frontend"}
 
     ran = db.query(Source).filter_by(name="dou-frontend").one().last_run_at
     s = scheduler.build_scheduler()
     assert s.run is scheduler.scheduled_run
     assert ran is not None and ran + 60 * MIN <= s.due["dou-frontend"] <= ran + 65 * MIN
+
+
+def test_scheduled_run_drops_sources_switched_off_in_the_ui(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+):
+    use_db(db, monkeypatch)
+    db.add(Source(name="dou-frontend", kind="dou", enabled=False))
+    db.commit()
+    cleared: list[None] = []
+    monkeypatch.setattr(decision_cache, "clear", lambda: cleared.append(None))
+
+    assert asyncio.run(scheduler.scheduled_run({"dou-frontend"})) is None
+    assert cleared == []  # nothing ran, the list keeps its cached decisions
+
+    summary = asyncio.run(scheduler.scheduled_run({"dou-frontend", "djinni-javascript"}))
+    assert summary is not None and set(summary.per_source) == {"djinni-javascript"}
 
 
 @pytest.mark.parametrize(("env", "started"), [("e2e", False), ("dev", True)])
