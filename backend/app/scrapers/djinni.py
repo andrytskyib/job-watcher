@@ -1,3 +1,4 @@
+import html
 import json
 import re
 from datetime import UTC, datetime
@@ -15,14 +16,23 @@ _PERIODS: dict[str, SalaryPeriod] = {"MONTH": "month", "YEAR": "year", "HOUR": "
 # The JSON-LD description is plain text; strip markup only when it looks like HTML: a known
 # tag or any closing tag. Plain "<Generics>" or "<T extends Foo=string>" keeps its words.
 # Every scan is bounded ([^<>]{0,512}): this runs on untrusted text, so no quadratic backtracking.
-# ponytail: heuristic; an unlisted tag with no closing tag ("<details ontoggle=…>") stays as
-# text, rendered escaped. Attribute-based detection was tried and ate plain TypeScript.
+# A known tag counts only when its name is followed by ">", "/" or attributes of which at least
+# one has "=" ("<script async src=x>"), so a comparison such as "n<a and x>0" keeps its words.
+# ponytail: heuristic; an unlisted tag, or a known one with only boolean attributes
+# ("<input disabled>"), with no closing tag stays as text, rendered escaped. Attribute-based
+# detection was tried and ate plain TypeScript.
 _HTML_TAG = re.compile(
     r"</?(?:p|br|li|ul|ol|b|i|u|em|strong|a|div|span|h[1-6]|script|style|img|table|tr|td"
-    r"|svg|iframe|object|embed|math|form|input|link|meta|base)\b[^<>]{0,512}>"
+    r"|svg|iframe|object|embed|math|form|input|link|meta|base)"
+    r"(?:(?:\s{1,16}[\w:-]{1,64}){0,8}\s{1,16}[\w:-]{1,64}\s{0,8}=[^<>]{0,512}|\s{0,8}/?)>"
     r"|</[a-z][a-z0-9-]{0,30}\s{0,8}>",
     re.I,
 )
+_HIDDEN = ["script", "style", "noscript", "template"]  # their text is not vacancy text
+# A line ends after every element except these, so cells, dt/dd and unlisted blocks never glue
+# two words together; inline tags never split a line.
+_INLINE = {"a", "b", "i", "u", "em", "strong", "span", "code", "small", "sub", "sup", "mark",
+           "abbr", "s", "q", "cite", "kbd", "var", "time", "font", "-text"}  # fmt: skip
 
 
 def _str(x: Any) -> str | None:
@@ -44,10 +54,21 @@ def _months(x: Any) -> float | None:
 
 
 def _description(raw: Any) -> str:
+    """Plain text, one block per line. Entities are decoded on both paths; markup that was
+    entity-encoded ("&lt;script&gt;") is detected after decoding and stripped too."""
     text = _str(raw) or ""
+    if not _HTML_TAG.search(text):
+        text = html.unescape(text)
     if _HTML_TAG.search(text):
-        text = LexborHTMLParser(text).text(separator="\n")
-    return re.sub(r"\n\s*\n+", "\n", text).strip()
+        # In body mode a leading <noscript>/<style> stays an element, so strip_tags drops its text.
+        tree = LexborHTMLParser("<body>" + text)
+        tree.strip_tags(_HIDDEN)
+        body = tree.body
+        for node in body.css("*") if body else ():
+            if node.tag not in _INLINE:
+                node.insert_after("\n")
+        text = tree.text(separator="")
+    return "\n".join(line for raw_line in text.splitlines() if (line := raw_line.strip()))
 
 
 def _vacancy_url(link: Any) -> tuple[str, str] | None:

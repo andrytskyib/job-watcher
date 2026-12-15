@@ -41,3 +41,26 @@ def test_parser_returns_valid_dtos(src):
     got = all_scrapers()[src.scraper](_NoFetch()).parse(raw, src.params)
     assert got and all(isinstance(v, VacancyDTO) for v in got)
     assert all(v.source == all_scrapers()[src.scraper].name for v in got)
+
+
+def test_dto_caps_untrusted_text():
+    v = VacancyDTO(
+        source="x",
+        external_id="1",
+        url="u",
+        title="t" * 999,
+        location="l" * 999,
+        description="d" * 200_000,
+    )
+    assert (len(v.title), len(v.location or ""), len(v.description)) == (300, 300, 100_000)
+
+
+def test_cut_description_is_not_full():
+    # A keyword past the cut is unknown, not missing: must-have can't MISMATCH on it.
+    v = VacancyDTO(
+        source="x", external_id="1", url="u", title="t", description="d" * 200_000,
+        description_is_full=True,
+    )  # fmt: skip
+    assert not v.description_is_full
+    full = VacancyDTO(source="x", external_id="1", url="u", title="t", description_is_full=True)
+    assert full.description_is_full

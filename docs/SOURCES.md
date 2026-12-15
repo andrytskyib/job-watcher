@@ -17,6 +17,9 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
   ([FILTERS.md](FILTERS.md)).
 - `parse` extracts only facts the source states; `None` = source didn't say. Text-derived
   values belong to the enricher.
+- Scraped text is untrusted: `VacancyDTO` truncates `title`, `company` and `location` to 300
+  chars and `description` to 100 000; a cut description is no longer `description_is_full`
+  (must-have can't drop on text the cap removed).
 
 ## Adding a source
 
@@ -104,9 +107,11 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
     `category` (fallback: the `primary_keyword` param), `industry` come from JSON-LD.
   - `published_at`: `datePosted` with microseconds dropped, naive UTC (a tz offset, if one
     ever appears, is converted to UTC); unparseable → `None`.
-  - `description`: plain text in JSON-LD, kept as is (a literal `<Generics>` survives). When it
-    looks like HTML (a known tag such as `<p>`/`<li>`/`<script>`, or any closing tag) it is
-    converted to text, one block per line. A heuristic that favours keeping words: an unlisted
+  - `description`: plain text in JSON-LD, kept as is apart from decoding entities (`&amp;` →
+    `&`; a literal `<Generics>` survives). When it looks like HTML, before or after decoding (a
+    known tag such as `<p>`/`<li>`/`<script>` followed by `>`, `/` or attributes with an `=`,
+    or any closing tag), it is converted to text: `script`/`style`/`noscript`/`template` go
+    with their text, and a line ends after every element except inline ones (`b`, `a`, `span`…). A heuristic that favours keeping words: an unlisted
     tag without a closing tag (`<details ontoggle=…>`) survives, so the field stays untrusted
     and is rendered as text only (Angular interpolation, never `[innerHTML]`; a SAST rule enforces it, ADR 0006).
   - `location`, `work_format`, `english_level` come from the card only. JSON-LD
@@ -127,4 +132,6 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Disabled by default in `sources.yaml` (`linkedin-alerts`).
 - Stub class `LinkedInEmailScraper` (`name = "linkedin"`, the `vacancies.source` value; the
   module stays `linkedin_email.py`).
-- Needs a sanitized email fixture before implementation.
+- Needs a sanitized email fixture before implementation. Until then the stub is marked
+  `TODO(linkedin-imap)` with no xfail test: only the *next* task's stubs use `TODO(next task)` +
+  a strict xfail (CLAUDE.md); others use `TODO(<feature>)` and get a test with their fixture.

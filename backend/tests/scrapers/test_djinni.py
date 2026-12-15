@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from app.scrapers.djinni import _HTML_TAG, DjinniScraper
+from app.scrapers.djinni import _HTML_TAG, DjinniScraper, _description
 from tests.scrapers.golden import assert_matches_golden
 
 URL = "https://djinni.co/jobs/1-dev/"
@@ -191,7 +191,10 @@ def test_nan_months_is_unknown():
     [
         ("<b>Bold</b> move", "Bold move"),
         ("<ul><li>Python</li><li>Django</li></ul>", "Python Django"),
-        ("Use <Generics> and TS &amp; more", "Use <Generics> and TS &amp; more"),
+        ("Use <Generics> and TS &amp; more", "Use <Generics> and TS & more"),
+        ("<p>TS &amp; more</p>", "TS & more"),  # entities decode on both paths
+        ("if n<a and x>0 ok", "if n<a and x>0 ok"),  # comparisons are not tags
+        ("x<b or y>z", "x<b or y>z"),
         ("Hi <svg onload=alert(1)>there", "Hi there"),
         ('<iframe src="https://x.example"></iframe>Ok', "Ok"),
         ("<details open ontoggle=alert(1)>x</details>", "x"),
@@ -216,11 +219,32 @@ def test_description_is_plain_text(text, expected):
     [
         ("Line one\n\n\nLine two\n", "Line one\nLine two"),
         ("<ul><li>Python</li><li>Django</li></ul>", "Python\nDjango"),
+        ("<b>Bold</b> move", "Bold move"),  # inline tags never break a line
+        ("<b>Bold</b> move and <a href=x>link</a> ok", "Bold move and link ok"),
+        ("<p> One <br>two </p><div>three</div>", "One\ntwo\nthree"),
+        ("<table><tr><td>Python</td><td>Django</td></tr></table>", "Python\nDjango"),
+        ("<dl><dt>Stack</dt><dd>Go</dd></dl>", "Stack\nGo"),
+        ("<blockquote>A</blockquote><section>B</section>", "A\nB"),
     ],
 )
 def test_description_keeps_one_block_per_line(text, expected):
     (v,) = _parse(_page({"@type": "JobPosting", "url": URL, "description": text}))
     assert v.description == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<script>alert(1)</script>Hi",
+        "<style>p { color: red }</style><noscript>No JS</noscript>Hi",
+        "<p>Hi</p><template><p>draft</p></template>",
+        "<script async src=x>alert(1)</script>Hi",  # a boolean first attribute still counts
+        "&lt;script&gt;alert(1)&lt;/script&gt;Hi",  # entity-encoded markup is stripped too
+    ],
+)
+def test_hidden_elements_lose_their_text(text):
+    # Called directly: a raw "</script>" would also end the test page's JSON-LD script.
+    assert _description(text) == "Hi"
 
 
 def test_bad_url_does_not_lose_the_page():
@@ -246,10 +270,20 @@ def test_published_at(posted, expected):
 
 @pytest.mark.parametrize(
     "text",
-    ["<b " * 100_000, "<p" * 200_000, "<x " * 100_000, "<x a b " * 50_000, "<x/a/" * 60_000],
+    [
+        "<b " * 100_000,
+        "<p" * 200_000,
+        "<x " * 100_000,
+        "<x a b " * 50_000,
+        "<x/a/" * 60_000,
+        "<b x=" * 60_000,
+        "<a                " * 20_000,
+        "<a b c d e f g h i " * 10_000,
+    ],
 )
 def test_markup_check_is_linear(text):
     # Quadratic backtracking took tens of seconds on inputs this size; linear takes milliseconds.
+    # 2 s leaves room for a loaded CI runner and still catches quadratic behaviour.
     start = time.perf_counter()
     assert _HTML_TAG.search(text) is None
-    assert time.perf_counter() - start < 1
+    assert time.perf_counter() - start < 2

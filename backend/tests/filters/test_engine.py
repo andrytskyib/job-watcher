@@ -265,8 +265,13 @@ def test_category_parts(selected: list[str], category: str, verdict: str) -> Non
 
 
 def test_reasons_clip_untrusted_text() -> None:
+    # model_copy skips VacancyDTO's own caps: older DB rows and profile entries can be longer.
     long = "X" * 5000
-    r = only(run({"company_blacklist": ["X" * 5000]}, company=long))
+    v = VacancyDTO(source="dou", external_id="1", url="u", title="T").model_copy(
+        update={"company": long}
+    )
+    profile = FilterProfile.model_validate({"company_blacklist": [long]})
+    r = only(evaluate(profile, v, rates=RATES, now=NOW))
     assert r.verdict == "MISMATCH" and len(r.reason) < 400
 
 

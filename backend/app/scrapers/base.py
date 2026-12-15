@@ -2,12 +2,21 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any, ClassVar, Literal, Protocol
+from typing import Annotated, Any, ClassVar, Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 WorkFormat = Literal["remote", "hybrid", "office"]
 SalaryPeriod = Literal["hour", "month", "year"]
+
+
+def _cap(n: int) -> AfterValidator:
+    """Truncate untrusted scraped text to n chars: defence in depth for the DB and the UI."""
+    return AfterValidator(lambda s: s[:n] if s is not None else s)
+
+
+Short = Annotated[str, _cap(300)]
+MAX_DESCRIPTION = 100_000
 
 
 class VacancyDTO(BaseModel):
@@ -20,9 +29,10 @@ class VacancyDTO(BaseModel):
     source: str  # scraper name, e.g. "dou"
     external_id: str
     url: str
-    title: str
-    company: str = ""
-    location: str | None = None  # raw, e.g. "Київ, Львів" or "Countries of Europe or Ukraine"
+    title: Short
+    company: Short = ""
+    # raw, e.g. "Київ, Львів" or "Countries of Europe or Ukraine"
+    location: Annotated[str | None, _cap(300)] = None
     work_format: WorkFormat | None = None
     employment_type: str | None = None
     seniority: str | None = None
@@ -32,12 +42,21 @@ class VacancyDTO(BaseModel):
     salary_max: int | None = None
     salary_currency: str | None = None
     salary_period: SalaryPeriod | None = None
-    description: str = ""  # plain text, no HTML
+    description: Annotated[str, _cap(MAX_DESCRIPTION)] = ""  # plain text, no HTML
     description_is_full: bool = False  # False = snippet only: must-have can't MISMATCH on it
     tags: list[str] = Field(default_factory=list)
     category: str | None = None
     industry: str | None = None
     published_at: datetime | None = None  # naive UTC
+
+    @model_validator(mode="before")
+    @classmethod
+    def _cut_is_not_full(cls, data: Any) -> Any:
+        """A cut description lost text: must-have can't MISMATCH on what the cap removed."""
+        d = data.get("description") if isinstance(data, dict) else None
+        if isinstance(d, str) and len(d) > MAX_DESCRIPTION:
+            data = {**data, "description_is_full": False}
+        return data
 
 
 class Fetcher(Protocol):
