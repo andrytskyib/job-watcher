@@ -6,7 +6,8 @@ The approved design for every page (issue #1). The UI tickets (#7, #8, #9, #10) 
 artboard has *Theme* (light/dark) and *State* (ready/loading/empty/error) tweaks; mobile frames
 and a states/tokens sheet sit in the bottom row.
 
-Built with Angular Material (M3). Single user, no login.
+Built with Angular Material (M3). The sections up to *Accessibility* were designed for a single user;
+sign-in, roles and per-user settings are in *Multi-user* at the end (issue #19).
 
 ## Decisions (user, 2026-12-13)
 
@@ -354,3 +355,252 @@ WCAG AA contrast in both themes; visible focus; everything reachable by keyboard
 keyboard path and button alternative); icon-only buttons have `aria-label`; toggles expose
 `aria-pressed` / `role="switch"`; live regions for pipeline moves and source runs; the axe checks
 in `e2e/specs/a11y.spec.ts` must pass in light and dark.
+
+## Multi-user (#19)
+
+Approved by the user on 2026-12-21. The UI parts of #23, #25, #26 and #27 build from it. Architecture,
+data model and auth rules: `docs/decisions/0010-multi-user.md` (written in #20; until it lands,
+*Security requirements (multi-user)* below is the minimum it must meet).
+
+**Design:** the same canvas, rows *Multi-user (#19)* and *Multi-user · mobile* (artboards `Mu*`).
+Each desktop artboard has *Theme* and *State* tweaks, plus *role* / *dialog* / *telegram* where the
+screen differs. Two notes beside *Sign in* describe the sign-in redirect and the expired session.
+
+Basis (user, 2026-12-21): email + password, server session in an httpOnly cookie; invite only;
+roles `admin` and `user`; sources and vacancies shared, admin-managed; statuses, notes, pipeline,
+filter profiles and Telegram chat per user. No sign-up page, no "forgot password" email (no SMTP).
+
+### Decisions (user, 2026-12-21)
+
+1. **One message for every dead link.** Expired, used, revoked and unknown invite or reset tokens
+   all show "This link doesn't work" (the API gives them the same answer, #25), so a token can't
+   be probed.
+2. **Telegram lives on `/account`**: the user pastes their chat id. No automatic linking through
+   the bot (that needs the backend to receive Telegram updates: an architecture change).
+3. **The notify switch keeps working without a chat.** The choice is saved; the profile says
+   "on, but no chat set" and links to *Account*.
+4. **Role changes apply at once** (snackbar "Saved"); deactivate and reset password confirm first.
+5. **Reset password reuses `/invite/:token`** with the heading "Set a new password".
+
+### Routes
+
+| Route | Screen | Who |
+|---|---|---|
+| `/login` | Sign in | signed out (signed in → redirect to a valid `next`, else `/vacancies`) |
+| `/invite/:token` | Accept invite / set a new password | anyone |
+| `/account` | Account: email, change password, Telegram | signed in |
+| `/admin/users` | Users | admin (a user → redirect to `/vacancies`) |
+
+Every other route needs a session (`authGuard`). Query params of `/login`:
+
+- `next`: where to go after sign-in, the original path + query (URL-encoded). Checked after
+  decoding: it must start with `/` followed by neither `/` nor `\`, and contain no backslash,
+  whitespace or control character (browsers drop tab/CR/LF, so `/\t/evil.com` would become
+  `//evil.com`). A `next` that fails, is missing, or starts with `/login` or `/invite/` →
+  `/vacancies`. Navigate only with `Router.navigateByUrl`, never `window.location` or an `href`.
+- `reason=expired`: shows the *session expired* note. Unknown values are ignored.
+
+### App shell changes
+
+- Nav items for everyone: Dashboard, Vacancies, Pipeline, Filter profiles, Sources. Admins also
+  get an **Admin** label and **Users** (`group` icon); a user never sees them (hidden, not
+  disabled). The "N pending" invite count on *Users* waits for an API, like the other nav counts.
+- **Account button** at the bottom of the nav footer, under *Theme*: avatar initial, email
+  (ellipsis), role; `aria-haspopup="menu"`, `aria-expanded`, `aria-label="Account: <email>, <role>"`.
+  It opens a `mat-menu` (above the button; below on mobile) with a header (email, "Signed in as
+  <role>"), **Account** → `/account` and **Sign out**. On `/account` the button has the active
+  style. Mobile: the avatar only, at the end of the top bar; the *Admin* label is hidden.
+- **Sign out** → `POST /api/auth/logout`, clear the auth store, go to `/login` (no notice).
+
+### Screens and states
+
+Same rules as above: loading, empty and error states, light and dark, desktop and mobile.
+
+#### MU-1 · Sign in (`/login`)
+- No nav. Centered: brand, a 400 px card (`h1` "Sign in"), *Theme* button below.
+- Fields: Email (`type=email`, `autocomplete=username`), Password (`autocomplete=current-password`)
+  with a show/hide icon button (`aria-pressed`), **Sign in** (full width; "Signing in…" with a
+  spinner and disabled while submitting). Footnote: "Job Watcher is invite only. No account, or
+  forgot your password? Ask your admin for a link."
+- Messages, a banner above the form (`role="alert"`, linked by `aria-describedby`):
+  - wrong credentials: "Email or password is incorrect." (never "no such user"; fields get
+    `aria-invalid`);
+  - rate limited (429): "Too many sign-in attempts. Try again in N minutes." (from `Retry-After`;
+    warn colours);
+  - deactivated: "This account is deactivated. Ask your admin to reactivate it." Shown only after
+    a correct password, so it reveals nothing about which emails exist;
+  - network / 5xx: "Could not reach the server. Check your connection and try again."
+- Session expired (`reason=expired`): a `role="status"` note "Your session expired. Sign in to go
+  back to <page name>." The page name is the route's own title (Pipeline, Vacancies, …) looked
+  up from the validated `next` path, else "your page"; the raw param is never shown.
+- Loading: progress bar + skeleton card while `GET /api/auth/me` runs at startup.
+- After success: navigate to `next` (rules above), else `/vacancies`.
+
+#### MU-2 · Accept invite / reset (`/invite/:token`)
+- Same layout as sign-in. The page reads the token from the route and looks it up with
+  `POST /api/invites/lookup {token}` first (loading: progress bar + skeleton); submitting is
+  `POST /api/invites/accept {token, password}`.
+- Invite: `h1` "Set up your account", "You were invited to Job Watcher as a <role>." Reset: `h1`
+  "Set a new password", "Your admin issued this reset link…".
+- Email (read-only, `readonly` not `disabled`), New password, Confirm password
+  (`autocomplete=new-password`). Rules list (`aria-describedby` of the new password) updates as
+  you type: "12 to 128 characters (N now)", "Both fields match", "A long phrase is fine; no symbol
+  or digit rules." On submit with a mismatch: "Passwords don't match." under Confirm
+  (`role="alert"`).
+- Button: "Create account and sign in" / "Set password and sign in". Success signs in and goes to
+  `/vacancies`.
+- Dead link (decision 1): icon `link_off`, `h1` "This link doesn't work", "It may have expired,
+  been used already, or been replaced by a newer link. Ask your admin for a new one.", *Go to
+  sign in*.
+- Rate limited (429, on load or submit): warn banner "Too many attempts. Try again in N minutes."
+  (from `Retry-After`), as on sign-in; not the dead-link page.
+- Error: banner "Could not set your password…", the form keeps its values.
+- The token stays in the route so a reload works; see *Security requirements* for how it is kept
+  out of logs and `Referer`.
+
+#### MU-3 · App shell
+See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, active item).
+
+#### MU-4 · Users (`/admin/users`, admin)
+- Header: "Users", **Invite user**. Intro: invite only, links shown once, no email sent; what is
+  shared and what is per person.
+- `.t` table (scrolls on mobile), one row per account or pending invite: **User** (email, a "you"
+  chip on your row) · **Role** (native `select` admin / user, `aria-label="Role for <email>"`;
+  plain text for a pending invite) · **Status** (chip: `active` ok colours, `deactivated` neutral
+  with the row tinted `--sc-low`, `invite pending` warn colours + "link expires <date>",
+  `invite expired` neutral + "expired <date>", same actions as pending) · **Last
+  sign-in** ("—" if never) · **Actions** (text buttons, `aria-label` "<action> for <email>"):
+  - active user: *Reset password*, *Deactivate*;
+  - deactivated: *Reactivate*;
+  - pending or expired invite: *New link* (revokes the old link, shows the new one), *Revoke*;
+  - your own row: *Deactivate* only (change your password on `/account`).
+- Guard rail: when you are the last active admin, your role select and *Deactivate* are disabled,
+  and the status cell says "Only active admin: can't demote or deactivate" (`aria-describedby`).
+  The API enforces it too (#25).
+- Dialogs (`mat-dialog`, 28 px radius, `--sc-high`):
+  - **Invite user**: Email, Role (radios with one-line descriptions: User / Admin), *Cancel*,
+    *Create invite link*. Error under Email: "<email> already has an active account."
+  - **Invite / reset link**: "Invite link for <email>" or "Reset link for <email>", read-only
+    monospace field with the link, **Copy link** (→ "Copied", `role="status"` "Link copied to the
+    clipboard."), a warn note "Expires <date, time> (in 7 days) and works once. This is the only
+    time the link is shown…", *Done*.
+  - **Reset password?** (`alertdialog`): "They are signed out everywhere now, and you get a
+    single-use link…" → *Reset and create link* opens the link dialog.
+  - **Deactivate <email>?** (`alertdialog`): signed out at once, data kept, Telegram stops,
+    *Deactivate* in error-container colours.
+- Role change: applies on select (decision 4), snackbar "Saved"; on error the select reverts and
+  the snackbar names the reason.
+- Empty (only you): "Only you so far. Invite someone to share the sources…", *Invite user*.
+
+#### MU-5 · Sources for a normal user (`/sources`)
+- Admin: today's page (screen 6), unchanged.
+- User: no *Run all enabled*, no *Action* column; *Enabled* shows "Yes" / "No" text instead of
+  the switch. Intro: "Shared by every user and managed by your admin…". Disabled rows tinted as
+  for the admin. Empty: "No sources yet. Your admin adds them." Any other run button (dashboard)
+  is hidden for users the same way.
+
+#### MU-6 · Telegram per user
+- **On `/account`** (decision 2), section *Telegram notifications*:
+  - status line (`role="status"`): chip **Connected** "Messages go to chat <id>." / **Not set**
+    "No messages are sent until you add your chat id.";
+  - steps: open the bot (its name from the API) and press *Start*; find your chat id (a bot such
+    as @userinfobot replies with it); paste it below;
+  - **Chat id** field (`inputmode=numeric`, hint "A number; group chats start with -."; invalid →
+    the hint turns into the error "A chat id is a number, like 418552907…"), *Save*, *Remove*
+    (when set). Snackbar "Telegram chat saved.";
+  - bot not configured on the server: a warn note "Telegram is not set up on this server, so no
+    messages are sent. Ask your admin to set the bot token." and no field;
+  - a line linking to *Filter profiles* for which profiles notify.
+- **On `/profiles`** (screen 4 changes, artboard *MU-6 · Profiles*): each user sees only their
+  profiles. The notify switch stays enabled (decision 3). Its sub-line: "one message per run"
+  (chat set) / "on, but no chat set" or "on, but Telegram is off" (warn colours) when it is on
+  and nothing can be sent. The bottom notice becomes: chat set → "Telegram messages go to your
+  chat <id>." + *Change on Account*; not set → "Your Telegram chat is not set…" + *Set chat on
+  Account*; no bot → for an admin the env-var hint (`TELEGRAM_BOT_TOKEN` in `backend/.env`), for a
+  user "Telegram is not set up on this server… Ask your admin." `TELEGRAM_CHAT_ID` is no longer
+  mentioned.
+
+#### MU-7 · Account (`/account`)
+- `h1` "Account"; cards, max 720 px wide:
+  - **Profile**: Email (read-only), Role chip + "Set by your admin."
+  - **Change password**: Current password, New password, Confirm (two columns, stacked on
+    mobile), rules "12 to 128 characters…" and "Your other sessions are signed out; this one
+    stays.", *Change password*. Errors under the field: "Current password is incorrect.",
+    "Passwords don't match." Success snackbar: "Password changed. Your other sessions were signed
+    out."
+  - **Telegram notifications** (MU-6).
+- Loading (skeleton cards) and error (*Retry*) states; there is no empty state.
+
+#### MU-8 · Session expired
+- Any API reply 401 while the app thinks it is signed in: the interceptor clears the auth store
+  and navigates to `/login?next=<current URL>&reason=expired` with `replaceUrl`. One redirect even
+  when several requests fail together. Exceptions: `/api/auth/login` is excluded from the
+  interceptor (its generic 401 is the "incorrect" message), and a wrong *current* password on
+  `POST /api/auth/password` is a 400/422 field error, never 401, so it can't sign you out.
+- Unsaved filter edits survive: the working copy is in the URL (`next`). Unsaved notes text is
+  lost (acceptable; notes save on *Save notes*).
+- 403 is not a sign-out. With `detail: "admin_required"` it means the role changed (an admin
+  demoted you): re-fetch `GET /api/auth/me` so the nav and controls follow the new role,
+  snackbar "Admins only", and on an admin-only route navigate to `/vacancies`. Any other 403
+  (e.g. the CSRF check) shows the action's usual error snackbar.
+
+### Component map additions
+
+| Material / CDK | Used for |
+|---|---|
+| `mat-menu` | account menu |
+| `mat-dialog` | invite, link, reset confirm, deactivate confirm |
+| `mat-snack-bar` | "Saved", "Password changed…", "Telegram chat saved.", errors |
+| CDK `Clipboard` | *Copy link* |
+
+New CSS (ported from the artboards to `styles.scss`): `.acct` / `.av` (account button),
+`.note.info|warn|err` (banners), `.auth` / `.authcard` (signed-out layout), `.dlg` (dialog body
+spacing), `.rules` (password rules), `.ferr` (field error). No new colour roles.
+
+### API the design needs (for #23, #25, #27)
+
+- `GET /api/auth/me` → id, email, role (account button, guards).
+- `POST /api/auth/login`: wrong credentials → generic 401 (as in #23); deactivated → 403 with
+  `detail: "account_deactivated"`, only after a correct password; rate limited → 429 with
+  `Retry-After`.
+- `POST /api/auth/password`: a wrong current password is a field error (400/422), never 401.
+- Admin-only routes answer a `user` with 403 `detail: "admin_required"`.
+- `POST /api/invites/lookup {token}` → email, kind (`invite` | `reset`) and role;
+  `POST /api/invites/accept {token, password}` signs in. Every dead token gets the same answer
+  (decision 1); both are rate-limited (429 + `Retry-After`). This replaces
+  `GET/POST /api/invites/{token}` in #20 and #25.
+- Users list: email, role, is_active, last_login_at, invites (pending or expired) with expiry.
+- *New link*: renew an invite (revokes the old token, returns the new link once), e.g.
+  `POST /api/admin/invites/{id}/renew`; inviting an email with a pending invite does the same.
+- Telegram state: bot configured, the bot's `@username`, the user's chat id.
+
+### Security requirements (multi-user)
+
+The *Security requirements* above still hold; ADR 0010 (#20) fixes the details. The minimum:
+
+- Session cookie `HttpOnly`, `SameSite=Lax`, `Secure` outside dev. Only POST / PATCH / DELETE
+  change state, and every one of them passes the CSRF check (the strict `Origin` allow-list
+  above, with no exemption for cookie-authenticated requests, or a token: ADR 0010 chooses).
+  CORS, if any, lists exact origins with credentials, never `*`.
+- Roles are enforced by the API: every admin action (users, invites, resets, role changes,
+  source toggles and runs) returns 403 for a `user`. Hiding controls is convenience only.
+  Per-user data (statuses, notes, pipeline, profiles, chat id) is scoped to the session user,
+  never to a user id sent by the client.
+- Sessions are server-side: a new session id on every sign-in (login, invite accept, reset),
+  idle and absolute expiry, role and `is_active` read from the DB on every request (so decision
+  4 and "deactivate signs out at once" hold), and deactivate / reset / password change delete
+  the user's sessions.
+- Invite and reset tokens are bearer secrets: at least 256 random bits
+  (`secrets.token_urlsafe(32)`), stored only as a SHA-256 hash and looked up by it, single use,
+  7-day expiry. No API route carries a token in its path or query (body only). `/invite/*` is
+  served with `Referrer-Policy: no-referrer` and loads no third-party resources; access logs
+  redact `/invite/*`.
+- Passwords are stored with a slow hash (argon2id or scrypt; ADR 0010 chooses), and a login for
+  an unknown email runs a dummy verify so timing doesn't reveal which emails exist.
+- Exposure: the API keeps today's loopback-only binding and `Host` allow-list until ADR 0010
+  defines how other people reach it (TLS only, the exact `Host` / `Origin` names, trusted proxy
+  headers). On any non-loopback deployment `Secure` is mandatory.
+- The chat id is validated as a signed integer on the server (#27). No test message on save
+  (decision 4 of the single-user design). Saving someone else's chat id is an accepted risk
+  (invite-only users; the bot can only write to chats that started it); verification through the
+  bot can come if it ever receives updates.
