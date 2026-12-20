@@ -425,8 +425,9 @@ Same rules as above: loading, empty and error states, light and dark, desktop an
 - Messages, a banner above the form (`role="alert"`, linked by `aria-describedby`):
   - wrong credentials: "Email or password is incorrect." (never "no such user"; fields get
     `aria-invalid`);
-  - rate limited (429): "Too many sign-in attempts. Try again in N minutes." (from `Retry-After`;
-    warn colours);
+  - rate limited (429): "Too many sign-in attempts. Try again in N minutes." (warn colours).
+    N = ceil(`Retry-After` seconds / 60), at least 1; without the header "Try again later."
+    The same rule applies to every 429 banner below;
   - deactivated: "This account is deactivated. Ask your admin to reactivate it." Shown only after
     a correct password, so it reveals nothing about which emails exist;
   - network / 5xx: "Could not reach the server. Check your connection and try again."
@@ -479,7 +480,8 @@ See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, ac
   The API enforces it too (#25).
 - Dialogs (`mat-dialog`, 28 px radius, `--sc-high`):
   - **Invite user**: Email, Role (radios with one-line descriptions: User / Admin), *Cancel*,
-    *Create invite link*. Error under Email: "<email> already has an active account."
+    *Create invite link*. Errors under Email: "<email> already has an active account." /
+    "<email> has a deactivated account. Reactivate it instead." (the API rejects both).
   - **Invite / reset link**: "Invite link for <email>" or "Reset link for <email>", read-only
     monospace field with the link, **Copy link** (→ "Copied", `role="status"` "Link copied to the
     clipboard."), a warn note "Expires <date, time> (in 7 days) and works once. This is the only
@@ -526,12 +528,15 @@ See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, ac
   - **Change password**: Current password, New password, Confirm (two columns, stacked on
     mobile), rules "12 to 128 characters…" and "Your other sessions are signed out; this one
     stays.", *Change password*. Errors under the field: "Current password is incorrect.",
-    "Passwords don't match." Success snackbar: "Password changed. Your other sessions were signed
-    out."
+    "Passwords don't match." Rate limited (429): warn banner "Too many attempts. Try again in N
+    minutes." Success snackbar: "Password changed. Your other sessions were signed out."
   - **Telegram notifications** (MU-6).
 - Loading (skeleton cards) and error (*Retry*) states; there is no empty state.
 
 #### MU-8 · Session expired
+- `/login` and `/invite/*` call no authenticated API (only `GET /api/auth/me` at startup, whose
+  401 just means "signed out"), and the interceptor never redirects from them, so an invite
+  token is never copied into `next`.
 - Any API reply 401 while the app thinks it is signed in: the interceptor clears the auth store
   and navigates to `/login?next=<current URL>&reason=expired` with `replaceUrl`. One redirect even
   when several requests fail together. Exceptions: `/api/auth/login` is excluded from the
@@ -563,7 +568,8 @@ spacing), `.rules` (password rules), `.ferr` (field error). No new colour roles.
 - `POST /api/auth/login`: wrong credentials → generic 401 (as in #23); deactivated → 403 with
   `detail: "account_deactivated"`, only after a correct password; rate limited → 429 with
   `Retry-After`.
-- `POST /api/auth/password`: a wrong current password is a field error (400/422), never 401.
+- `POST /api/auth/password`: a wrong current password is a field error (400/422), never 401;
+  rate-limited per user (429 + `Retry-After`).
 - Admin-only routes answer a `user` with 403 `detail: "admin_required"`.
 - `POST /api/invites/lookup {token}` → email, kind (`invite` | `reset`) and role;
   `POST /api/invites/accept {token, password}` signs in. Every dead token gets the same answer
@@ -588,8 +594,13 @@ The *Security requirements* above still hold; ADR 0010 (#20) fixes the details. 
   never to a user id sent by the client.
 - Sessions are server-side: a new session id on every sign-in (login, invite accept, reset),
   idle and absolute expiry, role and `is_active` read from the DB on every request (so decision
-  4 and "deactivate signs out at once" hold), and deactivate / reset / password change delete
-  the user's sessions.
+  4 and "deactivate signs out at once" hold). Deactivate and reset delete all of the user's
+  sessions; a password change deletes every other session and rotates the current session id.
+- Rate limits: login keyed on (IP, email) plus a looser per-IP limit, so nobody can lock a
+  known user out from one address; token lookup / accept per IP; password change per user.
+- At most one live token per email: a new invite, *New link* or reset revokes the earlier ones;
+  deactivate, password change and any successful accept delete the user's outstanding tokens;
+  accept for a deactivated account gets the dead-link answer.
 - Invite and reset tokens are bearer secrets: at least 256 random bits
   (`secrets.token_urlsafe(32)`), stored only as a SHA-256 hash and looked up by it, single use,
   7-day expiry. No API route carries a token in its path or query (body only). `/invite/*` is
