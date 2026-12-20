@@ -27,6 +27,15 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bot token in backend/.env must not reach tests; test_notifier sets its own."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "telegram_bot_token", None)
+    monkeypatch.setattr(settings, "telegram_chat_id", None)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_list_cache() -> None:
     """Each test DB reuses ids: no decision may leak between tests."""
     from app.services import decision_cache

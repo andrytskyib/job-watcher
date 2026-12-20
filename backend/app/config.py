@@ -2,7 +2,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     fake_now: datetime | None = None  # frozen clock for app.models.utcnow (e2e only)
     sources_file: Path | None = None  # None = config/sources.yaml
     frontend_dist: Path | None = None  # serve this Angular build at "/"
+    # Telegram notifications (services/notifier.py): off unless both are set.
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
     # Salary conversion for the filter engine: 1 unit = N USD. Env: RATES='{"USD": 1, ...}'.
     rates: dict[str, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = {
         "USD": 1.0,

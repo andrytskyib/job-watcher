@@ -162,7 +162,16 @@ export function summary(p: FilterProfile): string[] {
               </section>
             }
           </div>
-          <!-- TODO(#11): the "Telegram bot is not connected" notice needs a bot-configured flag in the API. -->
+          @if (store.telegram.value()?.configured === false) {
+            <p class="tg-off small" role="note" data-testid="telegram-off">
+              <mat-icon aria-hidden="true">notifications_off</mat-icon>
+              <span
+                >Telegram bot is not connected: Telegram toggles send nothing. Set
+                <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in
+                <code>backend/.env</code>, then restart the backend.</span
+              >
+            </p>
+          }
         }
       }
     </main>
@@ -180,6 +189,16 @@ export function summary(p: FilterProfile): string[] {
     .intro {
       margin: 0;
       max-width: 760px;
+    }
+    .tg-off {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--warn-c);
+      color: var(--on-warn-c);
     }
     .pl {
       display: flex;

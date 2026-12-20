@@ -14,10 +14,11 @@ from app.db import SessionLocal, make_engine
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
 from app.models import Base, FilterDecision, FilterProfileRow, Vacancy
-from app.pipeline import run_once, safe_line
+from app.pipeline import run_once
 from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
 from app.sources_config import SourceConfig, SourcesFile, load_sources
+from app.text import safe_line
 
 
 @asynccontextmanager

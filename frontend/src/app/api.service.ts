@@ -84,6 +84,11 @@ export class ApiService {
     return this.http.delete<void>(`/api/profiles/${id}`);
   }
 
+  /** Whether the backend has a Telegram bot configured (never the token itself). */
+  telegramStatus(): Observable<Schemas['TelegramStatus']> {
+    return this.http.get<Schemas['TelegramStatus']>('/api/profiles/telegram');
+  }
+
   listSources(): Observable<SourceStatus[]> {
     return this.http.get<SourceStatus[]>('/api/sources');
   }

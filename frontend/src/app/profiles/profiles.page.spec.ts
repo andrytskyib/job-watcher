@@ -93,7 +93,8 @@ describe('ProfilesPage', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    const load = async (list: Profile[]) => {
+    const load = async (list: Profile[], telegram = true) => {
+      for (const r of http.match('/api/profiles/telegram')) r.flush({ configured: telegram });
       http.expectOne('/api/profiles').flush(list);
       await settle();
     };
@@ -113,6 +114,17 @@ describe('ProfilesPage', () => {
       )!;
     return { http, el, settle, load, reload, button, snack };
   }
+
+  it('shows the Telegram notice only when the bot is not configured', async () => {
+    for (const configured of [false, true]) {
+      TestBed.resetTestingModule();
+      const { el, load } = await render();
+      await load([profile(1)], configured);
+      const note = el.querySelector('[data-testid="telegram-off"]');
+      expect(note === null).toBe(configured);
+      if (note) expect(note.textContent).toContain('TELEGRAM_BOT_TOKEN');
+    }
+  });
 
   it('lists profiles with the active one checked, rules, stats and an Edit link', async () => {
     const { el, load } = await render();
@@ -213,6 +225,7 @@ describe('ProfilesPage', () => {
 
   it('shows the error state and retries', async () => {
     const { http, el, settle, reload, button } = await render();
+    http.expectOne('/api/profiles/telegram').flush({ configured: true });
     http.expectOne('/api/profiles').flush('boom', { status: 500, statusText: 'err' });
     await settle();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not load');

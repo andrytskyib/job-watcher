@@ -3,7 +3,6 @@ See docs/ARCHITECTURE.md. Used by the scheduler, `make run-once` and the e2e tes
 
 import logging
 import re
-import unicodedata
 from collections.abc import Set
 from dataclasses import dataclass
 from datetime import timedelta
@@ -21,9 +20,10 @@ from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy, utcnow
 from app.scrapers.base import Fetcher, VacancyDTO
 from app.scrapers.registry import all_scrapers
-from app.services import decision_cache
+from app.services import decision_cache, notifier
 from app.services.dedupe import dedupe_key
 from app.sources_config import SourcesFile
+from app.text import safe_line
 
 CLOSE_AFTER_MISSED_RUNS = 2
 REPOST_WINDOW = timedelta(days=30)  # an original last seen longer ago is a new job
@@ -32,17 +32,6 @@ MAX_ERROR_CHARS = 500  # errors come from untrusted pages: one bounded line
 _URL = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+|\b[\w-]+(?:\.[\w-]+)+/\S*", re.I)
 
 log = logging.getLogger(__name__)
-
-
-_UNSAFE = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # controls, format (bidi), surrogates, line seps
-
-
-def safe_line(s: str | None) -> str:
-    """Third-party text for a terminal or log: control/format chars (ESC, CR/LF, bidi) -> space,
-    whitespace collapsed to one line."""
-    return " ".join(
-        "".join(" " if unicodedata.category(c) in _UNSAFE else c for c in s or "").split()
-    )
 
 
 def error_summary(exc: Exception) -> str:
@@ -133,6 +122,7 @@ async def run_once(
     decision_cache.clear()  # the list re-evaluates rewritten rows (ADR 0007)
     visible = _evaluate(db, seen)
     db.commit()
+    await notifier.notify(db, [v for v in fresh if v.reposted_from is None])  # never raises
     return RunSummary(per_source, errors, visible, len(seen) - visible)
 
 

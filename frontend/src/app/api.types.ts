@@ -39,6 +39,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/profiles/telegram': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Telegram Status
+     * @description The bot config itself stays server-side; the UI only learns whether it is set.
+     */
+    get: operations['telegram_status_api_profiles_telegram_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/profiles/{profile_id}': {
     parameters: {
       query?: never;
@@ -564,6 +584,11 @@ export interface components {
       /** Matches */
       matches: number;
     };
+    /** TelegramStatus */
+    TelegramStatus: {
+      /** Configured */
+      configured: boolean;
+    };
     /** TimezonePrefs */
     TimezonePrefs: {
       /**
@@ -937,6 +962,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  telegram_status_api_profiles_telegram_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TelegramStatus'];
         };
       };
     };

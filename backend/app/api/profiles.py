@@ -8,7 +8,8 @@ from sqlalchemy import func, select, update
 from app.db import DB
 from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, Vacancy, utcnow
-from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats
+from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats, TelegramStatus
+from app.services import notifier
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"])
 log = logging.getLogger(__name__)
@@ -64,6 +65,12 @@ def _out(rows: list[FilterProfileRow], db: DB) -> list[ProfileOut]:
 def _sync(p: FilterProfileRow) -> None:
     """The row's name/notify are the truth; FilterProfile carries copies of both."""
     p.profile = {**p.profile, "name": p.name, "notify": p.notify}
+
+
+@router.get("/telegram", response_model=TelegramStatus)
+def telegram_status() -> TelegramStatus:
+    """The bot config itself stays server-side; the UI only learns whether it is set."""
+    return TelegramStatus(configured=notifier.configured())
 
 
 @router.get("", response_model=list[ProfileOut])

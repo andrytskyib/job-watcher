@@ -14,6 +14,7 @@ export class ProfilesStore {
   private snack = inject(MatSnackBar);
 
   readonly profiles = rxResource({ stream: () => this.api.listProfiles() });
+  readonly telegram = rxResource({ stream: () => this.api.telegramStatus() });
 
   async create(): Promise<void> {
     const name = await firstValueFrom(

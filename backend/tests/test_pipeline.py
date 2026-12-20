@@ -364,3 +364,23 @@ def test_error_summary_is_short_and_has_no_urls():
     for junk in ("a-" * 100_000, "a." * 100_000):
         assert len(error_summary(ValueError(junk))) <= 500
     assert time.perf_counter() - t0 < 1  # uncapped, these took tens of seconds
+
+
+def test_run_notifies_only_new_vacancies(db, monkeypatch):
+    got: list[list[str]] = []
+
+    async def fake(_db, rows):
+        got.append(sorted(v.external_id for v in rows))
+
+    monkeypatch.setattr("app.services.notifier.notify", fake)
+    run(db)
+    run(db)
+    both = {"dou-frontend": lambda xml: xml.replace("</channel>", copy_item(xml) + "</channel>")}
+    run(db, edit=both)  # one new posting next to its twin
+    run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
+    run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})  # DOU_ITEM closed
+    run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "777777")})  # a repost
+    total = db.scalar(select(func.count()).select_from(Vacancy))
+    assert [len(g) for g in got] == [total - 2, 0, 1, 0, 0, 0]
+    assert got[2] == ["999999"]
+    assert dou(db, "777777").reposted_from is not None  # stored, but not announced again

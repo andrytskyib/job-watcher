@@ -122,3 +122,14 @@ def test_patch_of_an_invalid_stored_profile_needs_a_full_profile(client, db: Ses
     assert bad.is_active is False  # nothing was saved
     r = client.patch(f"/api/profiles/{bad.id}", json={"profile": {"seniority": ["senior"]}})
     assert r.status_code == 200 and r.json()["profile"]["seniority"] == ["senior"]
+
+
+def test_telegram_status(client, monkeypatch):
+    from pydantic import SecretStr
+
+    from app.config import settings
+
+    assert client.get("/api/profiles/telegram").json() == {"configured": False}
+    monkeypatch.setattr(settings, "telegram_bot_token", SecretStr("1:x"))
+    monkeypatch.setattr(settings, "telegram_chat_id", "42")
+    assert client.get("/api/profiles/telegram").json() == {"configured": True}

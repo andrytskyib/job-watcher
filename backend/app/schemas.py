@@ -244,6 +244,10 @@ class ProfilePatch(BaseModel):
     is_active: bool | None = Field(None, description="true deactivates every other profile")
 
 
+class TelegramStatus(BaseModel):
+    configured: bool  # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set: notify toggles send
+
+
 class ProfileStats(BaseModel):
     """From the stored decisions. Only the active profile is evaluated by each run, so an
     inactive one shows the counts from the last run while it was active, and a profile edited
