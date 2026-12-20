@@ -525,6 +525,8 @@ export interface components {
       last_status: string | null;
       /** Name */
       name: string;
+      /** Next Run At */
+      next_run_at: string | null;
       /** Scraper */
       scraper: string;
     };

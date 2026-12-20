@@ -73,6 +73,11 @@ def exclusive() -> Iterator[None]:
         _busy = False
 
 
+def next_run_at(name: str) -> datetime | None:
+    """When the running scheduler will next run `name`; None with no scheduler or not scheduled."""
+    return _current.due.get(name) if _current is not None else None
+
+
 async def run_sources(
     db: Session, cfg: SourcesFile, fetcher: Fetcher, only: set[str] | None = None
 ) -> RunSummary:

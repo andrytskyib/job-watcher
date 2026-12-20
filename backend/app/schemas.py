@@ -291,6 +291,7 @@ class SourceStatusOut(BaseModel):
     last_run_at: datetime | None  # null = never ran
     last_status: str | None
     last_error: str | None  # untrusted page text: render as text, never innerHTML
+    next_run_at: datetime | None  # null = scheduler not running or source switched off
 
 
 class SourcePatch(BaseModel):

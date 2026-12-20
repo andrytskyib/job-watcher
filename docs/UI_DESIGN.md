@@ -154,7 +154,7 @@ The backend evaluates the working copy on the fly: `docs/decisions/0007-evaluate
   order. `light` | `dark` are stored in `localStorage.theme`; *system* removes the key and follows
   the OS. On mobile the footer is hidden, as in the canvas, except the theme button, which stays
   as an icon (its `aria-label` names the theme).
-- Not built yet (no API): the nav counts and "Next run in N min" (#18).
+- Not built yet (no API): the nav counts.
 
 ## Screens and states
 

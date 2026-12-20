@@ -16,7 +16,7 @@ from app.schemas import (
 )
 from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
-from app.services.scheduler import RunInProgress, run_sources, shared_fetcher
+from app.services.scheduler import RunInProgress, next_run_at, run_sources, shared_fetcher
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 
 router = APIRouter(prefix="/api", tags=["runs"])
@@ -98,14 +98,16 @@ def list_runs(db: DB, limit: int = Query(50, ge=1, le=200)) -> list[ScrapeRunOut
 
 
 def _status(s: SourceConfig, row: Source | None) -> SourceStatusOut:
+    enabled = s.enabled and (row is None or row.enabled)
     return SourceStatusOut(
         name=s.name,
         scraper=s.scraper,
-        enabled=s.enabled and (row is None or row.enabled),
+        enabled=enabled,
         enabled_in_config=s.enabled,
         last_run_at=row.last_run_at if row else None,
         last_status=row.last_status if row else None,
         last_error=row.last_error if row else None,
+        next_run_at=next_run_at(s.name) if enabled else None,
     )
 
 

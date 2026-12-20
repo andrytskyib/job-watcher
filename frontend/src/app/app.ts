@@ -1,6 +1,10 @@
-import { Component, computed, effect, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { catchError, of, switchMap, timer } from 'rxjs';
+import { ApiService } from './api.service';
+import { utc } from './vacancies/vacancy-card';
 
 type Theme = 'system' | 'light' | 'dark';
 const NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
@@ -39,7 +43,9 @@ const NAV = [
           >
         }
         <div class="foot small muted">
-          <!-- TODO(#18): "Next run in N min" and the nav counts need the API (scheduler, counts). -->
+          @if (nextRun() !== null) {
+            <span class="lbl" data-testid="next-run">Next run in {{ nextRun() }} min</span>
+          }
           <button
             class="btn-t theme"
             type="button"
@@ -171,6 +177,19 @@ const NAV = [
 })
 export class App {
   protected readonly nav = NAV;
+  private readonly api = inject(ApiService);
+  /** Polled each minute; an error just hides the line until the next poll. */
+  private readonly sources = toSignal(
+    timer(0, 60_000).pipe(switchMap(() => this.api.listSources().pipe(catchError(() => of([]))))),
+    { initialValue: [] },
+  );
+  /** Minutes to the earliest scheduled run; null when the scheduler has nothing scheduled. */
+  protected readonly nextRun = computed(() => {
+    const due = this.sources().flatMap((s) =>
+      s.next_run_at ? [Date.parse(utc(s.next_run_at))] : [],
+    );
+    return due.length ? Math.max(1, Math.ceil((Math.min(...due) - Date.now()) / 60000)) : null;
+  });
   /** "system" = follow the OS (no localStorage key). */
   protected readonly theme = signal<Theme>(savedTheme());
   protected readonly icon = computed(

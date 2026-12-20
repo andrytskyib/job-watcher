@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -12,7 +14,11 @@ describe('App', () => {
   async function render() {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([{ path: '**', component: Blank }])],
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/vacancies');
@@ -27,7 +33,15 @@ describe('App', () => {
       fixture.detectChanges();
       TestBed.tick();
     };
-    return { el, toggle, click };
+    const sources = async (nextRuns: (string | null)[]) => {
+      await new Promise((r) => setTimeout(r)); // the poll's first timer(0) tick
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/sources')
+        .flush(nextRuns.map((next_run_at, i) => ({ name: `s${i}`, next_run_at })));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { el, fixture, toggle, click, sources };
   }
 
   it('restores the saved theme', async () => {
@@ -93,5 +107,35 @@ describe('App', () => {
     expect(links[4].textContent).toContain('Sources');
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(links[0].getAttribute('aria-current')).toBeNull();
+  });
+
+  it('shows the earliest next run in whole minutes', async () => {
+    const { el, sources } = await render();
+    const in_ = (min: number) => new Date(Date.now() + min * 60000).toISOString();
+    await sources([null, in_(42.5), in_(7.2)]);
+    expect(el.querySelector('[data-testid="next-run"]')?.textContent).toBe('Next run in 8 min');
+  });
+
+  it('hides the next run when nothing is scheduled', async () => {
+    const { el, sources } = await render();
+    await sources([null, null]);
+    expect(el.querySelector('[data-testid="next-run"]')).toBeNull();
+  });
+
+  it('shows "1 min" for an overdue run', async () => {
+    const { el, sources } = await render();
+    await sources([new Date(Date.now() - 5 * 60000).toISOString()]);
+    expect(el.querySelector('[data-testid="next-run"]')?.textContent).toBe('Next run in 1 min');
+  });
+
+  it('hides the next run on an API error', async () => {
+    const { el, fixture } = await render();
+    await new Promise((r) => setTimeout(r));
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/sources')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="next-run"]')).toBeNull();
   });
 });

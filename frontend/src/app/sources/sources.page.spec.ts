@@ -16,6 +16,7 @@ const src = (name: string, over: Partial<SourceStatus> = {}): SourceStatus => ({
   last_run_at: null,
   last_status: null,
   last_error: null,
+  next_run_at: null,
   ...over,
 });
 let id = 0;

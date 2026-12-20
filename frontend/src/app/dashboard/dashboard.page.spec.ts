@@ -19,6 +19,7 @@ const src = (name: string, over: Partial<SourceStatus> = {}): SourceStatus => ({
   last_run_at: '2026-12-01T10:00:03',
   last_status: 'ok',
   last_error: null,
+  next_run_at: null,
   ...over,
 });
 const run = (over: Partial<ScrapeRun> = {}): ScrapeRun => ({

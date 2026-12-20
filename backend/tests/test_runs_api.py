@@ -168,3 +168,16 @@ def test_toggle_foreign_origin_403(api):
         headers={"Origin": "https://evil.example"},
     )
     assert r.status_code == 403
+
+
+def test_list_sources_next_run_at(api, monkeypatch):
+    assert all(s["next_run_at"] is None for s in api.get("/api/sources").json())  # no scheduler
+
+    t0 = datetime(2026, 1, 1, 12, 0)
+    s = scheduler.Scheduler(load_sources(), lambda _: asyncio.sleep(0), {}, now=lambda: t0)
+    monkeypatch.setattr(scheduler, "_current", s)
+    api.patch("/api/sources/djinni-javascript", json={"enabled": False})
+    got = {x["name"]: x["next_run_at"] for x in api.get("/api/sources").json()}
+    assert datetime.fromisoformat(got["dou-frontend"]) == s.due["dou-frontend"]
+    assert got["djinni-javascript"] is None  # switched off in the UI
+    assert got["linkedin-alerts"] is None  # disabled in sources.yaml
