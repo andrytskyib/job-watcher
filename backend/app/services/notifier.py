@@ -5,6 +5,7 @@ TELEGRAM_CHAT_ID; a failure is logged and never fails the run."""
 import asyncio
 import logging
 from collections.abc import Sequence
+from datetime import datetime
 
 import httpx
 from pydantic import ValidationError
@@ -61,10 +62,15 @@ def _web_url(url: str) -> bool:
 
 
 async def notify(
-    db: Session, new: Sequence[Vacancy], transport: httpx.AsyncBaseTransport | None = None
+    db: Session,
+    new: Sequence[Vacancy],
+    transport: httpx.AsyncBaseTransport | None = None,
+    *,
+    seen_since: datetime | None = None,
 ) -> None:
     """Never raises: the run's results are already committed. One failed message never stops
-    the others."""
+    the others. A new row whose dedupe_key a profile already showed on an earlier row last seen
+    at or after `seen_since` (the same job on another source, or a repost) is not news to it."""
     global _logged_off
     token = settings.telegram_bot_token
     if not new:
@@ -78,7 +84,7 @@ async def notify(
             _logged_off = True
         return
     try:
-        texts = _messages(db, new)
+        texts = _messages(db, new, seen_since)
     except Exception:
         log.exception("Telegram notification: building the messages failed")
         return
@@ -96,21 +102,37 @@ async def notify(
                 log.error("Telegram message for %s failed: %s", safe_line(name), type(exc).__name__)
 
 
-def _messages(db: Session, new: Sequence[Vacancy]) -> list[tuple[str, str]]:
+def _messages(
+    db: Session, new: Sequence[Vacancy], seen_since: datetime | None
+) -> list[tuple[str, str]]:
     now, out = utcnow(), []
+    earlier: dict[str, list[Vacancy]] = {}  # dedupe_key -> rows from before this run
+    if seen_since is not None:
+        q = select(Vacancy).where(
+            Vacancy.dedupe_key.in_({v.dedupe_key for v in new}),
+            Vacancy.id.not_in({v.id for v in new}),
+            Vacancy.last_seen_at >= seen_since,
+        )
+        for o in db.scalars(q):
+            earlier.setdefault(o.dedupe_key, []).append(o)
     for p in db.scalars(select(FilterProfileRow).where(FilterProfileRow.notify)):
         try:
             profile = FilterProfile.model_validate(p.profile)
         except ValidationError:
             log.error("filter profile %s (#%s) is invalid, not notified", safe_line(p.name), p.id)
             continue
-        shown = [
-            v
-            for v in new
-            if evaluate(
-                profile, row_dto(v), rates=settings.rates, now=now, first_seen_at=v.first_seen_at
+
+        def shows(v: Vacancy, profile: FilterProfile = profile) -> bool:
+            dto = row_dto(v)
+            return evaluate(
+                profile, dto, rates=settings.rates, now=now, first_seen_at=v.first_seen_at
             ).visible
-        ]
+
+        shown: dict[str, Vacancy] = {}  # dedupe_key -> the first new row this profile shows
+        for v in new:
+            k = v.dedupe_key
+            if k not in shown and not any(map(shows, earlier.get(k, []))) and shows(v):
+                shown[k] = v
         if shown:
-            out.append((p.name, message(p.name, shown)))
+            out.append((p.name, message(p.name, list(shown.values()))))
     return out

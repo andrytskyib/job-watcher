@@ -58,9 +58,15 @@ def switched_off(db: Session) -> set[str]:
 
 
 async def run_once(
-    db: Session, sources: SourcesFile, fetcher: Fetcher, only: Set[str] | None = None
+    db: Session,
+    sources: SourcesFile,
+    fetcher: Fetcher,
+    only: Set[str] | None = None,
+    *,
+    notify: bool = True,
 ) -> RunSummary:
-    """Runs every enabled source (yaml and UI), or only those named in `only`."""
+    """Runs every enabled source (yaml and UI), or only those named in `only`. `notify=False`
+    for fixture runs: their throwaway DB makes every row new."""
     scrapers = all_scrapers()
     off = switched_off(db)
     active = [
@@ -122,7 +128,8 @@ async def run_once(
     decision_cache.clear()  # the list re-evaluates rewritten rows (ADR 0007)
     visible = _evaluate(db, seen)
     db.commit()
-    await notifier.notify(db, [v for v in fresh if v.reposted_from is None])  # never raises
+    if notify:
+        await notifier.notify(db, fresh, seen_since=utcnow() - REPOST_WINDOW)  # never raises
     return RunSummary(per_source, errors, visible, len(seen) - visible)
 
 

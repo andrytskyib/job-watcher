@@ -37,6 +37,17 @@ def test_run_once_on_fixtures_succeeds(
     assert "visible 23, hidden 0" in out
 
 
+def test_run_once_on_fixtures_never_notifies(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fixture run's throwaway DB makes every row new: it must not reach Telegram."""
+    from app.services import notifier
+
+    async def boom(*_: object) -> None:
+        pytest.fail("fixture run notified")
+
+    monkeypatch.setattr(notifier, "notify", boom)
+    assert main(["run-once", "--fixtures"]) == 0
+
+
 def test_run_once_on_fixtures_disposes_its_throwaway_engine(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

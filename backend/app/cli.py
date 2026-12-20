@@ -52,7 +52,7 @@ def _session(fixtures: bool) -> Iterator[Session]:
 async def _run_once(cfg: SourcesFile, fixtures: bool) -> int:
     with _session(fixtures) as db:
         async with _fetcher(cfg, fixtures) as fetcher:
-            s = await run_once(db, cfg, fetcher)
+            s = await run_once(db, cfg, fetcher, notify=not fixtures)
     for name, (found, new) in s.per_source.items():
         print(f"{name}: found {found}, new {new}")
     for name, err in s.errors.items():

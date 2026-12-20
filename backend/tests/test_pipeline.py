@@ -20,7 +20,7 @@ from app.scrapers.base import VacancyDTO
 from app.services import decision_cache
 from app.services.decision_cache import row_dto
 from app.sources_config import SourcesFile, load_sources
-from tests.pipeline_helpers import DOU_ITEM, FixtureFetcher, copy_item, drop_item, run
+from tests.pipeline_helpers import DOU_ITEM, FixtureFetcher, copy_item, drop_item, open_feed, run
 
 
 def with_second_dou(enabled: bool = True) -> SourcesFile:
@@ -366,21 +366,29 @@ def test_error_summary_is_short_and_has_no_urls():
     assert time.perf_counter() - t0 < 1  # uncapped, these took tens of seconds
 
 
-def test_run_notifies_only_new_vacancies(db, monkeypatch):
-    got: list[list[str]] = []
+def test_run_notifies_only_new_jobs(db, monkeypatch):
+    """Real message building, faked sending: counts what a catch-all profile is told."""
+    from app.services import notifier
 
-    async def fake(_db, rows):
-        got.append(sorted(v.external_id for v in rows))
+    db.add(FilterProfileRow(name="all", notify=True, profile={"name": "all"}))
+    db.commit()
+    got: list[int] = []
 
-    monkeypatch.setattr("app.services.notifier.notify", fake)
+    async def fake(_db, rows, *, seen_since):
+        texts = notifier._messages(_db, rows, seen_since)
+        got.append(int(texts[0][1].split(": ")[1].split()[0]) if texts else 0)
+
+    monkeypatch.setattr(notifier, "notify", fake)
     run(db)
+    jobs = select(func.count(func.distinct(Vacancy.dedupe_key)))
+    assert got[0] == db.scalar(jobs) == 22  # 23 rows: one job is on both sources
     run(db)
-    both = {"dou-frontend": lambda xml: xml.replace("</channel>", copy_item(xml) + "</channel>")}
-    run(db, edit=both)  # one new posting next to its twin
+    twin = {"dou-frontend": lambda xml: xml.replace("</channel>", copy_item(xml) + "</channel>")}
+    run(db, edit=twin)  # a new id for a job already on the board
+    other = copy_item(open_feed(), "888888").replace("Senior II", "Staff")
+    run(db, edit={"dou-frontend": lambda xml: xml.replace("</channel>", other + "</channel>")})
     run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
     run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})  # DOU_ITEM closed
     run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "777777")})  # a repost
-    total = db.scalar(select(func.count()).select_from(Vacancy))
-    assert [len(g) for g in got] == [total - 2, 0, 1, 0, 0, 0]
-    assert got[2] == ["999999"]
+    assert got[1:] == [0, 0, 1, 0, 0, 0]
     assert dou(db, "777777").reposted_from is not None  # stored, but not announced again

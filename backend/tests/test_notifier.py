@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
+from datetime import datetime
 
 import httpx
 import pytest
@@ -41,8 +42,13 @@ def profile(db: Session, name: str, notify: bool = True, **rules: object) -> Non
     db.commit()
 
 
-def run(db: Session, rows: list[Vacancy], transport: httpx.MockTransport) -> None:
-    asyncio.run(notifier.notify(db, rows, transport))
+def run(
+    db: Session,
+    rows: list[Vacancy],
+    transport: httpx.MockTransport,
+    seen_since: datetime | None = None,
+) -> None:
+    asyncio.run(notifier.notify(db, rows, transport, seen_since=seen_since))
 
 
 def test_one_batched_message_per_notify_profile(db, add, tg):
@@ -59,6 +65,31 @@ def test_one_batched_message_per_notify_profile(db, add, tg):
     assert "Python Dev — Acme\nhttps://x" in by_head["Job Watcher · py: 1 new"]
     assert "Java" not in by_head["Job Watcher · py: 1 new"]
     assert "parse_mode" not in sent[0]  # untrusted titles: plain text
+
+
+def test_same_job_from_two_sources_is_listed_once_by_the_row_the_profile_shows(db, add, tg):
+    profile(db, "remote", work_format={"remote_ok": True, "hybrid_ok": False, "office_ok": False})
+    office = add("Python Dev", source="dou", work_format="office")
+    remote = add("Python Dev", source="djinni", work_format="remote")
+    also = add("Python Dev", source="linkedin", work_format="remote")
+    transport, sent = tg()
+    run(db, [office, remote, also], transport)
+    assert [str(m["text"]).split("\n")[0] for m in sent] == ["Job Watcher · remote: 1 new"]
+
+
+def test_a_job_the_profile_already_saw_is_not_news(db, add, tg):
+    profile(db, "remote", work_format={"remote_ok": True, "hybrid_ok": False, "office_ok": False})
+    profile(db, "all")
+    old_office = add("Python Dev", source="dou", work_format="office")
+    stale = add("Go Dev", source="dou", last_seen_at=datetime(2026, 1, 1))
+    new = [add("Python Dev", source="djinni", work_format="remote"), add("Go Dev", "Acme")]
+    transport, sent = tg()
+    run(db, new, transport, seen_since=datetime(2026, 6, 1))
+    heads = sorted(str(m["text"]).split("\n")[0] for m in sent)
+    # "all" saw the office twin: only Go Dev (its twin is outside the window) is news.
+    # "remote" never showed the office row: the remote posting is news to it.
+    assert heads == ["Job Watcher · all: 1 new", "Job Watcher · remote: 2 new"]
+    assert old_office.id and stale.id
 
 
 def test_no_new_vacancies_no_message(db, tg):

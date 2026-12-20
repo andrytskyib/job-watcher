@@ -80,14 +80,18 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   fallback when the source gives no usable date). The result is stored as a `FilterDecision`
   trace ([DATA_MODEL.md](DATA_MODEL.md)).
 - **Notifier** (`app/services/notifier.py`): last step of `run_once`. For each profile with
-  `notify = true` (active or not) it evaluates the run's new vacancies (known reposts
-  excluded: only kinds whose every source ran are linked) and sends one plain-text Telegram
-  message listing those it shows, http(s) links only, cut with "+N more" at 4096 chars; no
-  message when none. Messages go 1 s apart; one failed message never stops the others. Off
-  without `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (one log line) and in `APP_ENV=e2e`. A
-  failure is logged by type only, and the `httpx` loggers are kept at WARNING: the request URL
-  holds the token. A failure never fails the run. `GET /api/profiles/telegram` tells the UI
-  whether the bot is configured; the Profiles page shows a notice when it is not.
+  `notify = true` (active or not) it evaluates the run's new jobs and sends one plain-text
+  Telegram message listing those it shows, http(s) links only, cut with "+N more" at 4096
+  chars; no message when none. Per profile, a job is listed once (the first same-key row it
+  shows), and not at all when it already showed an earlier row with that `dedupe_key` seen
+  within the repost window (the same job on another source, or a repost).
+  Messages go 1 s apart; one failed message never stops the others. Off without
+  `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (one log line), in `APP_ENV=e2e` and for fixture
+  runs (`run-once --fixtures`: its throwaway DB makes every row new). A failure is logged by
+  type only, and the `httpx` loggers are kept at WARNING process-wide (scraper request lines
+  too): the request URL holds the token. A failure never fails the run.
+  `GET /api/profiles/telegram` tells the UI whether the bot is configured; the Profiles page
+  shows a notice when it is not.
 - **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
   makes it the one active profile, list items carry stats from the stored decisions;

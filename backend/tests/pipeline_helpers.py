@@ -3,6 +3,7 @@ with sources that fail or pages edited on the fly."""
 
 import asyncio
 import re
+from pathlib import Path
 from typing import Any
 
 from app import fetchers
@@ -41,3 +42,8 @@ def copy_item(xml: str, new_id: str = "999999") -> str:
     item = re.search(rf"<item>(?:(?!</item>).)*?/{DOU_ITEM}/.*?</item>", xml, flags=re.S)
     assert item
     return item[0].replace(DOU_ITEM, new_id)
+
+
+def open_feed() -> str:
+    """The DOU fixture page, to build extra items from."""
+    return (Path(__file__).parent / "fixtures" / "dou" / "feed.xml").read_text()
