@@ -37,6 +37,22 @@ test.describe('pipeline', () => {
     await expect(pipeline.card('interview', 'Applied Labs')).toBeVisible();
   });
 
+  test('a move shows when the card entered its column, also after reload', async ({
+    page,
+    pipeline,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z')); // the backend's FAKE_NOW
+    await pipeline.goto();
+    const card = () => pipeline.card('interview', 'Applied Labs');
+    await pipeline
+      .card('applied', 'Applied Labs')
+      .getByRole('button', { name: 'Move to interview' })
+      .click();
+    await expect(card()).toContainText('interview just now');
+    await page.reload();
+    await expect(card()).toContainText('interview just now');
+  });
+
   test('only the board scrolls sideways, never the page', async ({ page, pipeline }) => {
     await pipeline.goto();
     const overflow = await page.evaluate(

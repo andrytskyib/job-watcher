@@ -171,6 +171,7 @@ class VacancyOut(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     status: Status
+    status_changed_at: datetime | None  # null = never moved (or before #17): no guessed age
     notes: str
     dedupe_key: str
     provenance: dict[str, str]

@@ -43,6 +43,29 @@ describe('PipelinePage', () => {
 
   afterEach(() => document.body.replaceChildren());
 
+  it('shows when a card entered its column; no line without a time', async () => {
+    const { load, settle, col } = await render();
+    const twoDays = new Date(Date.now() - 2 * 86400000).toISOString();
+    load().flush(
+      board([{ ...vacancy(1, 'saved'), status_changed_at: twoDays }, vacancy(2, 'applied')]),
+    );
+    await settle();
+    expect(col('saved').querySelector('[data-testid="moved"]')!.textContent).toBe('saved 2 d ago');
+    expect(col('applied').querySelector('[data-testid="moved"]')).toBeNull();
+  });
+
+  it('a move shows "just now" at once', async () => {
+    const { http, load, settle, col } = await render();
+    load().flush(board([vacancy(1, 'saved')]));
+    await settle();
+    col('saved').querySelector<HTMLButtonElement>('[aria-label="Move to applied"]')!.click();
+    await settle();
+    expect(col('applied').querySelector('[data-testid="moved"]')!.textContent).toBe(
+      'applied just now',
+    );
+    http.expectOne((r) => r.method === 'PATCH').flush({});
+  });
+
   it('asks only for board statuses and groups cards into four columns', async () => {
     const { load, settle, titles, el, col } = await render();
     expect(el.querySelector('[role="progressbar"]')).not.toBeNull();

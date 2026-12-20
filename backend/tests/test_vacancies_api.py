@@ -2,7 +2,7 @@
 Filter semantics live in the golden table; these tests pin the URL -> profile mapping, tabs,
 counts, sorting and the retired params."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -291,6 +291,22 @@ def test_patch(client, add):
     assert r.json()["status"] == "applied" and r.json()["notes"] == "sent CV"
     assert client.patch("/api/vacancies/999", json={"status": "saved"}).status_code == 404
     assert client.patch(f"/api/vacancies/{v.id}", json={"status": "bogus"}).status_code == 422
+
+
+def test_status_change_records_its_time(client, add, monkeypatch):
+    v = add()
+    assert client.get(f"/api/vacancies/{v.id}").json()["status_changed_at"] is None  # never guessed
+    t1 = datetime(2026, 3, 1, 10, 0)
+    monkeypatch.setattr("app.api.vacancies.utcnow", lambda: t1)
+
+    def patch(body: dict[str, str]) -> dict[str, object]:
+        return client.patch(f"/api/vacancies/{v.id}", json=body).json()
+
+    assert patch({"notes": "x"})["status_changed_at"] is None  # notes only: no status change
+    assert patch({"status": "saved"})["status_changed_at"] == "2026-03-01T10:00:00"
+    monkeypatch.setattr("app.api.vacancies.utcnow", lambda: t1 + timedelta(days=1))
+    assert patch({"status": "saved"})["status_changed_at"] == "2026-03-01T10:00:00"  # same column
+    assert patch({"status": "applied"})["status_changed_at"] == "2026-03-02T10:00:00"
 
 
 def test_work_hours_and_overlap_reach_the_timezone_filter(client, add):

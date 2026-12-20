@@ -74,6 +74,7 @@ class Vacancy(Base):
     first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     status: Mapped[Status] = mapped_column(_enum(Status), default=Status.new, index=True)
+    status_changed_at: Mapped[datetime | None]  # last status PATCH that changed it; null = never
     notes: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str] = mapped_column(String(800), index=True)
     # Enrichment: per-field provenance ("explicit" | "parsed" | "unknown") and derived facts.

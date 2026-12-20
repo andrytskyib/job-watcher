@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Vacancy } from '../api.service';
 import { StatePanel } from '../shared/state-panel';
-import { cap, salary, scoreBand, sourceName } from '../vacancies/vacancy-card';
+import { ago, cap, salary, scoreBand, sourceName } from '../vacancies/vacancy-card';
 import { COLUMNS, Column, PipelineStore } from './pipeline.store';
 
 /**
@@ -94,6 +94,11 @@ import { COLUMNS, Column, PipelineStore } from './pipeline.store';
                         }
                       </div>
                       <span class="small muted">{{ meta(v) }}</span>
+                      @if (v.status_changed_at) {
+                        <span class="small muted" data-testid="moved"
+                          >{{ v.status }} {{ ago(v.status_changed_at) }}</span
+                        >
+                      }
                       <div class="acts">
                         <button
                           class="icon-btn"
@@ -235,6 +240,7 @@ export class PipelinePage {
   private injector = inject(Injector);
   protected readonly cols = COLUMNS;
   protected readonly scoreBand = scoreBand;
+  protected readonly ago = ago;
 
   /**
    * "Saved Co · DOU · Remote · Kyiv · 3,000–4,000 USD": only what the source states; the

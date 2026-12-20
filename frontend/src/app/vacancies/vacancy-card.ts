@@ -70,9 +70,10 @@ export function isWebUrl(url: string): boolean {
 /** The API sends naive UTC datetimes ("2026-12-14T10:03:43"): read those as UTC, not local. */
 export const utc = (iso: string) => (/(z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + 'Z');
 
-/** "5 min ago", "2 h ago", "3 d ago". */
+/** "just now", "5 min ago", "2 h ago", "3 d ago". */
 export function ago(iso: string, now = Date.now()): string {
   const min = Math.max(0, Math.round((now - Date.parse(utc(iso))) / 60000));
+  if (min < 1) return 'just now';
   if (min < 60) return `${min} min ago`;
   if (min < 60 * 24) return `${Math.round(min / 60)} h ago`;
   return `${Math.round(min / 1440)} d ago`;

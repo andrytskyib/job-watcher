@@ -45,9 +45,10 @@ export class PipelineStore {
     }
   }
 
+  /** Optimistic: the server stamps the same move time; a reload shows its value. */
   private setStatus(id: number, status: Status): void {
-    this.board.update(
-      (p) => p && { ...p, items: p.items.map((i) => (i.id === id ? { ...i, status } : i)) },
-    );
+    const at = new Date().toISOString();
+    const moved = (i: Vacancy) => (i.id === id ? { ...i, status, status_changed_at: at } : i);
+    this.board.update((p) => p && { ...p, items: p.items.map(moved) });
   }
 }

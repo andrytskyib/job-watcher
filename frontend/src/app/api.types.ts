@@ -701,6 +701,8 @@ export interface components {
       /** Source */
       source: string;
       status: components['schemas']['Status'];
+      /** Status Changed At */
+      status_changed_at: string | null;
       /** Tags */
       tags: string[];
       /** Title */
@@ -806,6 +808,8 @@ export interface components {
       /** Source */
       source: string;
       status: components['schemas']['Status'];
+      /** Status Changed At */
+      status_changed_at: string | null;
       /** Tags */
       tags: string[];
       /** Title */

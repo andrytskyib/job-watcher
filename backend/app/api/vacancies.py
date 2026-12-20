@@ -174,7 +174,10 @@ def update_vacancy(vacancy_id: int, body: VacancyUpdate, db: DB) -> Vacancy:
     v = db.get(Vacancy, vacancy_id)
     if not v:
         raise HTTPException(404, "Vacancy not found")
-    for k, val in body.model_dump(exclude_unset=True, exclude_none=True).items():
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    if "status" in changes and changes["status"] != v.status:
+        v.status_changed_at = utcnow()
+    for k, val in changes.items():
         setattr(v, k, val)
     db.commit()
     return v

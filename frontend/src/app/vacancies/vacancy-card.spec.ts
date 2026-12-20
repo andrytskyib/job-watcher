@@ -153,6 +153,7 @@ describe('ago', () => {
   it('says minutes, hours or days', () => {
     const now = Date.parse('2026-12-14T12:00:00Z');
     expect(ago('2026-12-14T11:55:00Z', now)).toBe('5 min ago');
+    expect(ago('2026-12-14T11:59:50Z', now)).toBe('just now');
     expect(ago('2026-12-14T10:00:00Z', now)).toBe('2 h ago');
     expect(ago('2026-12-11T12:00:00Z', now)).toBe('3 d ago');
     // The API sends naive UTC; offsets are honoured.

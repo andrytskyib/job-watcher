@@ -41,6 +41,7 @@ Unique on `(source, external_id)`.
 | missed_runs | int | consecutive runs it was missing from; default 0 |
 | reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
 | status | `Status` enum | `new`/`saved`/`applied`/`interview`/`rejected`/`hidden`, indexed |
+| status_changed_at | datetime \| null | set when a PATCH changes `status`; null = never moved (rows before #17 too) |
 | notes | text | |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |
 
