@@ -4,7 +4,7 @@ A small, invite-only job-vacancy monitor for a few people. About every 60 minute
 jitter) it collects vacancies from a configurable list of sources (DOU, Djinni), keeps them in
 Postgres, and filters them on its own side. Sources and vacancies are shared; each user keeps
 their own statuses, notes and filter profiles
-([ADR 0010](docs/decisions/0010-multi-user.md); multi-user and Postgres land in #21–#28). An
+([ADR 0010](docs/decisions/0010-multi-user.md); multi-user lands in #22–#28). An
 Angular UI shows the results, with a filter form, statuses, a pipeline board and a dashboard.
 
 Core rule: a vacancy is hidden only on an explicit mismatch. Missing data never hides one; it
@@ -22,7 +22,8 @@ Requires Docker with Compose v2.
 
 ```sh
 git clone https://github.com/andrytskyib/job-watcher.git && cd job-watcher
-docker compose up -d --build     # http://localhost:8000
+cp db.env.example db.env         # set the three passwords: openssl rand -hex 24
+docker compose --env-file db.env up -d --build   # http://localhost:8000
 docker compose logs -f app       # migrations, then uvicorn
 ```
 
@@ -30,32 +31,43 @@ docker compose logs -f app       # migrations, then uvicorn
 - On every start the container runs `alembic upgrade head`, then the scheduler. A source
   that never ran, or is overdue, is scraped 0 to 5 minutes (the jitter) after startup;
   otherwise at its last run + 60 min + jitter.
-- The database (a SQLite file until #21 moves it to Postgres) lives in the `data` volume
-  (`/data/jobwatcher.db`). It survives
-  `docker compose restart`, `down`/`up` and image rebuilds. `docker compose down -v` deletes it.
+- The database is Postgres 18 (the `db` service, [ADR 0011](docs/decisions/0011-postgres.md))
+  in the `pgdata` volume. It survives `docker compose restart`, `down`/`up` and image
+  rebuilds. `docker compose down -v` deletes it. Its port is not published; the superuser logs
+  in only inside the container (`docker compose exec db psql -U postgres`).
+- `db.env` (git-ignored) holds the superuser, app and test role passwords. The roles get them
+  once, when the volume is created; compose also puts `APP_DB_PASSWORD` into the app's
+  `DATABASE_URL` on every `up`, so don't change them afterwards. The app never sees the
+  superuser password.
 - The port is bound to `127.0.0.1` only: no login until #23, and off loopback only behind the
   HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
   Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev
   `.env` won't break the container. No secrets are baked into the image, but every key in
-  `.env` is passed to the container at runtime (visible with `docker inspect`).
-- After `git pull`: `docker compose up -d --build`.
+  `.env` is passed to the container at runtime (visible with `docker inspect`), as is
+  `DATABASE_URL` with the app role's password.
+- After `git pull`: `docker compose --env-file db.env up -d --build`.
 
 ## Quick start: local development
 
-Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and Node 22+.
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself), Node 22+ and
+Docker (Postgres runs in it, on `127.0.0.1:5432`).
 
 ```sh
 make install                      # uv sync, npm ci, git hooks, Playwright chromium
-cp backend/.env.example backend/.env
-make migrate                      # create / migrate backend/jobwatcher.db (Postgres from #21)
+cp db.env.example db.env          # three passwords: openssl rand -hex 24
+cp backend/.env.example backend/.env   # the same app/test passwords in the two URLs
+make migrate                      # start Postgres (make db-up), alembic upgrade head
 make seed                         # optional: ~20 fake vacancies
-make dev                          # backend :8000 (API docs: /docs) + frontend :4200
+make dev                          # Postgres, backend :8000 (API docs: /docs), frontend :4200
 ```
 
 Open http://localhost:4200. The Angular dev server proxies `/api` to `:8000`.
 
-To run the pipeline once on saved fixtures (no network, throwaway DB): `make run-once`.
+To run the pipeline once on saved fixtures (no network, throwaway DB): `make run-once`
+(Postgres must be up: `make db-up`).
+Tests, Playwright and `run-once` use their own databases through `TEST_DATABASE_URL`, never
+the app's. `make db-down` stops Postgres; the data stays in the volume.
 
 ## Commands
 
@@ -74,13 +86,13 @@ To run the pipeline once on saved fixtures (no network, throwaway DB): `make run
 ## Configuration
 
 - **`backend/.env`** (copy from [`backend/.env.example`](backend/.env.example), never
-  committed): `DATABASE_URL`, `CORS_ORIGINS`, `ALLOWED_HOSTS` (Host header allowlist against
-  DNS rebinding), `RATES` (salary conversion to
-  USD), `FRONTEND_DIST`. The example file documents each one.
+  committed): `DATABASE_URL`, `TEST_DATABASE_URL`, `CORS_ORIGINS`, `ALLOWED_HOSTS` (Host
+  header allowlist against DNS rebinding), `RATES` (salary conversion to USD),
+  `FRONTEND_DIST`. The example file documents each one.
 - **[`config/sources.yaml`](config/sources.yaml)**: which sources run, their URLs and
   broad category, the schedule interval and jitter, the rate limit and the User-Agent. Changes
   take effect on restart. In Docker the file is part of the image, so run
-  `docker compose up -d --build` after editing it.
+  `docker compose --env-file db.env up -d --build` after editing it.
 - **Filter profiles**: in the UI (stored in the DB).
 
 Until #23 the app has no login and its API can change data. Keep it on localhost. From #28,

@@ -5,8 +5,8 @@ collects vacancies from a configurable list of sources (DOU, Djinni, more later)
 by a broad category at the source, then does all real filtering on our side and shows the
 results in an Angular UI with a filter form, statuses and a pipeline board. Sources and
 vacancies are shared and admin-managed; statuses, notes, filter profiles and the Telegram chat
-are per user. Database: SQLite today, Postgres from #21. Multi-user and Postgres are being
-built (#21–#28): read `docs/decisions/0010-multi-user.md` and `0011-postgres.md` first. Later:
+are per user. Database: Postgres 18 in Docker (`make db-up`). Multi-user is being
+built (#22–#28): read `docs/decisions/0010-multi-user.md` and `0011-postgres.md` first. Later:
 a CV parser fills the filter profile.
 
 > **Only drop a vacancy on an explicit mismatch. Missing or unknown data is NEVER a reason to drop.**
@@ -21,7 +21,8 @@ a CV parser fills the filter profile.
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
 | `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier), `decision_cache.py` (list decisions, ADR 0007) |
-| `backend/alembic/` | migrations (Postgres, ADR 0011; `render_as_batch` until #21 removes it) |
+| `backend/alembic/` | migrations (Postgres, ADR 0011; new ones use plain `op.*`, no batch mode) |
+| `compose.yaml`, `db/init/` | Postgres service + role setup (`db.env`); `compose.dev.yaml` publishes it on loopback |
 | `backend/scripts/refresh_fixtures.py` | fetch + sanitize one fixture |
 | `backend/tests/fixtures/<scraper>/` | real sanitized pages + `expected.json` golden parses |
 | `backend/tests/scrapers/` | golden parse tests + `test_contract.py` (sources.yaml wiring) |
@@ -43,7 +44,7 @@ a CV parser fills the filter profile.
 | tests | `make test` (one backend test: `cd backend && uv run pytest tests/path::name`) |
 | lint / format / types | `make lint` · `make format` · `make typecheck` |
 | before finishing | `make check-fast` (also runs on every stop) · `make check` (lint, types, unit + coverage) |
-| DB | `make migrate` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
+| DB | `make db-up` · `make db-down` · `make migrate` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | one scraper | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
 | full pipeline once | `make run-once` (fixtures, no network) |
 | why a vacancy is visible/hidden | `cd backend && uv run python -m app.cli explain ID` |

@@ -14,9 +14,10 @@
 2. **Driver: psycopg 3** (`psycopg[binary]`), URL `postgresql+psycopg://user:pass@host/db`.
    The SQLAlchemy engine uses its default pool; every connection sets `timezone=UTC`
    (`connect_args={"options": "-c timezone=UTC"}`), so server-side `now()` agrees with the app.
-3. **Local dev via `compose.yaml`**: a `db` service, published on `127.0.0.1:5432` only, named
-   volume, `pg_isready` healthcheck; `app` depends on it being healthy. Credentials are never
-   committed. The app's env (`backend/.env`) holds only `DATABASE_URL` for the app role (plus
+3. **Local dev via `compose.yaml`**: a `db` service with no published port (`compose.dev.yaml`,
+   used by `make db-up` and CI, publishes it on `127.0.0.1:5432` only), named volume, `pg_isready` healthcheck; `app` depends on it being healthy. Credentials are never
+   committed. Of the database settings, the app's env (`backend/.env`) holds only
+   `DATABASE_URL` for the app role (plus
    `TEST_DATABASE_URL` for local tests; never in the prod compose). The superuser password and
    role setup live in a separate `db.env` read only by the `db` service, so an env leak from
    the app never reaches the superuser. `.env.example` and `db.env.example` list them.
@@ -70,10 +71,12 @@
    `/__test__/reset` truncates every table (`TRUNCATE … RESTART IDENTITY CASCADE`). The decision
    cache key keeps the DB URL, so workers never share entries.
 10. **`make run-once` (fixtures)** uses a database of its own (`<db>_runonce`), dropped and
-   recreated empty on every run, as today's in-memory SQLite: never the real data, and never
+   recreated empty on every run, as the former in-memory SQLite run: never the real data, and never
    the test database a pytest session may be rebuilding.
-11. **CI**: a `postgres:18-alpine` service container with the same initdb arguments; the gate
-   scripts read `DATABASE_URL` / `TEST_DATABASE_URL` from the environment.
+11. **CI**: the compose `db` service (`postgres:18-alpine`, the same initdb arguments and init
+   script as local dev; #21 chose it over a workflow `services:` container so CI also tests
+   the role setup), with per-run random passwords; the gate scripts read `DATABASE_URL` /
+   `TEST_DATABASE_URL` from the environment.
 12. **Import of the old SQLite file** (#22): `python -m app.cli import-sqlite PATH` copies every
    table in FK order, in one transaction, keeping ids, then sets each sequence to `max(id)`;
    it converts JSON, booleans and datetimes where the types differ and compares row counts per
