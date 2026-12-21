@@ -163,7 +163,8 @@ def test_view_params_narrow_both_tabs(client, add):
     a = add("Python Dev", "A", source="djinni", description="FastAPI")
     add("Розробник Python", "B")
     assert ids(client, q="fastapi") == [a.id]
-    assert len(ids(client, q="РОЗРОБНИК")) == 1  # Cyrillic case-insensitive on SQLite
+    # Cyrillic case-insensitive: builtin C.UTF-8 locale (ADR 0011 §4)
+    assert len(ids(client, q="РОЗРОБНИК")) == 1
     assert ids(client, sources=["djinni"]) == [a.id]
     assert client.get("/api/vacancies", params={"sources": ["nope"]}).status_code == 422
 

@@ -47,7 +47,7 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // One SQLite DB per worker, picked by the x-e2e-worker header. Page requests get it via a
+  // One Postgres DB per worker, picked by the x-e2e-worker header. Page requests get it via a
   // route on our origin only: a global extraHTTPHeaders would also hit fonts.gstatic.com and
   // break its CORS preflight (icons then render as ligature text).
   context: async ({ context, baseURL }, use, testInfo) => {

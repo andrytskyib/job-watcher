@@ -15,9 +15,15 @@ from app.models import FilterDecision, FilterProfileRow, Vacancy
 from app.sources_config import SourcesFile
 
 
+@pytest.fixture(autouse=True)
+def _own_runonce_db(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never drop the DB of a concurrent `make run-once` or integration gate."""
+    monkeypatch.setattr(cli, "RUNONCE_SUFFIX", "_runonce_unit")
+
+
 @pytest.fixture
 def dev_db(db: Session, monkeypatch: pytest.MonkeyPatch) -> Session:
-    """Point the CLI's dev-DB sessions at the test DB, so jobwatcher.db is never touched."""
+    """Point the CLI's dev-DB sessions at the test DB, so DATABASE_URL's is never touched."""
     monkeypatch.setattr(cli, "SessionLocal", sessionmaker(db.get_bind(), expire_on_commit=False))
     return db
 

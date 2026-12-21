@@ -1,6 +1,7 @@
 """Test-only wiring for the Playwright suite (e2e/). Mounted by main.py only when APP_ENV=e2e.
 
-- Per-worker SQLite DB chosen by the `x-e2e-worker` header (missing = worker "0").
+- Per-worker Postgres DB `<test db>_e2e_w<N>` (TEST_DATABASE_URL's role; ADR 0011 §9), chosen
+  by the `x-e2e-worker` header (missing = worker "0").
 - /__test__/reset, /__test__/seed, /__test__/clock, /__test__/fake-source.
 - /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
   Runs fetch them as /__fake_sources__/w<worker>/<path> through a fetcher of their own worker,
@@ -11,6 +12,7 @@ The scheduler is OFF in e2e mode (main.py's lifespan skips it): tests trigger ru
 
 import json
 import re
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -21,6 +23,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -28,7 +31,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app import models
 from app.api.runs import get_fetcher
 from app.config import settings
-from app.db import get_db, make_engine
+from app.db import SessionLocal, create_database, get_db, make_engine, scratch_url
 from app.fetchers import PoliteFetcher
 from app.models import Base, Source, Vacancy
 from app.services import decision_cache, scheduler
@@ -38,10 +41,10 @@ from app.sources_config import load_sources
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "e2e" / "fixtures"
-DB_DIR = Path(__file__).resolve().parents[1] / ".e2e"
+DB_SUFFIX = "_e2e_w"  # + worker number; unit tests use their own
 
 _LOCAL_CLIENTS = {"127.0.0.1", "::1", "testclient"}  # testclient = Starlette TestClient
-_WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker DB files
+_WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker databases
 _NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _FAKE = "/__fake_sources__/"
 _FAKE_PATH_RE = re.compile(r"w(\d{1,2})/(.+)")  # w<worker>/<path>, as _WorkerFetcher asks
@@ -49,6 +52,7 @@ _DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at")
 
 _worker: ContextVar[str] = ContextVar("e2e_worker", default="0")
 _engines: dict[str, Engine] = {}
+_engines_lock = threading.Lock()
 _clocks: dict[str, datetime] = {}
 _failing: dict[tuple[str, str], int] = {}  # (worker, fake source path) -> HTTP status
 _fetchers: dict[str, PoliteFetcher] = {}  # per worker, so response caches never cross workers
@@ -104,12 +108,26 @@ def _exclusive_per_worker() -> Iterator[None]:
 
 
 def _engine() -> Engine:
+    """Worker w's database: created on first use, schema rebuilt then (ADR 0011 §9)."""
     w = _worker.get()
-    if w not in _engines:
-        DB_DIR.mkdir(exist_ok=True)
-        _engines[w] = make_engine(f"sqlite:///{DB_DIR / f'worker-{w}.db'}")
-        Base.metadata.create_all(_engines[w])
-    return _engines[w]
+    # Sync endpoints run in a threadpool: a worker's first requests may arrive together.
+    # ponytail: one global lock, only held on a worker's first use.
+    with _engines_lock:
+        if w not in _engines:
+            url = scratch_url(f"{DB_SUFFIX}{w}")
+            create_database(url)
+            engine = make_engine(url)
+            Base.metadata.drop_all(engine)
+            Base.metadata.create_all(engine)
+            _engines[w] = engine
+        return _engines[w]
+
+
+def _truncate(engine: Engine) -> None:
+    quote = engine.dialect.identifier_preparer.quote
+    tables = ", ".join(quote(t.name) for t in Base.metadata.sorted_tables)  # our models only
+    with engine.begin() as c:
+        c.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
 def _db() -> Iterator[Session]:
@@ -189,6 +207,9 @@ def _inside(base: Path, rel: str) -> Path:
 
 
 def mount_e2e(app: FastAPI) -> None:
+    # Fails at startup if misconfigured. Code that opens SessionLocal itself (scheduler, seed)
+    # gets a scratch DB too, never DATABASE_URL's (ADR 0011 §8); the engine connects lazily.
+    SessionLocal.configure(bind=make_engine(scratch_url(f"{DB_SUFFIX}0")))
     app.add_middleware(_WorkerMiddleware)
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_fetcher] = _WorkerFetcher
@@ -199,10 +220,9 @@ def mount_e2e(app: FastAPI) -> None:
     async def reset() -> None:
         w = _worker.get()
         await _drop_fetcher(w)
-        Base.metadata.drop_all(_engine())
-        Base.metadata.create_all(_engine())
+        _truncate(_engine())
         _clocks.pop(w, None)
-        # Same DB file, same ids, frozen clock: cached decisions would describe old rows.
+        # Same DB, same ids, frozen clock: cached decisions would describe old rows.
         decision_cache.clear()
         # A crashed test can't poison this worker's later ones.
         for key in [k for k in _failing if k[0] == w]:

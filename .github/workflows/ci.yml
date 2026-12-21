@@ -45,14 +45,35 @@ jobs:
           (cd backend && uv sync)
           (cd frontend && npm ci)
           (cd e2e && npm ci && npx playwright install --with-deps)
+      - name: Postgres (the compose db service + init script, as in local dev; ADR 0011 §11)
+        run: |
+          # Throwaway per-run passwords, hex so they go into URLs as they are.
+          for v in POSTGRES_PASSWORD APP_DB_PASSWORD TEST_DB_PASSWORD; do
+            echo "$v=$(openssl rand -hex 24)"
+          done > db.env
+          set -a; . ./db.env; set +a
+          for pw in "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$TEST_DB_PASSWORD"; do
+            echo "::add-mask::$pw"
+          done
+          {
+            echo "DATABASE_URL=postgresql+psycopg://jobwatcher:$APP_DB_PASSWORD@127.0.0.1:5432/jobwatcher"
+            echo "TEST_DATABASE_URL=postgresql+psycopg://jobwatcher_test:$TEST_DB_PASSWORD@127.0.0.1:5432/jobwatcher_test"
+          } >> "$GITHUB_ENV"
+          docker compose --env-file db.env -f compose.yaml -f compose.dev.yaml up -d --wait db
       - name: Pre-push gates (all browsers via CI=1)
         run: scripts/gates/pre-push.sh
       - name: Docker image builds and answers /api/health (ADR 0009)
         run: |
           docker build -t job-watcher .
-          # No network: its scheduler is live and must never scrape from CI. Removed on exit.
+          # Internal network holding only the db: its scheduler is live and must never scrape
+          # from CI. Removed on exit.
+          set -a; . ./db.env; set +a
+          docker network create --internal jw-internal
+          docker network connect --alias db jw-internal "$(docker compose --env-file db.env ps -q db)"
           trap 'docker rm -f jw >/dev/null' EXIT
-          docker run -d --name jw --network none job-watcher
+          # -e NAME without a value: the password stays off the docker command line.
+          export DATABASE_URL="postgresql+psycopg://jobwatcher:$APP_DB_PASSWORD@db:5432/jobwatcher"
+          docker run -d --name jw --network jw-internal -e DATABASE_URL job-watcher
           health='import urllib.request as u; u.urlopen("http://127.0.0.1:8000/api/health")'
           for i in $(seq 1 30); do docker exec jw python -c "$health" && exit 0; sleep 2; done
           docker logs jw

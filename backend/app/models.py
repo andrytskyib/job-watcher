@@ -3,7 +3,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, get_args
 
-from sqlalchemy import JSON, Enum, ForeignKey, String, Text, UniqueConstraint, false
+from sqlalchemy import Enum, ForeignKey, String, Text, UniqueConstraint, false
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
 from app.scrapers.base import SalaryPeriod
@@ -13,12 +14,12 @@ fake_now: Callable[[], datetime | None] | None = None
 
 
 def utcnow() -> datetime:
-    # Stored as naive UTC everywhere (SQLite has no tz support).
+    # Stored as naive UTC everywhere (ADR 0011 §7).
     return (fake_now and fake_now()) or datetime.now(UTC).replace(tzinfo=None)
 
 
 class Base(DeclarativeBase):
-    type_annotation_map = {dict[str, Any]: JSON, list[str]: JSON}
+    type_annotation_map = {dict[str, Any]: JSONB, list[str]: JSONB}
 
 
 class Status(enum.StrEnum):
@@ -143,7 +144,7 @@ class FilterDecision(Base):
     )
     visible: Mapped[bool]  # False iff some hard filter returned MISMATCH
     score: Mapped[int]  # 0..100
-    results: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)  # FilterResult
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)  # FilterResult
     evaluated_at: Mapped[datetime] = mapped_column(default=utcnow)
     profile_version: Mapped[int]  # stale when the profile changes -> re-evaluate
 

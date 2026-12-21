@@ -52,7 +52,7 @@ def downgrade() -> None:
             sa.Column("is_remote", sa.Boolean(), server_default=sa.false(), nullable=False)
         )
     # hybrid/office/unknown all collapse to false, as before.
-    op.execute("UPDATE vacancies SET is_remote = COALESCE(work_format = 'remote', 0)")
+    op.execute("UPDATE vacancies SET is_remote = COALESCE(work_format = 'remote', false)")
     with op.batch_alter_table("vacancies") as batch_op:
         batch_op.alter_column("is_remote", existing_type=sa.Boolean(), server_default=None)
         batch_op.drop_constraint(FK, type_="foreignkey")

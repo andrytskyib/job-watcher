@@ -58,6 +58,11 @@ def to_profile(name: str, notify: bool, criteria: dict[str, Any]) -> dict[str, A
     return p
 
 
+def _criteria(raw: str | dict[str, Any] | None) -> dict[str, Any]:
+    """psycopg returns a json column as a dict; other drivers as text."""
+    return raw if isinstance(raw, dict) else json.loads(raw or "{}")
+
+
 def upgrade() -> None:
     op.create_table(
         "filter_profiles",
@@ -87,7 +92,7 @@ def upgrade() -> None:
         {
             "name": name,
             "notify": bool(notify),
-            "profile": json.dumps(to_profile(name, bool(notify), json.loads(criteria or "{}"))),
+            "profile": json.dumps(to_profile(name, bool(notify), _criteria(criteria))),
         }
         for name, notify, criteria in saved
     ]
@@ -95,7 +100,7 @@ def upgrade() -> None:
         conn.execute(
             sa.text(
                 "INSERT INTO filter_profiles (name, profile, notify, is_active) "
-                "VALUES (:name, :profile, :notify, 0)"
+                "VALUES (:name, :profile, :notify, false)"
             ),
             rows,
         )

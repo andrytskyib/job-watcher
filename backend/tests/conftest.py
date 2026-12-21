@@ -2,12 +2,13 @@ import socket
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
-from app.db import get_db, make_engine
+from app.db import create_database, get_db, make_engine, scratch_url
 from app.main import app
 from app.models import Base, Vacancy
 from app.services.dedupe import dedupe_key
@@ -17,7 +18,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Tests never hit the network: use fixtures (CLAUDE.md rule)."""
+    """Tests never hit the network: use fixtures (CLAUDE.md rule). Postgres is reached through
+    libpq's own sockets, so the test database (TEST_DATABASE_URL) stays reachable."""
 
     def guard(*args: object, **kwargs: object) -> None:
         raise RuntimeError("Network access in tests is forbidden; use tests/fixtures/")
@@ -37,18 +39,36 @@ def _no_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _fresh_list_cache() -> None:
-    """Each test DB reuses ids: no decision may leak between tests."""
+    """Tests share one DB, rolled back after each: no cached decision may leak between them."""
     from app.services import decision_cache
 
     decision_cache.clear()
 
 
-@pytest.fixture
-def db() -> Iterator[Session]:
-    engine = make_engine("sqlite://", poolclass=StaticPool)
+@pytest.fixture(scope="session")
+def _engine() -> Iterator[Engine]:
+    """One test database per session (ADR 0011 §8), schema rebuilt so it matches the models."""
+    url = scratch_url()
+    try:
+        create_database(url)
+    except psycopg.OperationalError as e:
+        pytest.exit(f"no Postgres at {url.render_as_string()}: run `make db-up` ({e})", 1)
+    engine = make_engine(url)
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    with sessionmaker(engine, expire_on_commit=False)() as s:
-        yield s
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db(_engine: Engine) -> Iterator[Session]:
+    """Each test in one transaction, rolled back at the end; code under test may commit
+    (a savepoint)."""
+    with _engine.connect() as conn:
+        outer = conn.begin()
+        with Session(conn, join_transaction_mode="create_savepoint", expire_on_commit=False) as s:
+            yield s
+        outer.rollback()
 
 
 @pytest.fixture

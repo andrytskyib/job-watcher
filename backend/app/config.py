@@ -9,7 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "sqlite:///./jobwatcher.db"
+    # Postgres (ADR 0011): postgresql+psycopg://user:pass@host:5432/db. No default: a missing
+    # URL fails at startup. TEST_DATABASE_URL: the test role, for tests/e2e/run-once only.
+    database_url: str
+    test_database_url: str | None = None
     cors_origins: list[str] = ["http://localhost:4200"]
     # Host header allowlist (TrustedHostMiddleware): blocks DNS rebinding. testserver = TestClient.
     allowed_hosts: list[str] = ["localhost", "127.0.0.1", "testserver"]

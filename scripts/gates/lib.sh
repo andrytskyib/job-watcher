@@ -34,3 +34,13 @@ files_array() {
   FILES=()
   while IFS= read -r f; do [ -n "$f" ] && FILES+=("${f#${2:-}}"); done < <(changed_matching "$1")
 }
+
+# scratch_db_url <name>: recreate the empty database <test db>_<name> (TEST_DATABASE_URL's role,
+# never the DATABASE_URL one; ADR 0011 §8) and print its URL. Run from backend/.
+scratch_db_url() {
+  uv run --quiet python -c 'import sys
+from app.db import create_database, scratch_url
+u = scratch_url("_" + sys.argv[1])
+create_database(u, fresh=True)
+print(u.render_as_string(hide_password=False))' "$1"
+}

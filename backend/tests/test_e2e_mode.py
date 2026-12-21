@@ -1,13 +1,13 @@
 """APP_ENV=e2e wiring (app/e2e.py): test routes exist only in e2e mode."""
 
 import asyncio
-from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, make_url
 
-from app import e2e, models
+from app import db, e2e, models
 from app.api import vacancies
 from app.config import settings
 from app.main import app as dev_app
@@ -23,19 +23,30 @@ def test_test_routes_absent_in_dev_mode():
 
 
 @pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(e2e, "DB_DIR", tmp_path)
-    monkeypatch.setattr(e2e, "_engines", {})
+def client(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(e2e, "DB_SUFFIX", "_e2e_unit_w")  # never a live Playwright worker's DB
+    engines: dict[str, Engine] = {}
+    monkeypatch.setattr(e2e, "_engines", engines)
     monkeypatch.setattr(e2e, "_clocks", {})
     monkeypatch.setattr(models, "fake_now", None)
     for name in ("_failing", "_fetchers"):
         monkeypatch.setattr(e2e, name, {})
     monkeypatch.setattr(e2e, "_running", set())
     monkeypatch.setattr(scheduler, "exclusive", scheduler.exclusive)  # mount_e2e swaps it
+    monkeypatch.setattr(db.SessionLocal, "kw", dict(db.SessionLocal.kw))  # mount_e2e rebinds it
     app = FastAPI()
     app.include_router(vacancies.router)
     e2e.mount_e2e(app)
-    return TestClient(app, headers={"x-e2e-worker": "0"})
+    yield TestClient(app, headers={"x-e2e-worker": "0"})
+    for engine in engines.values():
+        engine.dispose()
+
+
+def test_e2e_mode_never_binds_the_app_database(client: TestClient):
+    """Code that opens SessionLocal itself (scheduler, seed) gets a scratch DB (ADR 0011 §8)."""
+    bound = db.SessionLocal.kw["bind"].url.database
+    assert bound == db.scratch_url("_e2e_unit_w0").database
+    assert bound != make_url(settings.database_url).database
 
 
 def test_reset_seed_and_worker_isolation(client: TestClient):

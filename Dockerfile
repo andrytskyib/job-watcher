@@ -19,12 +19,11 @@ COPY backend/alembic alembic
 COPY backend/alembic.ini ./
 COPY config /app/config
 COPY --from=web /web/dist/frontend/browser /app/frontend
-RUN useradd --system --uid 10001 app && mkdir /data && chown app /data
+RUN useradd --system --uid 10001 app
 USER app
+# DATABASE_URL has no default: compose.yaml sets it (Postgres, ADR 0011).
 ENV PATH=/app/backend/.venv/bin:$PATH \
     APP_ENV=prod \
-    DATABASE_URL=sqlite:////data/jobwatcher.db \
     FRONTEND_DIST=/app/frontend
-VOLUME /data
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

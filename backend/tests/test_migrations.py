@@ -1,4 +1,5 @@
-"""Alembic migrations keep the data of a DB created before ADR 0005 (main at dbefcfdb4289)."""
+"""Alembic migrations keep the data of a DB created before ADR 0005 (main at dbefcfdb4289), and
+the whole chain runs base -> head -> base on Postgres (ADR 0011 §5)."""
 
 import json
 from collections.abc import Iterator
@@ -10,6 +11,7 @@ from alembic.config import Config
 
 from alembic import command
 from app.config import settings
+from app.db import create_database, make_engine, scratch_url
 from app.filters.profile import FilterProfile, KeywordRule, WorkFormatPrefs
 
 BEFORE = "dbefcfdb4289"  # last revision before the ADR 0005 schema
@@ -18,10 +20,12 @@ ALEMBIC_DIR = Path(__file__).parents[1] / "alembic"
 
 
 @pytest.fixture
-def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
-    url = f"sqlite:///{tmp_path / 'm.db'}"
-    monkeypatch.setattr(settings, "database_url", url)  # alembic/env.py reads it
-    eng = sa.create_engine(url)
+def engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
+    url = scratch_url("_migrations")
+    create_database(url, fresh=True)
+    # alembic/env.py reads it
+    monkeypatch.setattr(settings, "database_url", url.render_as_string(hide_password=False))
+    eng = make_engine(url)
     yield eng
     eng.dispose()
 
@@ -54,14 +58,15 @@ def _seed_before(engine: sa.Engine) -> None:
         c.execute(
             sa.text(
                 "INSERT INTO sources (id, kind, name, enabled, config) VALUES "
-                "(1, 'dou', 'dou-frontend', 1, '{}'), (2, 'linkedin', 'linkedin-alerts', 0, '{}')"
+                "(1, 'dou', 'dou-frontend', true, '{}'), "
+                "(2, 'linkedin', 'linkedin-alerts', false, '{}')"
             )
         )
         c.execute(
             sa.text(
                 f"INSERT INTO vacancies (id, source, external_id, is_remote, {common}) VALUES "
-                f"(1, 'dou', 'a', 1, {vals}), (2, 'djinni', 'b', 0, {vals}), "
-                f"(3, 'linkedin', 'c', 0, {vals})"
+                f"(1, 'dou', 'a', true, {vals}), (2, 'djinni', 'b', false, {vals}), "
+                f"(3, 'linkedin', 'c', false, {vals})"
             )
         )
 
@@ -96,17 +101,17 @@ def test_is_remote_becomes_work_format_and_back(engine: sa.Engine, cfg: Config) 
         "SELECT id, work_format, provenance, description_is_full, missed_runs, closed_at, "
         "reposted_from FROM vacancies ORDER BY id",
     ) == [
-        (1, "remote", "{}", 0, 0, None, None),
-        (2, None, "{}", 0, 0, None, None),
-        (3, None, "{}", 0, 0, None, None),
+        (1, "remote", {}, False, 0, None, None),
+        (2, None, {}, False, 0, None, None),
+        (3, None, {}, False, 0, None, None),
     ]
     with engine.begin() as c:
         c.execute(sa.text("UPDATE vacancies SET work_format = 'hybrid' WHERE id = 3"))
     command.downgrade(cfg, BEFORE)
     assert _rows(engine, "SELECT id, is_remote, title FROM vacancies ORDER BY id") == [
-        (1, 1, "t"),
-        (2, 0, "t"),
-        (3, 0, "t"),
+        (1, True, "t"),
+        (2, False, "t"),
+        (3, False, "t"),
     ]
     assert "work_format" not in {c["name"] for c in sa.inspect(engine).get_columns("vacancies")}
 
@@ -136,19 +141,19 @@ def test_saved_filters_copied_into_filter_profiles(engine: sa.Engine, cfg: Confi
                 "INSERT INTO saved_filters (id, name, criteria, notify) VALUES (:i, :n, :c, :t)"
             ),
             [
-                {"i": 1, "n": "Angular remote", "c": json.dumps(FULL), "t": 1},
-                {"i": 2, "n": "Empty", "c": "{}", "t": 0},
-                {"i": 3, "n": "Not remote", "c": json.dumps({"remote": False}), "t": 0},
+                {"i": 1, "n": "Angular remote", "c": json.dumps(FULL), "t": True},
+                {"i": 2, "n": "Empty", "c": "{}", "t": False},
+                {"i": 3, "n": "Not remote", "c": json.dumps({"remote": False}), "t": False},
             ],
         )
     command.upgrade(cfg, COPIED)
     rows = _rows(engine, "SELECT name, profile, notify, is_active FROM filter_profiles ORDER BY id")
     assert [(r.name, r.notify, r.is_active) for r in rows] == [
-        ("Angular remote", 1, 0),
-        ("Empty", 0, 0),
-        ("Not remote", 0, 0),
+        ("Angular remote", True, False),
+        ("Empty", False, False),
+        ("Not remote", False, False),
     ]
-    full, empty, not_remote = (json.loads(r.profile) for r in rows)
+    full, empty, not_remote = (r.profile for r in rows)  # psycopg returns json as a dict
     assert not {"q", "sources", "status", "show_duplicates"} & full.keys()  # no profile field
     p = FilterProfile.model_validate(full)
     assert p.name == "Angular remote" and p.notify
@@ -177,3 +182,12 @@ def test_saved_filters_dropped(engine: sa.Engine, cfg: Config) -> None:
     assert "saved_filters" not in sa.inspect(engine).get_table_names()
     command.downgrade(cfg, COPIED)  # recreated empty: profiles -> criteria loses data
     assert _rows(engine, "SELECT id FROM saved_filters") == []
+
+
+def test_chain_runs_base_head_base(engine: sa.Engine, cfg: Config) -> None:
+    command.upgrade(cfg, "head")
+    cols = {c["name"]: c["type"] for c in sa.inspect(engine).get_columns("vacancies")}
+    assert type(cols["tags"]).__name__ == "JSONB"
+    command.downgrade(cfg, "base")
+    assert set(sa.inspect(engine).get_table_names()) == {"alembic_version"}
+    command.upgrade(cfg, "head")

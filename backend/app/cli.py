@@ -8,9 +8,8 @@ from contextlib import asynccontextmanager, contextmanager
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from app.db import SessionLocal, make_engine
+from app.db import SessionLocal, create_database, make_engine, scratch_url
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
 from app.models import Base, FilterDecision, FilterProfileRow, Vacancy
@@ -19,6 +18,8 @@ from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 from app.text import safe_line
+
+RUNONCE_SUFFIX = "_runonce"  # run-once --fixtures DB; unit tests use their own
 
 
 @asynccontextmanager
@@ -39,8 +40,11 @@ def _session(fixtures: bool) -> Iterator[Session]:
         with SessionLocal() as db:
             yield db
         return
-    # Throwaway DB: fixture runs never touch jobwatcher.db and need no migration.
-    engine = make_engine("sqlite://", poolclass=StaticPool)
+    # Throwaway DB, recreated empty every run (ADR 0011 §10): never the real data, never the
+    # pytest database, and no migration needed.
+    url = scratch_url(RUNONCE_SUFFIX)
+    create_database(url, fresh=True)
+    engine = make_engine(url)
     try:
         Base.metadata.create_all(engine)
         with sessionmaker(engine, expire_on_commit=False)() as db:
@@ -108,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="app.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run-once", help="run the whole pipeline once and print a summary")
-    run.add_argument("--fixtures", action="store_true", help="in-memory DB + fixtures, no network")
+    run.add_argument("--fixtures", action="store_true", help="throwaway DB + fixtures, no network")
     scrape = sub.add_parser("scrape", help="run one source and print parsed vacancies")
     scrape.add_argument("name", help="source name from config/sources.yaml")
     scrape.add_argument(
