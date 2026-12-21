@@ -1,0 +1,5 @@
+# Local development only (make db-up): publish Postgres on this machine's loopback.
+services:
+  db:
+    ports:
+      - '127.0.0.1:5432:5432'

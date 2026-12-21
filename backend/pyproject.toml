@@ -12,6 +12,7 @@ dependencies = [
     "selectolax>=1.0.2",
     "feedparser>=6.0.14",
     "pyyaml>=6.0.4",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]

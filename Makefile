@@ -4,7 +4,7 @@ G := scripts/gates
 
 .PHONY: help install dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
 	e2e e2e-smoke e2e-ui e2e-report e2e-update-snapshots gate-commit gate-push check-fast check \
-	openapi migrate seed run-once scrape refresh-fixtures
+	openapi migrate seed run-once scrape refresh-fixtures db-up db-down
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -15,9 +15,20 @@ install: ## Install all deps + git hooks (lefthook) + Playwright chromium
 	cd frontend && npm ci
 	cd e2e && npm ci && npx playwright install chromium
 
-dev: ## Run backend :8000 and frontend :4200 together
+# Postgres in Docker (ADR 0011). Port published on 127.0.0.1 only (compose.dev.yaml).
+COMPOSE_DB := docker compose --env-file db.env -f compose.yaml -f compose.dev.yaml
+
+db-up: ## Start Postgres (needs db.env, see db.env.example) and wait until it's healthy
+	@test -f db.env || { echo "error: db.env is missing: cp db.env.example db.env and set passwords" >&2; exit 1; }
+	@if grep -q '=change-me' db.env; then echo "error: db.env still has change-me passwords" >&2; exit 1; fi
+	$(COMPOSE_DB) up -d --wait db
+
+db-down: ## Stop Postgres (data stays in the pgdata volume)
+	$(COMPOSE_DB) stop db
+
+dev: db-up ## Start Postgres, then backend :8000 and frontend :4200 together
 	trap 'kill 0' EXIT; \
-	(cd backend && uv run uvicorn app.main:app --reload --port 8000) & \
+	(cd backend && uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) & \
 	(cd frontend && npm start)
 
 # ---- gates (same scripts as git hooks, Claude Code hooks and CI) ----
@@ -81,7 +92,7 @@ e2e-update-snapshots: ## Update visual baselines (chromium, VISUAL=1 specs)
 	cd e2e && VISUAL=1 npx playwright test --project=chromium-desktop --update-snapshots
 
 # ---- app ----
-migrate: ## alembic upgrade head
+migrate: db-up ## Start Postgres, alembic upgrade head
 	cd backend && uv run alembic upgrade head
 
 seed: migrate ## Migrate then insert fake vacancies

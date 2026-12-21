@@ -186,6 +186,8 @@ def test_hygiene_flags_staged_problems(repo: Path) -> None:
     (repo / "backend/app/x.py").write_text("print('debug')\n")
     (repo / "conflict.txt").write_text("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
     (repo / ".env").write_text("TOKEN=1\n")
+    (repo / "db.env").write_text("POSTGRES_PASSWORD=x\n")
+    (repo / "db.env.example").write_text("POSTGRES_PASSWORD=change-me\n")
     (repo / "nonl.txt").write_text("no newline")
     (repo / "a.spec.ts").write_text("it.only('x', () => {});\n")
     subprocess.run(["git", "add", "-A", "-f"], cwd=repo, check=True)
@@ -195,6 +197,7 @@ def test_hygiene_flags_staged_problems(repo: Path) -> None:
     assert r.returncode == 1
     for needle in ["debug leftover", "merge-conflict", "secret-like", "final newline", "focused"]:
         assert needle in r.stderr, needle
+    assert "db.env: secret-like" in r.stderr and "db.env.example" not in r.stderr
 
 
 def test_unit_gate_frontend_includes(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:

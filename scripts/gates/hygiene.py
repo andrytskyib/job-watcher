@@ -10,7 +10,7 @@ import sys
 ALL = "--all" in sys.argv
 MAX_BYTES = 1_000_000
 SECRET_NAME = re.compile(
-    r"(^|/)(\.env(\..+)?|.*\.pem|.*\.key|id_rsa.*|id_ed25519.*|credentials\.json|.*\.p12)$"
+    r"(^|/)(\.env(\..+)?|db\.env|.*\.pem|.*\.key|id_rsa.*|id_ed25519.*|credentials\.json|.*\.p12)$"
 )
 SECRET_OK = re.compile(r"(^|/)\.env\.example$")
 CONFLICT = re.compile(r"^(<{7}|>{7})( |$)|^={7}$", re.M)

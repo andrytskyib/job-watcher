@@ -1,4 +1,26 @@
+# Run with the db passwords: docker compose --env-file db.env up -d --build (ADR 0011).
+# The db port is published only by compose.dev.yaml (make db-up), for local development.
 services:
+  db:
+    image: postgres:18-alpine # major pinned: an upgrade is a dump + restore (ADR 0011 §1)
+    env_file: db.env
+    environment:
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP (the init server is socket-only) + the marker db/init/10-roles.sh writes last.
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U postgres && test -f "$$PGDATA/jobwatcher-init.done"',
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
   app:
     build: .
     ports:
@@ -8,11 +30,13 @@ services:
         required: false
     environment: # beat a local-dev backend/.env
       APP_ENV: prod
-      DATABASE_URL: sqlite:////data/jobwatcher.db
+      DATABASE_URL: postgresql+psycopg://jobwatcher:${APP_DB_PASSWORD:?run docker compose --env-file db.env}@db:5432/jobwatcher
+      TEST_DATABASE_URL: '' # never in the prod container (ADR 0011 §3)
       FRONTEND_DIST: /app/frontend
-    volumes:
-      - data:/data
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  data:
+  pgdata:
