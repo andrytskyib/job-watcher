@@ -15,7 +15,6 @@
 .gates
 .idea
 .claude
-backend/.e2e
 backend/tests
 e2e
 .github

@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from typing import Annotated, Any
 
@@ -29,16 +30,38 @@ def get_db() -> Iterator[Session]:
 DB = Annotated[Session, Depends(get_db)]
 
 
-def scratch_url(suffix: str = "") -> URL:
-    """A database of the test role (TEST_DATABASE_URL) for unit tests, e2e workers and
-    run-once: `<db><suffix>`. Never the app's database (ADR 0011 §8)."""
+def scratch_url(name: str = "") -> URL:
+    """A database of the test role (TEST_DATABASE_URL): `<db>`, or `<db>_<name>`. Never the
+    app's database (ADR 0011 §8). Every name in use, all created on demand and kept:
+    - (none): the pytest session (tests/conftest.py)
+    - e2e_w<N>: Playwright worker N (app/e2e.py); e2e_unit_w<N>: its unit tests
+    - runonce: `make run-once` (app/cli.py); runonce_unit: its unit tests
+    - migrations: tests/test_migrations.py
+    - gate_schema, gate_smoke: scripts/gates/schema.sh, smoke.sh"""
     if not settings.test_database_url:
         raise RuntimeError("TEST_DATABASE_URL is not set (see backend/.env.example)")
     base = make_url(settings.test_database_url)
-    url = base.set(database=f"{base.database}{suffix}")
+    if not is_local(base):
+        raise RuntimeError(
+            "TEST_DATABASE_URL must point at Postgres on this machine: host 127.0.0.1, "
+            "localhost or ::1, and no host/hostaddr/service override (URL or PG* env)"
+        )
+    url = base.set(database=f"{base.database}_{name}" if name else base.database)
     if url.database == make_url(settings.database_url).database:
         raise RuntimeError(f"refusing to use the app database {url.database!r} as scratch")
     return url
+
+
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}  # localhost: trusted to resolve to loopback
+_OVERRIDES = {"host", "hostaddr", "service"}  # libpq params that would redirect the connection
+
+
+def is_local(url: URL) -> bool:
+    """libpq opens its own sockets, past the tests' Python socket guard: scratch databases
+    must be on loopback (ADR 0011 §8). Fails closed, Unix sockets included."""
+    if _OVERRIDES & url.query.keys() or {"PGHOSTADDR", "PGSERVICE"} & os.environ.keys():
+        return False
+    return url.host in _LOOPBACK
 
 
 def create_database(url: URL, *, fresh: bool = False) -> None:

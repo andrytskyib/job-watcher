@@ -16,6 +16,16 @@ from app.services.dedupe import dedupe_key
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _local_test_db() -> None:
+    """Stop the whole session, before any test, if TEST_DATABASE_URL is missing, remote or the
+    app's database (app.db.scratch_url checks it; ADR 0011 §8)."""
+    try:
+        scratch_url()
+    except RuntimeError as e:
+        pytest.exit(str(e), 1)
+
+
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never hit the network: use fixtures (CLAUDE.md rule). Postgres is reached through

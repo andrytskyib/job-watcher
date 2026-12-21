@@ -3,7 +3,6 @@ dist/
 .angular/
 .venv/
 .gates/
-.e2e/
 coverage/
 playwright-report/
 test-results/

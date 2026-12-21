@@ -21,7 +21,7 @@ ALEMBIC_DIR = Path(__file__).parents[1] / "alembic"
 
 @pytest.fixture
 def engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
-    url = scratch_url("_migrations")
+    url = scratch_url("migrations")
     create_database(url, fresh=True)
     # alembic/env.py reads it
     monkeypatch.setattr(settings, "database_url", url.render_as_string(hide_password=False))

@@ -41,7 +41,7 @@ from app.sources_config import load_sources
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "e2e" / "fixtures"
-DB_SUFFIX = "_e2e_w"  # + worker number; unit tests use their own
+DB_NAME = "e2e_w"  # + worker number, see db.scratch_url; unit tests use their own
 
 _LOCAL_CLIENTS = {"127.0.0.1", "::1", "testclient"}  # testclient = Starlette TestClient
 _WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker databases
@@ -114,7 +114,7 @@ def _engine() -> Engine:
     # ponytail: one global lock, only held on a worker's first use.
     with _engines_lock:
         if w not in _engines:
-            url = scratch_url(f"{DB_SUFFIX}{w}")
+            url = scratch_url(f"{DB_NAME}{w}")
             create_database(url)
             engine = make_engine(url)
             Base.metadata.drop_all(engine)
@@ -210,7 +210,7 @@ def _inside(base: Path, rel: str) -> Path:
 def mount_e2e(app: FastAPI) -> None:
     # Fails at startup if misconfigured. Code that opens SessionLocal itself (scheduler, seed)
     # gets a scratch DB too, never DATABASE_URL's (ADR 0011 §8); the engine connects lazily.
-    SessionLocal.configure(bind=make_engine(scratch_url(f"{DB_SUFFIX}0")))
+    SessionLocal.configure(bind=make_engine(scratch_url(f"{DB_NAME}0")))
     app.add_middleware(_WorkerMiddleware)
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_fetcher] = _WorkerFetcher

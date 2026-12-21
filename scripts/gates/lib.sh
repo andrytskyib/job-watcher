@@ -40,7 +40,7 @@ files_array() {
 scratch_db_url() {
   uv run --quiet python -c 'import sys
 from app.db import create_database, scratch_url
-u = scratch_url("_" + sys.argv[1])
+u = scratch_url(sys.argv[1])
 create_database(u, fresh=True)
 print(u.render_as_string(hide_password=False))' "$1"
 }

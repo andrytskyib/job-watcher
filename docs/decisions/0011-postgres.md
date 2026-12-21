@@ -61,7 +61,11 @@
    Each test runs inside a connection-level transaction, with the session in
    `join_transaction_mode="create_savepoint"` (code under test may `commit`), rolled back at
    the end. No Postgres → the session fails with "run `make db-up`", never skips. The socket
-   guard still blocks the network and allows only the configured database host and port.
+   guard still blocks the network from Python code; libpq opens its own sockets past it, so
+   `app.db.scratch_url` (tests, e2e, run-once, gates) refuses a `TEST_DATABASE_URL` that isn't
+   on loopback or that a `host`/`hostaddr`/`service` parameter or `PGHOSTADDR`/`PGSERVICE`
+   would redirect; pytest exits before any test. Every scratch
+   database (`<db>_<name>`) is listed in one place: the `app.db.scratch_url` docstring.
    The pre-commit budget (< 90 s) must hold. The test harness, `run-once` and the e2e
    startup refuse a database whose name equals the one in `DATABASE_URL`, so a rollback,
    `create_all` or `TRUNCATE` never runs on the real data. URLs are logged only masked

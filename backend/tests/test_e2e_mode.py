@@ -24,7 +24,7 @@ def test_test_routes_absent_in_dev_mode():
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(e2e, "DB_SUFFIX", "_e2e_unit_w")  # never a live Playwright worker's DB
+    monkeypatch.setattr(e2e, "DB_NAME", "e2e_unit_w")  # never a live Playwright worker's DB
     engines: dict[str, Engine] = {}
     monkeypatch.setattr(e2e, "_engines", engines)
     monkeypatch.setattr(e2e, "_clocks", {})
@@ -45,7 +45,7 @@ def client(monkeypatch: pytest.MonkeyPatch):
 def test_e2e_mode_never_binds_the_app_database(client: TestClient):
     """Code that opens SessionLocal itself (scheduler, seed) gets a scratch DB (ADR 0011 §8)."""
     bound = db.SessionLocal.kw["bind"].url.database
-    assert bound == db.scratch_url("_e2e_unit_w0").database
+    assert bound == db.scratch_url("e2e_unit_w0").database
     assert bound != make_url(settings.database_url).database
 
 

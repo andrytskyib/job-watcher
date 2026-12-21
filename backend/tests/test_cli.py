@@ -18,7 +18,7 @@ from app.sources_config import SourcesFile
 @pytest.fixture(autouse=True)
 def _own_runonce_db(monkeypatch: pytest.MonkeyPatch) -> None:
     """Never drop the DB of a concurrent `make run-once` or integration gate."""
-    monkeypatch.setattr(cli, "RUNONCE_SUFFIX", "_runonce_unit")
+    monkeypatch.setattr(cli, "RUNONCE_DB", "runonce_unit")
 
 
 @pytest.fixture

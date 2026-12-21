@@ -19,7 +19,7 @@ from app.scrapers.registry import all_scrapers
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 from app.text import safe_line
 
-RUNONCE_SUFFIX = "_runonce"  # run-once --fixtures DB; unit tests use their own
+RUNONCE_DB = "runonce"  # run-once --fixtures DB, see db.scratch_url; unit tests use their own
 
 
 @asynccontextmanager
@@ -42,7 +42,7 @@ def _session(fixtures: bool) -> Iterator[Session]:
         return
     # Throwaway DB, recreated empty every run (ADR 0011 §10): never the real data, never the
     # pytest database, and no migration needed.
-    url = scratch_url(RUNONCE_SUFFIX)
+    url = scratch_url(RUNONCE_DB)
     create_database(url, fresh=True)
     engine = make_engine(url)
     try:
