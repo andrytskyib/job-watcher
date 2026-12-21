@@ -1,6 +1,6 @@
 # 0002. SQLite first
 
-- Status: Accepted
+- Status: Superseded by [ADR 0011](0011-postgres.md) (2026-12-21); accepted 2026-12-12
 - Date: 2026-12-12
 
 ## Context

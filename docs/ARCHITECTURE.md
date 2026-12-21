@@ -13,7 +13,7 @@ See [FILTERS.md](FILTERS.md) and [ADR 0001](decisions/0001-unknown-means-keep.md
 | Layer | Tech |
 |---|---|
 | Frontend | Angular 22 (standalone components, signals), Angular Material, Vitest |
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Postgres 18 (psycopg 3), [ADR 0011](decisions/0011-postgres.md) |
 | Scheduling | asyncio task in the FastAPI lifespan, in-process |
 | Scraping | httpx, selectolax (HTML), feedparser (RSS) |
 | Tooling | uv, ruff, mypy, pytest |
@@ -26,7 +26,7 @@ flowchart LR
   SC --> N[Normalizer]
   N --> E[Enricher]
   E --> D[Dedupe]
-  D --> ST[(Store: SQLite)]
+  D --> ST[(Store: Postgres)]
   ST --> F[Filter engine]
   F --> ST
   ST --> API[FastAPI]
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 One run is `app/pipeline.py:run_once(db, sources, fetcher) -> RunSummary`, used by the
-scheduler, `make run-once` (fixtures + a throwaway in-memory DB, never `jobwatcher.db`) and
+scheduler, `make run-once` (fixtures; an empty throwaway database, never the real data) and
 the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision trace.
 
 ### Stages
@@ -79,35 +79,64 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   network; `rates` and `now` injected; the pipeline passes the stored `first_seen_at` (the age
   fallback when the source gives no usable date). The result is stored as a `FilterDecision`
   trace ([DATA_MODEL.md](DATA_MODEL.md)).
-- **Notifier** (`app/services/notifier.py`): last step of `run_once`. For each profile with
-  `notify = true` (active or not) it evaluates the run's new jobs and sends one plain-text
+- **Notifier** (`app/services/notifier.py`): last step of `run_once`. For each active user with
+  a Telegram chat id, for each of their profiles with `notify = true` (active or not)
+  ([ADR 0010](decisions/0010-multi-user.md) §9, #27; until then one global chat), it
+  evaluates the run's new jobs and sends one plain-text
   Telegram message listing those it shows, http(s) links only, cut with "+N more" at 4096
   chars; no message when none. Per profile, a job is listed once (the first same-key row it
   shows), and not at all when it already showed an earlier row with that `dedupe_key` seen
   within the repost window (the same job on another source, or a repost).
   Messages go 1 s apart; one failed message never stops the others. Off without
-  `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (one log line), in `APP_ENV=e2e` and for fixture
-  runs (`run-once --fixtures`: its throwaway DB makes every row new). A failure is logged by
-  type only, and the `httpx` loggers are kept at WARNING process-wide (scraper request lines
-  too): the request URL holds the token. A failure never fails the run.
+  `TELEGRAM_BOT_TOKEN` (one log line; `TELEGRAM_CHAT_ID` until #27), in `APP_ENV=e2e` and for
+  fixture runs (`run-once --fixtures`: its throwaway DB makes every row new). A failure is
+  logged by type only, and the `httpx` loggers are kept at WARNING process-wide (scraper
+  request lines too): the request URL holds the token. A failure never fails the run.
   `GET /api/profiles/telegram` tells the UI whether the bot is configured; the Profiles page
   shows a notice when it is not.
 - **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
-  makes it the one active profile, list items carry stats from the stored decisions;
+  makes it the one active profile (one per user from #24), list items carry stats from the
+  stored decisions;
   `POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
   `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run
   and `next_run_at` (null when the scheduler is not running or the source is off),
   `PATCH /api/sources/{name} {"enabled": bool}` the UI toggle).
   A run is awaited inside the request, and returns 409 while another run is going.
   The run POSTs and the toggle PATCH answer 403 to a foreign `Origin` (not in `cors_origins`,
-  not the app's own; no `Origin` is allowed), and API and scheduled runs share one
+  not the app's own). With sign-in (#23) this check covers every request whose method is not
+  GET/HEAD/OPTIONS, on every path, and a missing `Origin` is rejected too
+  (*Accounts and access*). API and scheduled runs share one
   process-wide `PoliteFetcher` (e2e mode: one per Playwright worker, see `app/e2e.py`).
   The UI toggle is applied in `run_once`, so the scheduler obeys it too.
 - **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard. In dev the Angular
   server proxies `/api`. With `FRONTEND_DIST` set (Docker, e2e) the backend serves the build at
   `/` (`main.mount_spa`: real files as is, other paths get `index.html`, `/api` and `/__*`
   excluded) and refuses to start if that folder has no `index.html`.
+
+## Accounts and access
+
+[ADR 0010](decisions/0010-multi-user.md); UI in `docs/UI_DESIGN.md` → *Multi-user*. Built in
+#23 (sign-in), #24 (per-user data), #25 (users and invites), #26 (admin-only sources and runs),
+#27 (per-user Telegram), #28 (HTTPS deploy).
+
+- **Shared**: sources, scrape runs, vacancies, the scheduler. **Per user**: status, notes,
+  `status_changed_at` (`user_vacancy_state`; no row = `new`), filter profiles (one active per
+  user), Telegram chat id.
+- **Auth**: email + password (stdlib scrypt), invite only, first admin from
+  `python -m app.cli create-admin EMAIL`. Server-side sessions in an `HttpOnly`,
+  `SameSite=Lax` cookie (`Secure` in prod), idle 7 days / absolute 30 days; role and
+  `is_active` read on every request.
+- **CSRF**: every request whose method is not GET/HEAD/OPTIONS, on every path (only
+  `/__test__/*` in e2e is exempt), needs an `Origin` on the allow-list; missing or `null` is
+  rejected. Bodies are JSON only.
+- **Authorization**: every `/api` route needs a session except login, logout, invite
+  lookup/accept and health. Admin only: source toggles, runs, `/api/admin/*` (403
+  `admin_required`). Per-user rows are always filtered by the session user; a foreign id is 404.
+- **Rate limits** (in process): login per (IP, email) and per IP, invite tokens per IP,
+  password change per user; 429 with `Retry-After`. Accounts are never locked.
+- **Exposure**: loopback only until #28 puts the app behind a TLS reverse proxy with exact
+  `Host`/`Origin` names.
 
 ## Config split: YAML vs DB
 
@@ -130,9 +159,10 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 `counts: {matches, filtered}`; each item carries `score` (null when hidden), `match_reasons`,
 `unverified`, `mismatch_reasons` (hard MISMATCH reasons) and `salary_usd_min/max` (a non-USD
 salary converted with the engine's rates, for display). Param names: `docs/UI_DESIGN.md`.
-`GET /api/vacancies/summary` gives the dashboard's global counts (no profile applied):
-`by_source`, `by_status` (every status) and `new_24h` (posted, else first seen, within 24 h of
-the app clock); the dashboard gets its Matches counts from the list endpoint.
+`GET /api/vacancies/summary` gives the dashboard's counts (no profile applied): `by_source`
+(global), `by_status` (every status; the caller's own from #24) and `new_24h` (posted, else
+first seen, within 24 h of the app clock); the dashboard gets its Matches counts from the list
+endpoint.
 
 ## Testing strategy
 

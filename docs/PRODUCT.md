@@ -1,8 +1,22 @@
 # Product
 
-Job Watcher is a personal, single-user app that collects job vacancies from configurable
-sources (DOU, Djinni, …) every 60 minutes, filters them on our side, and shows them in an
-Angular UI.
+Job Watcher is a small, invite-only app for a few people. It collects job vacancies from
+configurable sources (DOU, Djinni, …) every 60 minutes, filters them on our side, and shows them
+in an Angular UI. Everyone shares the sources and vacancies; each person keeps their own
+statuses, notes, pipeline, filter profiles and Telegram chat
+([ADR 0010](decisions/0010-multi-user.md); being built in #23–#28).
+
+## Roles
+
+- **admin**: everything a user can do, plus manages sources (enable/disable, run now), invites
+  people, resets passwords, changes roles and deactivates accounts. The first admin is created
+  from the CLI (`create-admin`).
+- **user**: signs in with email + password (from an invite link), sees all shared vacancies and
+  sources (read-only), and keeps their own statuses, notes, pipeline, filter profiles and
+  Telegram chat.
+
+There is no sign-up page and no "forgot password" email: the admin hands out invite and reset
+links.
 
 ## Core principle
 
@@ -27,12 +41,15 @@ Full semantics: [FILTERS.md](FILTERS.md). Rationale: [ADR 0001](decisions/0001-u
 
 ## Non-goals
 
-- Multi-user, accounts, auth.
+- Open sign-up, social login, password reset by email (no SMTP).
+- Per-user sources: sources are shared and managed by admins.
 - Scraping LinkedIn ([ADR 0003](decisions/0003-no-linkedin-scraping.md)).
 - Auto-applying to vacancies.
 - Mobile app.
 
 ## User stories
+
+"The user" is any signed-in person; their statuses, notes and profiles are their own.
 
 1. As the user, I see new vacancies from all enabled sources without opening each site.
 2. As the user, I set a filter profile (categories, must-have skills, work format, seniority,
@@ -43,15 +60,18 @@ Full semantics: [FILTERS.md](FILTERS.md). Rationale: [ADR 0001](decisions/0001-u
 5. As the user, I move a vacancy through `saved → applied → interview → rejected` on a kanban board.
 6. As the user, I hide a vacancy and never see it again in the default list.
 7. As the user, I add notes to a vacancy.
-8. As the user, I disable a source from the sources page without editing YAML.
+8. As an admin, I disable a source from the sources page without editing YAML.
 9. As the user, I see when a source last ran and why it failed.
 10. As the user, I search titles/descriptions (including Cyrillic) and sort by date or salary.
 11. As the user, I can ask "why is this vacancy hidden/shown?" and get the per-filter decision trace.
+12. As an admin, I invite someone by sending them a link, and I can reset their password or
+    deactivate them.
+13. As the user, I sign in with my email and password and change my password on my account page.
 
 ## Future features
 
 - **CV parser** that fills a `FilterProfile` automatically from an uploaded CV.
-- **Telegram notifications** per saved profile, batched per run (one message per run, not per vacancy).
+- **Telegram notifications** per user and saved profile, batched per run (one message per run, not per vacancy).
 - **Multiple saved profiles**, e.g. "Angular remote" and "Fullstack Kyiv hybrid".
 - **"Filtered out" view** listing dropped vacancies with their `MISMATCH` reasons.
 - **Repost detection**: same content under a new id keeps the original `first_seen_at`, when the

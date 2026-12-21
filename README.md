@@ -1,15 +1,18 @@
 # Job Watcher
 
-A personal, single-user job-vacancy monitor. About every 60 minutes (plus random jitter) it
-collects vacancies from a configurable list of sources (DOU, Djinni), keeps them in SQLite,
-and filters them on its own side. An Angular UI shows the results, with a filter form,
-statuses, a pipeline board and a dashboard.
+A small, invite-only job-vacancy monitor for a few people. About every 60 minutes (plus random
+jitter) it collects vacancies from a configurable list of sources (DOU, Djinni), keeps them in
+Postgres, and filters them on its own side. Sources and vacancies are shared; each user keeps
+their own statuses, notes and filter profiles
+([ADR 0010](docs/decisions/0010-multi-user.md); multi-user and Postgres land in #21–#28). An
+Angular UI shows the results, with a filter form, statuses, a pipeline board and a dashboard.
 
 Core rule: a vacancy is hidden only on an explicit mismatch. Missing data never hides one; it
 shows an `unverified: <field>` badge instead ([docs/FILTERS.md](docs/FILTERS.md),
 [ADR 0001](docs/decisions/0001-unknown-means-keep.md)).
 
-Stack: FastAPI, SQLAlchemy, Alembic and SQLite on the backend; Angular 22 with Material on
+Stack: FastAPI, SQLAlchemy, Alembic and Postgres
+([ADR 0011](docs/decisions/0011-postgres.md)) on the backend; Angular 22 with Material on
 the frontend. The scheduler is an asyncio task inside the backend process
 ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
@@ -27,9 +30,11 @@ docker compose logs -f app       # migrations, then uvicorn
 - On every start the container runs `alembic upgrade head`, then the scheduler. A source
   that never ran, or is overdue, is scraped 0 to 5 minutes (the jitter) after startup;
   otherwise at its last run + 60 min + jitter.
-- The database lives in the `data` volume (`/data/jobwatcher.db`). It survives
+- The database (a SQLite file until #21 moves it to Postgres) lives in the `data` volume
+  (`/data/jobwatcher.db`). It survives
   `docker compose restart`, `down`/`up` and image rebuilds. `docker compose down -v` deletes it.
-- The port is bound to `127.0.0.1` only, because the app has no login.
+- The port is bound to `127.0.0.1` only: no login until #23, and off loopback only behind the
+  HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
   Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev
   `.env` won't break the container. No secrets are baked into the image, but every key in
@@ -43,7 +48,7 @@ Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and N
 ```sh
 make install                      # uv sync, npm ci, git hooks, Playwright chromium
 cp backend/.env.example backend/.env
-make migrate                      # create / migrate backend/jobwatcher.db
+make migrate                      # create / migrate backend/jobwatcher.db (Postgres from #21)
 make seed                         # optional: ~20 fake vacancies
 make dev                          # backend :8000 (API docs: /docs) + frontend :4200
 ```
@@ -78,9 +83,9 @@ To run the pipeline once on saved fixtures (no network, throwaway DB): `make run
   `docker compose up -d --build` after editing it.
 - **Filter profiles**: in the UI (stored in the DB).
 
-The app has no login and its API can change data. Keep it on localhost. To reach it from
-elsewhere, use a VPN or a reverse proxy with authentication (and add that hostname to
-`ALLOWED_HOSTS`). Never publish the port on `0.0.0.0`.
+Until #23 the app has no login and its API can change data. Keep it on localhost. From #28,
+reach it from elsewhere only through the TLS reverse proxy of ADR 0010 §8 (`docs/DEPLOY.md`);
+until then, a VPN. Never publish the port on `0.0.0.0`.
 
 ## Sources and politeness
 

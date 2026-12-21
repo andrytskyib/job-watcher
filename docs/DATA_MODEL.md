@@ -1,8 +1,13 @@
 # Data model
 
-SQLAlchemy 2 models in `backend/app/models.py`; migrations via Alembic. All datetimes are
-naive UTC ([ADR 0002](decisions/0002-sqlite-first.md)). Enums are stored as strings
-(`native_enum=False`).
+SQLAlchemy 2 models in `backend/app/models.py`; migrations via Alembic; Postgres
+([ADR 0011](decisions/0011-postgres.md), #21). All datetimes are naive UTC (`timestamp without
+time zone`, connections in UTC). Enums are stored as strings (`native_enum=False`). JSON columns
+are JSONB; never rely on their key order.
+
+Multi-user ([ADR 0010](decisions/0010-multi-user.md)): `sources`, `scrape_runs` and `vacancies`
+are shared; `user_vacancy_state` and `filter_profiles` are per user. Tables marked *(#N)* land in
+that ticket; until then the columns they replace stay where they are.
 
 ## Tables
 
@@ -40,12 +45,65 @@ Unique on `(source, external_id)`.
 | closed_at | datetime \| null | set after missing from 2+ runs |
 | missed_runs | int | consecutive runs it was missing from; default 0 |
 | reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
-| status | `Status` enum | `new`/`saved`/`applied`/`interview`/`rejected`/`hidden`, indexed |
-| status_changed_at | datetime \| null | set when a PATCH changes `status`; null = never moved (rows before #17 too) |
-| notes | text | |
+| status, status_changed_at, notes | | per user since #24: move to `user_vacancy_state` and are dropped here |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |
 
 `work_format` and `english_level` are checked on write (`@validates`); null is always allowed.
+
+### `users` (#23)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | int PK | |
+| email | str(320), unique | trimmed, lower case (`CHECK (email = lower(email))`) |
+| password_hash | str(255) | `scrypt$N$r$p$salt$key` (ADR 0010 §2) |
+| role | `admin` \| `user` | |
+| is_active | bool | false = deactivated: no sign-in, sessions dropped, no Telegram |
+| created_at | datetime | |
+| last_login_at | datetime \| null | |
+| telegram_chat_id | bigint \| null | created in #23, used from #27; null = no messages |
+
+### `sessions` (#23)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(64) PK | SHA-256 hex of the cookie token (the token is never stored) |
+| user_id | FK → users, indexed | cascade on delete |
+| created_at | datetime | |
+| expires_at | datetime | absolute: `created_at` + 30 days |
+| last_seen_at | datetime | idle expiry: 7 days; bumped at most hourly |
+| user_agent | str(300) \| null | |
+
+### `invites` (#25)
+
+Invite and password-reset links. Partial unique index on `email WHERE used_at IS NULL`: at most
+one outstanding token per email.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | int PK | |
+| token_hash | char(64), unique | SHA-256 hex of the 256-bit token |
+| kind | `invite` \| `reset` | |
+| email | str(320) | lower case |
+| role | `admin` \| `user` \| null | invites only |
+| user_id | FK → users \| null | resets only; cascade on delete |
+| created_by | FK → users \| null | `SET NULL` on delete |
+| created_at, expires_at | datetime | 7 days |
+| used_at | datetime \| null | single use |
+
+### `user_vacancy_state` (#24)
+
+PK `(user_id, vacancy_id)`, both FKs cascade on delete; index `(user_id, status)`. **No row = `new`
+with no notes** for that user (reads `LEFT JOIN` + `coalesce(status, 'new')`). Existing
+statuses and notes move to the first admin (ADR 0010 §10).
+
+| Column | Type | Notes |
+|---|---|---|
+| user_id | FK → users | |
+| vacancy_id | FK → vacancies | |
+| status | `Status` enum | `new`/`saved`/`applied`/`interview`/`rejected`/`hidden` |
+| status_changed_at | datetime \| null | set when a PATCH changes `status`; null = never moved (rows before #17 too) |
+| notes | text | default `""` |
 
 ### `sources` (`Source`)
 
@@ -76,6 +134,7 @@ Named `FilterProfileRow` so it doesn't clash with the pydantic `FilterProfile`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
+| user_id | FK → users | #24; not null, cascade on delete. Existing profiles go to the first admin |
 | name | str(100) | e.g. "Angular remote" |
 | profile | JSON | `FilterProfile` from `app/filters/profile.py` |
 | notify | bool | Telegram notifications for this profile |
@@ -86,8 +145,10 @@ Migration `70bda7258306` copied every `saved_filters` row here (inactive), mappe
 `show_duplicates` have no `FilterProfile` field and were dropped. `a7c3e1f05b2d` then dropped
 `saved_filters` (#16); its downgrade recreates the table empty.
 
-Served by `/api/profiles`. At most one row has `is_active`: `PATCH {"is_active": true}` clears
-it on every other row. `name`/`notify` are copied into the `profile` JSON on every write.
+Served by `/api/profiles`, scoped to the session user (a foreign id is 404). At most one row
+**per user** has `is_active` (since #24 also a partial unique index on `user_id WHERE
+is_active`): `PATCH {"is_active": true}` clears it on the user's other rows. `name`/`notify`
+are copied into the `profile` JSON on every write.
 
 ### `filter_decisions` (`FilterDecision`)
 
