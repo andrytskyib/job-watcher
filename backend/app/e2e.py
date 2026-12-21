@@ -22,8 +22,8 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
+from psycopg import sql
 from pydantic import BaseModel, Field
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -124,10 +124,11 @@ def _engine() -> Engine:
 
 
 def _truncate(engine: Engine) -> None:
-    quote = engine.dialect.identifier_preparer.quote
-    tables = ", ".join(quote(t.name) for t in Base.metadata.sorted_tables)  # our models only
-    with engine.begin() as c:
-        c.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    tables = sql.SQL(", ").join(sql.Identifier(t.name) for t in Base.metadata.sorted_tables)
+    with engine.begin() as c:  # psycopg runs it inside this transaction
+        c.connection.driver_connection.execute(  # type: ignore[union-attr]
+            sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(tables)
+        )
 
 
 def _db() -> Iterator[Session]:
