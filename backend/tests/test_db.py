@@ -1,10 +1,15 @@
 """Scratch databases (tests, e2e workers, run-once) never reach the app's data (ADR 0011 §8)."""
 
+from typing import Any
+
+import psycopg
 import pytest
+from psycopg import sql
 from sqlalchemy import make_url
 
+from app import db
 from app.config import settings
-from app.db import is_local, scratch_url
+from app.db import create_database, is_local, scratch_url
 
 
 def test_scratch_url_appends_the_name_to_the_test_database() -> None:
@@ -58,3 +63,50 @@ def test_libpq_env_redirects_are_refused(var: str, monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv(var, "x")
     with pytest.raises(RuntimeError, match="must point at Postgres on this machine"):
         scratch_url()
+
+
+def test_fresh_create_drops_a_database_its_role_still_has_open() -> None:
+    url = scratch_url("drop_unit")
+    create_database(url)
+    with psycopg.connect(
+        url.set(drivername="postgresql").render_as_string(hide_password=False)
+    ) as held:
+        create_database(url, fresh=True)  # ends `held`, then drops without WITH (FORCE)
+        assert _dead(held)
+
+
+def _dead(c: psycopg.Connection[Any]) -> bool:
+    try:
+        c.execute("SELECT 1")
+    except psycopg.OperationalError:
+        return True
+    return False
+
+
+class _Busy:
+    """Stands in for the maintenance connection: DROP keeps finding the database in use."""
+
+    def __init__(self, busy_drops: int) -> None:
+        self.busy_drops, self.drops = busy_drops, 0
+
+    def execute(self, query: object, params: object = None) -> None:
+        if isinstance(query, sql.Composed):
+            self.drops += 1
+            if self.drops <= self.busy_drops:
+                raise psycopg.errors.ObjectInUse("in use")
+
+
+@pytest.mark.parametrize("busy_drops", [1, 2])
+def test_drop_retries_while_the_database_is_busy(
+    busy_drops: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    c = _Busy(busy_drops)
+    db._drop(c, "x", sql.Identifier("x"))  # type: ignore[arg-type]
+    assert c.drops == busy_drops + 1
+
+
+def test_drop_gives_up_after_three_busy_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    with pytest.raises(psycopg.errors.ObjectInUse):
+        db._drop(_Busy(3), "x", sql.Identifier("x"))  # type: ignore[arg-type]

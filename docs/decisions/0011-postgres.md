@@ -27,7 +27,10 @@
    Tests, e2e and `run-once` use a separate role with `CREATEDB` (`TEST_DATABASE_URL`). The
    init script (run by the superuser, used for nothing else) creates both and runs `REVOKE
    CONNECT ON DATABASE <app db> FROM PUBLIC` plus `GRANT CONNECT` to the app role only, so the
-   test role can't even connect to the real data. `make dev` starts the
+   test role can't even connect to the real data. It gets no predefined signal roles either:
+   scratch databases are dropped without `WITH (FORCE)` (which, from PG 18, needs the
+   cluster-wide `pg_signal_autovacuum_worker`), after ending only the test role's own sessions.
+   `make dev` starts the
    `db` service first (`make db-up` / `make db-down`).
 4. **Locale: builtin `C.UTF-8`** (`POSTGRES_INITDB_ARGS=--locale-provider=builtin
    --locale=C.UTF-8`, and the same for every database the tests create). `lower()` and
