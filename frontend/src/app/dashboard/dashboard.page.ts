@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { STATUSES, ScrapeRun } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { StatePanel } from '../shared/state-panel';
 import { duration } from '../sources/sources.page';
 import { toParams } from '../vacancies/profile-params';
@@ -58,7 +59,11 @@ export function started(iso: string, now = new Date()): string {
         <app-state-panel
           icon="rocket_launch"
           text="Nothing collected yet."
-          detail="Enable a source and run it once to fill the dashboard."
+          [detail]="
+            admin()
+              ? 'Enable a source and run it once to fill the dashboard.'
+              : 'The dashboard fills after the next scheduled run.'
+          "
         >
           <a class="btn" routerLink="/sources">Go to sources</a>
         </app-state-panel>
@@ -279,6 +284,7 @@ export function started(iso: string, now = new Date()): string {
 })
 export class DashboardPage {
   protected readonly store = inject(DashboardStore);
+  protected readonly admin = inject(AuthStore).isAdmin;
   protected readonly statuses = STATUSES;
   protected readonly ago = ago;
   protected readonly started = started;

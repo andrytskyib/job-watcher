@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 
-from app.auth import current_user
+from app.auth import current_user, require_admin
 from app.db import DB
 from app.models import ScrapeRun, Source
 from app.pipeline import RunSummary, switched_off
@@ -20,6 +20,7 @@ from app.services.scheduler import RunInProgress, next_run_at, run_sources, shar
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 
 router = APIRouter(prefix="/api", tags=["runs"], dependencies=[Depends(current_user)])
+ADMIN = [Depends(require_admin)]  # sources are shared: everyone reads, admins change and run
 
 
 def get_fetcher() -> Fetcher:
@@ -42,15 +43,12 @@ async def _run(db: DB, cfg: SourcesFile, fetcher: Fetcher, only: set[str] | None
     )
 
 
-@router.post("/runs", response_model=RunSummaryOut)
+@router.post("/runs", response_model=RunSummaryOut, dependencies=ADMIN)
 async def run_all(db: DB, fetcher: FetcherDep) -> RunSummaryOut:
     return await _run(db, load_sources(), fetcher, None)
 
 
-@router.post(
-    "/sources/{name}/run",
-    response_model=RunSummaryOut,
-)
+@router.post("/sources/{name}/run", response_model=RunSummaryOut, dependencies=ADMIN)
 async def run_source(name: str, db: DB, fetcher: FetcherDep) -> RunSummaryOut:
     cfg = load_sources()
     src = next((s for s in cfg.sources if s.name == name), None)
@@ -105,10 +103,7 @@ def list_sources(db: DB) -> list[SourceStatusOut]:
     return [_status(s, state.get(s.name)) for s in load_sources().sources]
 
 
-@router.patch(
-    "/sources/{name}",
-    response_model=SourceStatusOut,
-)
+@router.patch("/sources/{name}", response_model=SourceStatusOut, dependencies=ADMIN)
 def update_source(name: str, patch: SourcePatch, db: DB) -> SourceStatusOut:
     src = next((s for s in load_sources().sources if s.name == name), None)
     if src is None:

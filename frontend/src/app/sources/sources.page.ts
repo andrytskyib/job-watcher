@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ScrapeRun } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { StatePanel } from '../shared/state-panel';
 import { utc } from '../vacancies/vacancy-card';
 import { SourceRow, SourcesStore } from './sources.store';
@@ -44,19 +45,25 @@ export function when(s: SourceRow, now = new Date()): string {
     <main class="main">
       <div class="page-h">
         <h1>Sources</h1>
-        <button
-          class="btn"
-          type="button"
-          [disabled]="store.busy() || !store.sources.hasValue()"
-          (click)="store.runAll()"
-        >
-          <mat-icon aria-hidden="true">play_arrow</mat-icon>Run all enabled
-        </button>
+        @if (admin()) {
+          <button
+            class="btn"
+            type="button"
+            [disabled]="store.busy() || !store.sources.hasValue()"
+            (click)="store.runAll()"
+          >
+            <mat-icon aria-hidden="true">play_arrow</mat-icon>Run all enabled
+          </button>
+        }
       </div>
 
       <p class="muted intro">
-        Declared in <code>config/sources.yaml</code> and run on a schedule with random jitter.
-        Toggling here does not edit the YAML.
+        @if (admin()) {
+          Declared in <code>config/sources.yaml</code> and run on a schedule with random jitter.
+          Toggling here does not edit the YAML.
+        } @else {
+          Shared by every user and managed by your admin. They run on a schedule with random jitter.
+        }
       </p>
 
       @if (store.sources.isLoading() || store.busy()) {
@@ -91,8 +98,12 @@ export function when(s: SourceRow, now = new Date()): string {
         @if (!store.rows().length) {
           <app-state-panel
             icon="dns"
-            text="No sources configured."
-            detail="Add one to config/sources.yaml (or run /add-source) and restart the backend."
+            [text]="admin() ? 'No sources configured.' : 'No sources yet.'"
+            [detail]="
+              admin()
+                ? 'Add one to config/sources.yaml (or run /add-source) and restart the backend.'
+                : 'Your admin adds them.'
+            "
           />
         } @else {
           <span class="sr" id="yaml-off">Disabled in sources.yaml</span>
@@ -104,7 +115,9 @@ export function when(s: SourceRow, now = new Date()): string {
                   <th scope="col" style="width: 38%">Last run</th>
                   <th scope="col" style="width: 14%">Found / new</th>
                   <th scope="col" style="width: 12%">Enabled</th>
-                  <th scope="col" style="width: 12%">Action</th>
+                  @if (admin()) {
+                    <th scope="col" style="width: 12%">Action</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -139,30 +152,36 @@ export function when(s: SourceRow, now = new Date()): string {
                       }
                     </td>
                     <td>
-                      <input
-                        class="sw"
-                        type="checkbox"
-                        role="switch"
-                        [checked]="s.enabled"
-                        [disabled]="!s.enabled_in_config"
-                        [attr.aria-disabled]="s.saving || null"
-                        (click)="s.saving ? $event.preventDefault() : null"
-                        [attr.aria-label]="'Enable ' + s.name"
-                        [attr.aria-describedby]="s.enabled_in_config ? null : 'yaml-off'"
-                        (change)="store.setEnabled(s, $any($event.target).checked)"
-                      />
+                      @if (admin()) {
+                        <input
+                          class="sw"
+                          type="checkbox"
+                          role="switch"
+                          [checked]="s.enabled"
+                          [disabled]="!s.enabled_in_config"
+                          [attr.aria-disabled]="s.saving || null"
+                          (click)="s.saving ? $event.preventDefault() : null"
+                          [attr.aria-label]="'Enable ' + s.name"
+                          [attr.aria-describedby]="s.enabled_in_config ? null : 'yaml-off'"
+                          (change)="store.setEnabled(s, $any($event.target).checked)"
+                        />
+                      } @else {
+                        {{ s.enabled ? 'Yes' : 'No' }}
+                      }
                     </td>
-                    <td>
-                      <button
-                        class="btn-o"
-                        type="button"
-                        [disabled]="!s.enabled || store.busy()"
-                        [attr.aria-label]="'Run now ' + s.name"
-                        (click)="store.runNow(s)"
-                      >
-                        Run now
-                      </button>
-                    </td>
+                    @if (admin()) {
+                      <td>
+                        <button
+                          class="btn-o"
+                          type="button"
+                          [disabled]="!s.enabled || store.busy()"
+                          [attr.aria-label]="'Run now ' + s.name"
+                          (click)="store.runNow(s)"
+                        >
+                          Run now
+                        </button>
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -225,6 +244,7 @@ export function when(s: SourceRow, now = new Date()): string {
 })
 export class SourcesPage {
   protected readonly store = inject(SourcesStore);
+  protected readonly admin = inject(AuthStore).isAdmin;
   protected readonly chip = chip;
   protected readonly when = when;
 }

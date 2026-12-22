@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService, RunSummary, ScrapeRun, SourceStatus } from '../api.service';
+import { isAdminRequired } from '../auth/auth.interceptor';
 
 export interface SourceRow extends SourceStatus {
   /** Newest run of this source, if the history has one. */
@@ -66,8 +67,9 @@ export class SourcesStore {
     try {
       await firstValueFrom(this.api.setSourceEnabled(s.name, enabled));
       this.snack.open(`${s.name} ${enabled ? 'enabled' : 'disabled'}`, 'OK', { duration: 3000 });
-    } catch {
+    } catch (e) {
       set(!enabled);
+      if (isAdminRequired(e)) return;
       this.snack.open(`Could not save the toggle of ${s.name}`, 'OK', { duration: 5000 });
     } finally {
       this.saving.update((n) => new Set([...n].filter((x) => x !== s.name)));
@@ -88,6 +90,7 @@ export class SourcesStore {
         { duration: 5000 },
       );
     } catch (e) {
+      if (isAdminRequired(e)) return;
       // 409: busy, or the source was switched off meanwhile; the server's detail says which.
       const detail = e instanceof HttpErrorResponse && e.status === 409 && e.error?.detail;
       this.snack.open(typeof detail === 'string' ? detail : 'The run failed', 'OK', {

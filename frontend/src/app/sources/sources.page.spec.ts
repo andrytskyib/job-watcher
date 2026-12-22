@@ -1,9 +1,11 @@
 import { formatDate } from '@angular/common';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ScrapeRun, SourceStatus } from '../api.service';
+import { authInterceptor } from '../auth/auth.interceptor';
+import { AuthStore } from '../auth/auth.store';
 import { utc } from '../vacancies/vacancy-card';
 import { SourceRow } from './sources.store';
 import { SourcesPage, duration, when } from './sources.page';
@@ -36,11 +38,15 @@ const summary = (errors: Record<string, string> = {}) => ({
 });
 
 describe('SourcesPage', () => {
-  async function render() {
+  async function render(role: 'admin' | 'user' = 'admin') {
     TestBed.configureTestingModule({
       imports: [SourcesPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
+    TestBed.inject(AuthStore).me.set({ id: 1, email: 'ann@x.io', role });
     const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     const fixture = TestBed.createComponent(SourcesPage);
     const http = TestBed.inject(HttpTestingController);
@@ -72,6 +78,45 @@ describe('SourcesPage', () => {
     const toggle = (name: string) => row(name).querySelector<HTMLInputElement>('[role="switch"]')!;
     return { http, el, settle, load, row, button, runAll, toggle, snack };
   }
+
+  it('a normal user sees the health but no controls', async () => {
+    const { el, load, row } = await render('user');
+    await load([src('ok', { last_status: 'ok' }), src('off', { enabled: false })], [run('ok')]);
+    expect(el.querySelectorAll('button, input')).toHaveLength(0);
+    const cells = (name: string) =>
+      [...row(name).querySelectorAll('td')].map((c) => c.textContent!.trim());
+    expect(cells('ok').slice(1)).toEqual(['12 / 2', 'Yes']);
+    expect(cells('off').slice(1)).toEqual(['—', 'No']);
+    expect(row('ok').textContent).toContain('success');
+    expect(el.textContent).toContain('managed by your admin');
+    expect(el.textContent).not.toContain('Action');
+  });
+
+  it('demoted while the page is open: says so and drops the controls', async () => {
+    const { el, http, load, button, toggle, snack } = await render();
+    await load([src('ok')]);
+    const refuse = async (url: string) => {
+      http
+        .expectOne((r) => r.url === url && r.method !== 'GET')
+        .flush({ detail: 'admin_required' }, { status: 403, statusText: 'x' });
+      await new Promise((r) => setTimeout(r)); // not settle: a refused run reloads the lists
+      expect(snack.mock.lastCall![0]).toBe('Admins only');
+    };
+    toggle('ok').click();
+    await refuse('/api/sources/ok');
+    button('ok', 'Run now').click();
+    await refuse('/api/sources/ok/run');
+    for (const r of http.match('/api/auth/me')) r.flush({ id: 1, email: 'ann@x.io', role: 'user' });
+    await load([src('ok')]);
+    expect(el.querySelectorAll('button, input')).toHaveLength(0);
+  });
+
+  it('a normal user with no sources is pointed to the admin', async () => {
+    const { el, load } = await render('user');
+    await load([]);
+    expect(el.textContent).toContain('No sources yet.');
+    expect(el.textContent).toContain('Your admin adds them.');
+  });
 
   it('shows last run, health warnings and locks yaml-disabled sources', async () => {
     const { el, load, row, button, toggle } = await render();

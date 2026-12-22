@@ -5,6 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { AccountUser, ApiService, InviteLink, PendingInvite, Role } from '../api.service';
+import { isAdminRequired } from '../auth/auth.interceptor';
 import { AuthStore } from '../auth/auth.store';
 
 const REASONS: Record<string, string> = {
@@ -78,7 +79,7 @@ export class UsersStore {
     } catch (e) {
       if (this.auth.isAdmin()) this.data.reload();
       const detail = e instanceof HttpErrorResponse ? e.error?.detail : null;
-      if (detail !== 'admin_required')
+      if (!isAdminRequired(e))
         this.snack.open(REASONS[detail] ?? 'Could not save. Try again.', 'OK', { duration: 5000 });
       return undefined;
     } finally {

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Profile, ScrapeRun, SourceStatus, Summary } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { DashboardPage, result, started } from './dashboard.page';
 
 const summary = (over: Partial<Summary> = {}): Summary => ({
@@ -136,6 +137,10 @@ describe('DashboardPage', () => {
     lists.forEach((r) => r.flush(page(0, 0)));
     await settle();
     expect(el.textContent).toContain('Nothing collected yet');
+    expect(el.textContent).toContain('fills after the next scheduled run'); // not an admin
+    TestBed.inject(AuthStore).me.set({ id: 1, email: 'ann@x.io', role: 'admin' });
+    await settle();
+    expect(el.textContent).toContain('Enable a source and run it once');
     expect(el.querySelector('a.btn')!.getAttribute('href')).toBe('/sources');
     expect(group('New in 24h')).toBeNull();
     expect(el.textContent).not.toContain('match your profile');

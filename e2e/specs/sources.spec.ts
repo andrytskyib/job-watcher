@@ -40,3 +40,13 @@ test.describe('sources', () => {
     await expect(sources.row('djinni-javascript')).not.toContainText('success');
   });
 });
+
+test('a normal user sees the sources but no controls', async ({ api, newContext }) => {
+  const context = await newContext();
+  await context.addCookies([await api.createUser({ email: 'ann@example.com' })]);
+  const page = await context.newPage();
+  await page.goto('/sources');
+  await expect(page.getByRole('row').filter({ hasText: 'dou-frontend' })).toContainText('Yes');
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+});

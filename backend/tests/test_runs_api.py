@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.runs import get_fetcher
 from app.fetchers import FixtureFetcher
 from app.main import app
-from app.models import ScrapeRun, Source
+from app.models import Role, ScrapeRun, Source
 from app.services import scheduler
 from app.sources_config import load_sources
 
@@ -30,6 +30,20 @@ def test_run_all(api, db: Session):
     assert body["errors"] == {}
     assert body.keys() == {"per_source", "errors"}  # nothing about anyone's profile
     assert len(db.scalars(select(ScrapeRun)).all()) == 2
+
+
+def test_a_user_reads_sources_but_cannot_change_or_run_them(api, make_user, sign_in, db: Session):
+    bob = sign_in(make_user("bob@x.io", Role.user))
+    for method, url in (
+        ("POST", "/api/runs"),
+        ("POST", "/api/sources/dou-frontend/run"),
+        ("PATCH", "/api/sources/dou-frontend"),
+    ):
+        r = bob.request(method, url, json={"enabled": False})
+        assert (r.status_code, r.json()["detail"]) == (403, "admin_required"), url
+    assert db.scalars(select(Source)).all() == [] == db.scalars(select(ScrapeRun)).all()
+    assert bob.get("/api/runs").json() == []
+    assert bob.get("/api/sources").json() == api.get("/api/sources").json()
 
 
 def test_run_one_source(api, db: Session):
