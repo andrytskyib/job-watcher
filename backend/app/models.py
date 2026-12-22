@@ -48,6 +48,11 @@ class Role(enum.StrEnum):
     user = "user"
 
 
+class InviteKind(enum.StrEnum):
+    invite = "invite"
+    reset = "reset"
+
+
 def _enum(e: type[enum.Enum]) -> Enum:
     return Enum(e, native_enum=False, length=20)
 
@@ -91,6 +96,30 @@ class UserSession(Base):
     expires_at: Mapped[datetime]  # absolute
     last_seen_at: Mapped[datetime]  # idle expiry counts from here
     user_agent: Mapped[str | None] = mapped_column(String(300))
+
+
+class Invite(Base):
+    """A single-use link: an invite (creates the account) or a reset (new password)."""
+
+    __tablename__ = "invites"
+    __table_args__ = (  # one outstanding link per email
+        Index(
+            "uq_invites_outstanding", "email", unique=True, postgresql_where=text("used_at IS NULL")
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), unique=True)  # SHA-256; token: never stored
+    kind: Mapped[InviteKind] = mapped_column(_enum(InviteKind))
+    email: Mapped[str] = mapped_column(String(320))
+    role: Mapped[Role | None] = mapped_column(_enum(Role))  # invites only
+    user_id: Mapped[int | None] = mapped_column(  # resets only
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
 
 
 class Vacancy(Base):

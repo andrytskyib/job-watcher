@@ -19,6 +19,7 @@ const NAV = [
   { path: '/profiles', label: 'Filter profiles', icon: 'tune' },
   { path: '/sources', label: 'Sources', icon: 'dns' },
 ];
+const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
 
 /**
  * The design's shell: a 240 px side nav that becomes a top bar of icon-over-label items at
@@ -42,7 +43,10 @@ const NAV = [
           <a class="brand" routerLink="/vacancies" aria-label="Job Watcher"
             ><mat-icon aria-hidden="true">work_history</mat-icon><span>Job Watcher</span></a
           >
-          @for (n of nav; track n.path) {
+          @for (n of nav(); track n.path) {
+            @if (n.path.startsWith('/admin')) {
+              <span class="lbl admin">Admin</span>
+            }
             <a
               class="navitem"
               [routerLink]="n.path"
@@ -142,6 +146,9 @@ const NAV = [
       text-decoration: none;
       font-weight: 500;
     }
+    .admin {
+      padding: 12px 16px 4px;
+    }
     .navitem:hover {
       background: var(--sc-high);
     }
@@ -230,6 +237,7 @@ const NAV = [
         align-items: center;
         gap: 0;
       }
+      .admin,
       .foot .lbl,
       .who {
         display: none;
@@ -241,9 +249,9 @@ const NAV = [
   `,
 })
 export class App {
-  protected readonly nav = NAV;
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthStore);
+  protected readonly nav = computed(() => (this.auth.isAdmin() ? [...NAV, ...ADMIN_NAV] : NAV));
   private readonly router = inject(Router);
   protected readonly url = toSignal(
     this.router.events.pipe(

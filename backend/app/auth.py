@@ -47,11 +47,11 @@ def sign_in(db: DB, user: User, request: Request, response: Response) -> None:
     now = utcnow()
     if old := request.cookies.get(cookie_name()):
         db.execute(delete(UserSession).where(UserSession.id == digest(old)))
-    db.execute(  # opportunistic purge of everyone's expired rows
-        delete(UserSession).where(
-            or_(UserSession.expires_at <= now, UserSession.last_seen_at <= now - IDLE)
-        )
-    )
+    # Opportunistic purge of everyone's expired rows; skips locked ones, so two sign-ins that hold
+    # their own rows never wait for each other (deadlock).
+    expired = or_(UserSession.expires_at <= now, UserSession.last_seen_at <= now - IDLE)
+    free = select(UserSession.id).where(expired).with_for_update(skip_locked=True)
+    db.execute(delete(UserSession).where(UserSession.id.in_(free)))
     token = new_session(db, user, request.headers.get("user-agent"))
     db.commit()
     response.set_cookie(

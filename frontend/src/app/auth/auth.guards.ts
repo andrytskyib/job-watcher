@@ -20,3 +20,14 @@ export const signedOutGuard: CanActivateFn = async (route, state) => {
   if (auth.failed(state.url)) return false;
   return !auth.me() || router.parseUrl(safeNext(route.queryParamMap.get('next')));
 };
+
+/** /invite works signed in or not, but the shell shows no page before /me has answered. */
+export const readyGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthStore);
+  await auth.ready();
+  return !auth.failed(state.url);
+};
+
+/** Under authGuard. The API enforces it too: 403 `admin_required`. */
+export const adminGuard: CanActivateFn = () =>
+  inject(AuthStore).isAdmin() || inject(Router).parseUrl('/vacancies');

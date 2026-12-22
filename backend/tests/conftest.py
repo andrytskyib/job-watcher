@@ -70,11 +70,10 @@ def _engine() -> Iterator[Engine]:
     """One test database per session (ADR 0011 §8), schema rebuilt so it matches the models."""
     url = scratch_url()
     try:
-        create_database(url)
+        create_database(url, fresh=True)  # not drop_all: it misses tables of other branches
     except psycopg.OperationalError as e:
         pytest.exit(f"no Postgres at {url.render_as_string()}: run `make db-up` ({e})", 1)
     engine = make_engine(url)
-    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()

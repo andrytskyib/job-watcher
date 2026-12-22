@@ -1,5 +1,8 @@
 """App-wide request checks: CSRF by strict Origin (ADR 0010 §4) and security headers (§8)."""
 
+import logging
+import re
+
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -13,6 +16,18 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+
+
+_INVITE = re.compile(r"^(/+invite/).*", re.I | re.S)
+
+
+def redact_invites(record: logging.LogRecord) -> bool:
+    """A filter for uvicorn's access log: /invite/<token> is a page URL that holds a secret."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(
+            _INVITE.sub(r"\1[redacted]", a) if isinstance(a, str) else a for a in record.args
+        )
+    return True
 
 
 def _refusal(scope: Scope) -> JSONResponse | None:

@@ -53,6 +53,8 @@ def sessions(db: Session) -> int:
 PUBLIC = {
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/logout"),
+    ("POST", "/api/invites/lookup"),
+    ("POST", "/api/invites/accept"),
     ("GET", "/api/health"),
 }
 

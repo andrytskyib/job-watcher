@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, signedOutGuard } from './auth/auth.guards';
+import { adminGuard, authGuard, readyGuard, signedOutGuard } from './auth/auth.guards';
 
 export const routes: Routes = [
   {
@@ -7,6 +7,12 @@ export const routes: Routes = [
     title: 'Sign in',
     canActivate: [signedOutGuard],
     loadComponent: () => import('./auth/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'invite/:token',
+    title: 'Your link',
+    canActivate: [readyGuard],
+    loadComponent: () => import('./invite/invite.page').then((m) => m.InvitePage),
   },
   {
     // Everything else needs a session.
@@ -49,6 +55,12 @@ export const routes: Routes = [
         path: 'account',
         title: 'Account',
         loadComponent: () => import('./account/account.page').then((m) => m.AccountPage),
+      },
+      {
+        path: 'admin/users',
+        title: 'Users',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./users/users.page').then((m) => m.UsersPage),
       },
       { path: '**', redirectTo: 'vacancies' },
     ],

@@ -18,7 +18,7 @@ from app.filters.profile import (
     TimezonePrefs,
     WorkFormatPrefs,
 )
-from app.models import Role, Status, check_scraper_name
+from app.models import InviteKind, Role, Status, check_scraper_name
 from app.services.passwords import MAX_LENGTH, MIN_LENGTH
 
 Text = Annotated[str, StringConstraints(max_length=200)]
@@ -60,6 +60,60 @@ class MeOut(BaseModel):
     id: int
     email: str
     role: Role
+
+
+class TokenIn(BaseModel):
+    token: Annotated[str, StringConstraints(max_length=200)]
+
+
+class AcceptIn(TokenIn):
+    password: NewPassword
+
+
+class InviteInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    email: str
+    kind: InviteKind
+    role: Role | None  # invites only
+
+
+class InviteIn(BaseModel):
+    email: Email
+    role: Role = Role.user
+
+
+class LinkOut(BaseModel):
+    email: str
+    kind: InviteKind
+    token: str = Field(description="Shown once: the link is /invite/<token>")
+    expires_at: datetime
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: str
+    role: Role
+    is_active: bool
+    last_login_at: datetime | None  # null = never
+
+
+class InviteOut(BaseModel):
+    id: int
+    email: str
+    role: Role
+    expires_at: datetime
+    expired: bool
+
+
+class UsersOut(BaseModel):
+    users: list[UserOut]
+    invites: list[InviteOut] = Field(description="Not accepted yet, expired ones included")
+
+
+class UserPatch(BaseModel):
+    role: Role | None = None
+    is_active: StrictBool | None = None
 
 
 class ProfileQuery(BaseModel):

@@ -10,6 +10,12 @@ async function seriousViolations(page: Page) {
   // takes ligature names for visible text.
   await expect(page.locator('h1').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  // A dialog that is still fading in has too little contrast. Progress bars never finish.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -80,6 +86,33 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
       await page.getByRole('button', { name: /^Account:/ }).click();
       await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
+    test(`users page and its dialogs have no serious violations (${theme}) @a11y`, async ({
+      api,
+      page,
+    }) => {
+      await setTheme(page, theme);
+      await api.createUser({ email: 'ann@example.com' });
+      await page.goto('/admin/users');
+      await expect(page.getByLabel('Role for ann@example.com')).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Invite user' }).click();
+      await page.getByRole('dialog').getByLabel('Email').fill('ann@example.com');
+      await page.getByRole('button', { name: 'Create invite link' }).click();
+      await expect(page.getByRole('alert')).toContainText('already has an active account');
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.getByRole('dialog').getByLabel('Email').fill('bob@example.com');
+      await page.getByRole('button', { name: 'Create invite link' }).click();
+      await expect(page.getByLabel('Link', { exact: true })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      const link = await page.getByLabel('Link', { exact: true }).inputValue();
+      await page.goto(link);
+      await expect(page.getByRole('heading', { name: 'Set up your account' })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.goto('/invite/unknown');
+      await expect(page.getByRole('heading', { name: "This link doesn't work" })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
     });
 

@@ -121,9 +121,8 @@ def _engine() -> Engine:
     with _engines_lock:
         if w not in _engines:
             url = scratch_url(f"{DB_NAME}{w}")
-            create_database(url)
+            create_database(url, fresh=True)
             engine = make_engine(url)
-            Base.metadata.drop_all(engine)
             Base.metadata.create_all(engine)
             _engines[w] = engine
         return _engines[w]

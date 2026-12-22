@@ -218,6 +218,14 @@ any, lists exact origins with credentials, never `*`.
   concurrent invites or renewals for one email: the loser hits the partial unique index and
   gets 409, never a 500.
 - Deactivate, password change and accept delete the user's outstanding tokens.
+- Demoting or deactivating an admin also deletes every unused link they created (decided by the
+  user, 2026-12-22): an invite could still make an admin, a reset link take over another
+  account. For the same reason so does a password change or a reset of the admin's own
+  password (#25 security review): whoever knew the old one may have planted links. Every admin
+  change to accounts and links first locks the active admin rows and checks that the caller is
+  still one and still signed in, so a request that was waiting can't leave a link behind.
+- `POST /api/admin/users/{id}/reset` refuses the caller's own id (409 `own_account`): it would
+  skip the current-password check and its rate limit.
 - **Rate limits** (in process, fixed windows of 15 minutes, `Retry-After` = seconds to the
   window's end). An attempt is counted **before** the hash runs, so a burst of parallel
   requests can't slip past the limit; emails are keyed trimmed and lower case, IPv6 clients

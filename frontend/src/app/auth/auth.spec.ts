@@ -7,7 +7,7 @@ import { Router, provideRouter, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, Me } from '../api.service';
-import { authGuard, signedOutGuard } from './auth.guards';
+import { adminGuard, authGuard, readyGuard, signedOutGuard } from './auth.guards';
 import { authInterceptor } from './auth.interceptor';
 import { AuthStore } from './auth.store';
 import { LoginPage } from './login.page';
@@ -23,7 +23,7 @@ const tick = () => new Promise((r) => setTimeout(r));
 const page = (path: string, title: string) => ({ path, title, component: Blank });
 const ROUTES = [
   { path: 'login', title: 'Sign in', canActivate: [signedOutGuard], component: LoginPage },
-  page('invite/:token', 'Invite'),
+  { ...page('invite/:token', 'Invite'), canActivate: [readyGuard] },
   {
     path: '',
     canActivate: [authGuard],
@@ -31,7 +31,7 @@ const ROUTES = [
       page('vacancies', 'Vacancies'),
       page('vacancies/:id', 'Vacancy'),
       page('pipeline', 'Pipeline'),
-      page('admin/users', 'Users'),
+      { ...page('admin/users', 'Users'), canActivate: [adminGuard] },
     ],
   },
 ];
@@ -123,7 +123,20 @@ describe('guards', () => {
     expect(router.url).toBe('/');
   });
 
-  it.each(['/vacancies?q=a', '/login?next=%2Fpipeline'])(
+  it('an invite link opens signed in or not, once /me has answered', async () => {
+    const { router, auth } = await setup('/invite/t0k', 401);
+    expect([router.url, auth.state()]).toEqual(['/invite/t0k', 'ready']);
+  });
+
+  it('admin pages send a normal user to /vacancies', async () => {
+    const { router, auth } = await setup('/admin/users', ANN);
+    expect(router.url).toBe('/vacancies');
+    auth.me.set({ ...ANN, role: 'admin' });
+    await router.navigateByUrl('/admin/users');
+    expect(router.url).toBe('/admin/users');
+  });
+
+  it.each(['/vacancies?q=a', '/invite/t0k', '/login?next=%2Fpipeline'])(
     'Retry after a failing /me opens %s',
     async (url) => {
       const { router, auth, answer } = await setup(url, 500);

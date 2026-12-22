@@ -20,6 +20,10 @@ export type ScrapeRun = Schemas['ScrapeRunOut'];
 export type RunSummary = Schemas['RunSummaryOut'];
 export type Summary = Schemas['Summary'];
 export type Me = Schemas['MeOut'];
+export type Role = Schemas['Role'];
+export type AccountUser = Schemas['UserOut'];
+export type PendingInvite = Schemas['InviteOut'];
+export type InviteLink = Schemas['LinkOut'];
 
 type ListParams = NonNullable<
   operations['list_vacancies_api_vacancies_get']['parameters']['query']
@@ -65,6 +69,38 @@ export class ApiService {
 
   changePassword(current_password: string, new_password: string): Observable<void> {
     return this.http.post<void>('/api/auth/password', { current_password, new_password });
+  }
+
+  lookupInvite(token: string): Observable<Schemas['InviteInfo']> {
+    return this.http.post<Schemas['InviteInfo']>('/api/invites/lookup', { token });
+  }
+
+  acceptInvite(token: string, password: string): Observable<void> {
+    return this.http.post<void>('/api/invites/accept', { token, password });
+  }
+
+  listUsers(): Observable<Schemas['UsersOut']> {
+    return this.http.get<Schemas['UsersOut']>('/api/admin/users');
+  }
+
+  updateUser(id: number, patch: { role?: Role; is_active?: boolean }): Observable<AccountUser> {
+    return this.http.patch<AccountUser>(`/api/admin/users/${id}`, patch);
+  }
+
+  resetUser(id: number): Observable<InviteLink> {
+    return this.http.post<InviteLink>(`/api/admin/users/${id}/reset`, null);
+  }
+
+  createInvite(email: string, role: Role): Observable<InviteLink> {
+    return this.http.post<InviteLink>('/api/admin/invites', { email, role });
+  }
+
+  renewInvite(id: number): Observable<InviteLink> {
+    return this.http.post<InviteLink>(`/api/admin/invites/${id}/renew`, null);
+  }
+
+  revokeInvite(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/invites/${id}`);
   }
 
   listVacancies(q: VacancyQuery): Observable<VacancyPage> {

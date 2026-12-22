@@ -52,7 +52,12 @@ import { PasswordFields } from '../shared/password-fields';
               }
             </div>
             <app-password-fields />
-            <p class="small muted">Your other sessions are signed out; this one stays.</p>
+            <p class="small muted">
+              Your other sessions are signed out; this one stays.
+              @if (auth.isAdmin()) {
+                Unused links you created for others stop working.
+              }
+            </p>
             <button class="btn" type="submit" [disabled]="busy()">Change password</button>
           </form>
         </section>

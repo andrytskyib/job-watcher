@@ -17,6 +17,9 @@ export interface PromptData {
   label?: string;
   text?: string;
   value?: string;
+  /** An `alertdialog`: confirms something that is hard to undo. */
+  alert?: boolean;
+  danger?: boolean;
 }
 
 /** A confirm dialog, optionally with one text field. Closes with the value (or true), else undefined. */
@@ -47,6 +50,7 @@ export interface PromptData {
       <button mat-button [mat-dialog-close]="undefined">Cancel</button>
       <button
         mat-flat-button
+        [class.danger]="data.danger"
         [disabled]="!!data.label && !value().trim()"
         [mat-dialog-close]="data.label ? value().trim() : true"
       >
@@ -57,6 +61,10 @@ export interface PromptData {
   styles: `
     .field {
       width: 100%;
+    }
+    .danger {
+      --mat-button-filled-container-color: var(--error-c);
+      --mat-button-filled-label-text-color: var(--on-error-c);
     }
   `,
 })
@@ -70,5 +78,6 @@ export function prompt<T extends string | true>(
   dialog: MatDialog,
   data: PromptData,
 ): Observable<T | undefined> {
-  return dialog.open(PromptDialog, { data, width: '400px' }).afterClosed();
+  const role = data.alert ? 'alertdialog' : 'dialog';
+  return dialog.open(PromptDialog, { data, role, width: '400px' }).afterClosed();
 }

@@ -323,6 +323,16 @@ a {
   color: var(--on-error-c);
 }
 
+/* dialog body (Material sets display: block) */
+.mat-mdc-dialog-content.dlg {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dlg .btn-tonal {
+  align-self: flex-start;
+}
+
 /* signed-out pages: sign in, invite */
 .auth {
   flex: 1;

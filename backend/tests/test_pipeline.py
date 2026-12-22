@@ -8,7 +8,8 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
+from sqlalchemy.dialects import postgresql
 
 from app import models
 from app.config import settings
@@ -367,6 +368,18 @@ def test_error_summary_is_short_and_has_no_urls():
     for junk in ("a-" * 100_000, "a." * 100_000):
         assert len(error_summary(ValueError(junk))) <= 500
     assert time.perf_counter() - t0 < 1  # uncapped, these took tens of seconds
+
+
+def test_active_profiles_are_locked_against_deletion(user, db):
+    """A delete by one user must wait for the commit, not fail everyone's decisions."""
+    seen: list[str] = []
+    event.listen(
+        db,
+        "do_orm_execute",
+        lambda s: seen.append(str(s.statement.compile(dialect=postgresql.dialect()))),
+    )
+    run(db)
+    assert any("FROM filter_profiles" in q and q.endswith("FOR KEY SHARE") for q in seen)
 
 
 def test_run_notifies_only_new_jobs(user, db, monkeypatch):

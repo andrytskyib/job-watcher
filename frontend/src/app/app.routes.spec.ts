@@ -1,6 +1,6 @@
 import { Route } from '@angular/router';
 import { routes } from './app.routes';
-import { authGuard } from './auth/auth.guards';
+import { adminGuard, authGuard } from './auth/auth.guards';
 
 describe('routes', () => {
   it('lazy-loads each page', async () => {
@@ -11,6 +11,7 @@ describe('routes', () => {
       );
     expect(pages.map((r) => r.path)).toEqual([
       'login',
+      'invite/:token',
       'dashboard',
       'vacancies',
       'vacancies/:id',
@@ -18,12 +19,21 @@ describe('routes', () => {
       'profiles',
       'sources',
       'account',
+      'admin/users',
     ]);
     for (const r of pages) expect(await r.loadComponent()).toBeTruthy();
   });
 
-  it('only /login is outside the session guard', () => {
+  it('only /login and /invite are outside the session guard', () => {
     const open = routes.filter((r) => !r.canActivate?.includes(authGuard));
-    expect(open.map((r) => r.path)).toEqual(['login']);
+    expect(open.map((r) => r.path)).toEqual(['login', 'invite/:token']);
+  });
+
+  it('every admin page has the admin guard', () => {
+    const pages = routes
+      .flatMap((r) => r.children ?? [])
+      .filter((r) => r.path?.startsWith('admin'));
+    expect(pages.map((r) => r.path)).toEqual(['admin/users']);
+    expect(pages.every((r) => r.canActivate?.includes(adminGuard))).toBe(true);
   });
 });

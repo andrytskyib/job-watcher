@@ -40,7 +40,8 @@ docker compose --env-file db.env exec app python -m app.cli create-admin you@exa
   once, when the volume is created; compose also puts `APP_DB_PASSWORD` into the app's
   `DATABASE_URL` on every `up`, so don't change them afterwards. The app never sees the
   superuser password.
-- `create-admin` asks for a password; sign in with it. There is no sign-up page.
+- `create-admin` asks for a password; sign in with it. There is no sign-up page: invite people
+  from *Users* (admins only) and send them the link yourself.
 - The port is bound to `127.0.0.1` only; off loopback only behind the HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
   Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev

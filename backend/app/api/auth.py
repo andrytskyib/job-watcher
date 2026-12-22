@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import select
 
+from app.api.invites import drop_links
 from app.auth import (
     CurrentUser,
     drop_sessions,
@@ -75,5 +76,6 @@ def change_password(
         raise HTTPException(401, "Not signed in")  # changed or signed out meanwhile
     user.password_hash = new_hash
     drop_sessions(db, user.id)
+    drop_links(db, user)
     sign_in(db, user, request, response)  # rotates this session
     limiter.clear("password", str(user.id))

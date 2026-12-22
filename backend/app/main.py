@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -9,9 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import auth, profiles, runs, vacancies
+from app.api import auth, invites, profiles, runs, users, vacancies
 from app.config import settings
-from app.middleware import OriginMiddleware, SecurityHeadersMiddleware
+from app.middleware import OriginMiddleware, SecurityHeadersMiddleware, redact_invites
 from app.services import scheduler
 
 
@@ -64,6 +65,7 @@ async def _invalid(_: Request, exc: Exception) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
+    logging.getLogger("uvicorn.access").addFilter(redact_invites)
     docs = settings.app_env != "prod"
     app = FastAPI(
         title="Job Watcher",
@@ -85,9 +87,9 @@ def create_app() -> FastAPI:
         TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False
     )
     app.add_middleware(SecurityHeadersMiddleware)
-    # Every router but auth carries current_user; tests/test_auth_api.py checks each route.
-    for router in (auth.router, vacancies.router, profiles.router, runs.router):
-        app.include_router(router)
+    # Every route but the public ones needs a session; tests/test_auth_api.py checks each.
+    for module in (auth, invites, users, vacancies, profiles, runs):
+        app.include_router(module.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

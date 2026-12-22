@@ -105,12 +105,22 @@ describe('App', () => {
       '/pipeline',
       '/profiles',
       '/sources',
+      '/admin/users',
     ]);
+    expect(el.querySelector('nav .admin')!.textContent).toBe('Admin');
     expect(links[0].textContent).toContain('Dashboard');
     expect(links[3].textContent).toContain('Filter profiles');
     expect(links[4].textContent).toContain('Sources');
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(links[0].getAttribute('aria-current')).toBeNull();
+  });
+
+  it('a normal user sees no admin pages', async () => {
+    const { el, fixture, auth } = await render();
+    auth.me.set({ id: 2, email: 'bob@x.io', role: 'user' });
+    fixture.detectChanges();
+    expect(el.querySelector('nav')!.textContent).not.toContain('Admin');
+    expect(el.querySelector('nav a[href="/admin/users"]')).toBeNull();
   });
 
   it('shows the earliest next run in whole minutes', async () => {
