@@ -16,12 +16,12 @@ the filter profile.
 ## Repo map
 | Path | What |
 |---|---|
-| `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (vacancies, profiles, runs) |
+| `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (auth, invites, users, vacancies, profiles, runs) |
 | `backend/app/auth.py`, `middleware.py` | sessions + `current_user` / `require_admin`; Origin check and security headers (ADR 0010) |
 | `backend/app/scrapers/` | `base.py` (`VacancyDTO`, `BaseScraper`, `Fetcher`), `registry.py`, one module per source |
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
-| `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier), `decision_cache.py` (list decisions, ADR 0007) |
+| `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher), `notifier.py` (Telegram, per user), `decision_cache.py` (list decisions, ADR 0007), `passwords.py`, `rate_limit.py` |
 | `backend/alembic/` | migrations (Postgres, ADR 0011; new ones use plain `op.*`, no batch mode) |
 | `compose.yaml`, `db/init/` | Postgres service + role setup (`db.env`); `compose.dev.yaml` publishes it on loopback |
 | `compose.prod.yaml`, `Caddyfile`, `db/backup.sh`, `scripts/prod.sh` | HTTPS deployment and backups: `docs/DEPLOY.md` |

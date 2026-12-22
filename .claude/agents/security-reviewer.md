@@ -22,9 +22,12 @@ You review a diff for security. You never edit files; only read-only git command
   `docs/decisions/0010-multi-user.md`: every `/api` route needs the session cookie except the
   listed public ones; every non-GET/HEAD/OPTIONS request passes the strict `Origin` check;
   admin actions check the role on the server; per-user rows are scoped to the session user and
-  a foreign id is 404; no secrets or tokens in URLs, logs or API paths; loopback only until
-  #28. Flag any exception, and any state-changing GET. Test-only routes (`/__test__/*`) must be mounted only when
-  APP_ENV=e2e.
+  a foreign id is 404; no secrets or tokens in URLs, logs or API paths. Flag any
+  exception, and any state-changing GET. Test-only routes (`/__test__/*`) must be mounted only
+  when APP_ENV=e2e.
+- **Exposure** (`docs/DEPLOY.md`): the app and db ports are never published off loopback. Public
+  access only through the Caddy proxy of `compose.prod.yaml`, with the exact host name in
+  `ALLOWED_HOSTS` and `X-Forwarded-*` trusted from Caddy's fixed address only.
 - **Dependencies**: every new package justified (stdlib or an existing dep can't do it),
   maintained, not typosquatted.
 - **Files**: paths built from untrusted input (path traversal), e.g. seed/fixture names.
