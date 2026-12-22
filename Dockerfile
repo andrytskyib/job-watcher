@@ -24,6 +24,8 @@ USER app
 # DATABASE_URL has no default: compose.yaml sets it (Postgres, ADR 0011).
 ENV PATH=/app/backend/.venv/bin:$PATH \
     APP_ENV=prod \
+    CORS_ORIGINS=[] \
     FRONTEND_DIST=/app/frontend
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --no-proxy-headers --host 0.0.0.0 --port 8000"]
+# One worker: the scheduler and the rate limits live in the process (docs/DEPLOY.md).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --no-proxy-headers --host 0.0.0.0 --port 8000 --workers 1"]

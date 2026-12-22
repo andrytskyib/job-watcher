@@ -1,0 +1,19 @@
+# HTTPS for compose.prod.yaml: gets and renews the certificate for DOMAIN, redirects HTTP.
+# Security headers come from the app (app/middleware.py). No access log here: the app writes one.
+{
+	admin off
+	log default {
+		format filter {
+			# Errors carry the URL, and /invite/<token> is a secret (ADR 0010 §8).
+			request>uri regexp (?i)/invite/.* /invite/[redacted]
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy app:8000
+}

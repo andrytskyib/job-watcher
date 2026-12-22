@@ -135,8 +135,9 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   `admin_required`). Per-user rows are always filtered by the session user; a foreign id is 404.
 - **Rate limits** (in process): login per (IP, email) and per IP, invite tokens per IP,
   password change per user; 429 with `Retry-After`. Accounts are never locked.
-- **Exposure**: loopback only until #28 puts the app behind a TLS reverse proxy with exact
-  `Host`/`Origin` names.
+- **Exposure**: loopback only, or behind Caddy (`compose.prod.yaml`, [DEPLOY.md](DEPLOY.md)): HTTPS,
+  the exact `Host`/`Origin` name, client IPs from that proxy only. Every answer carries a CSP;
+  prod adds HSTS and refuses to start with open hosts or origins.
 
 ## Config split: YAML vs DB
 

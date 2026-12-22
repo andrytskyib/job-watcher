@@ -12,7 +12,10 @@ from app.config import settings
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    # 'unsafe-inline' for styles only: Angular adds component styles as <style> elements.
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -63,9 +66,15 @@ class SecurityHeadersMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = dict(SECURITY_HEADERS)
+        if settings.app_env == "prod":
+            headers["Strict-Transport-Security"] = "max-age=31536000"
+        elif scope.get("path") in {"/docs", "/redoc"}:  # not in prod; they load from a CDN
+            headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).update(SECURITY_HEADERS)
+                MutableHeaders(scope=message).update(headers)
             await send(message)
 
         await self.app(scope, receive, with_headers)

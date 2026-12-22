@@ -31,6 +31,7 @@ services:
     environment: # beat a local-dev backend/.env
       APP_ENV: prod
       DATABASE_URL: postgresql+psycopg://jobwatcher:${APP_DB_PASSWORD:?run docker compose --env-file db.env}@db:5432/jobwatcher
+      CORS_ORIGINS: '[]' # the UI and the API share one origin
       TEST_DATABASE_URL: '' # never in the prod container (ADR 0011 §3)
       FRONTEND_DIST: /app/frontend
     depends_on:

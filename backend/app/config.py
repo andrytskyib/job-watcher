@@ -37,10 +37,15 @@ class Settings(BaseSettings):
     }
 
     @model_validator(mode="after")
-    def _no_plain_http_off_loopback(self) -> Self:
+    def _safe_exposure(self) -> Self:
         """Only prod cookies are Secure (ADR 0010 §3)."""
         if self.app_env != "prod" and (extra := set(self.allowed_hosts) - LOOPBACK_HOSTS):
             raise ValueError(f"ALLOWED_HOSTS {sorted(extra)} needs APP_ENV=prod (behind HTTPS)")
+        if self.app_env == "prod":  # ADR 0010 §8
+            if not self.allowed_hosts or any("*" in h for h in self.allowed_hosts):
+                raise ValueError("APP_ENV=prod needs exact names in ALLOWED_HOSTS")
+            if bad := [o for o in self.cors_origins if not o.startswith("https://")]:
+                raise ValueError(f"APP_ENV=prod: CORS_ORIGINS {bad} must be https:// (or [])")
         return self
 
 

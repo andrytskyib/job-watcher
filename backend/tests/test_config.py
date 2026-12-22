@@ -30,5 +30,24 @@ def test_a_public_host_needs_prod() -> None:
     """Only prod cookies are Secure (ADR 0010 §3)."""
     with pytest.raises(ValidationError, match=r"jobs\.example.*needs APP_ENV=prod"):
         Settings(app_env="dev", allowed_hosts=["localhost", "jobs.example"])
-    assert Settings(app_env="prod", allowed_hosts=["jobs.example"]).app_env == "prod"
+    prod = Settings(app_env="prod", allowed_hosts=["jobs.example"], cors_origins=[])
+    assert prod.app_env == "prod"
     assert Settings(app_env="dev", allowed_hosts=["localhost", "[::1]"]).app_env == "dev"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"allowed_hosts": []},
+        {"allowed_hosts": ["*"]},
+        {"allowed_hosts": ["*.example"]},
+        {"cors_origins": ["http://localhost:4200"]},
+        {"cors_origins": ["*"]},
+    ],
+)
+def test_prod_refuses_an_open_config(bad: dict[str, list[str]]) -> None:
+    """ADR 0010 §8."""
+    good = {"allowed_hosts": ["jobs.example"], "cors_origins": ["https://jobs.example"]}
+    Settings(app_env="prod", **good)
+    with pytest.raises(ValidationError, match="APP_ENV=prod"):
+        Settings(app_env="prod", **good | bad)

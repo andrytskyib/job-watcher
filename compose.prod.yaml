@@ -1,0 +1,85 @@
+# Production over HTTPS, on top of compose.yaml: scripts/prod.sh up -d --build (docs/DEPLOY.md).
+# Only Caddy publishes ports. The db is on the compose network only (ADR 0010 §8, ADR 0011 §3).
+x-logging: &logging
+  driver: local # rotates by itself; the default driver grows forever
+
+services:
+  db:
+    logging: *logging
+
+  app:
+    ports: !reset []
+    environment:
+      ALLOWED_HOSTS: '["${DOMAIN:?set DOMAIN in db.env}"]'
+    # The client IP (rate limits) and https (allowed Origin) come from Caddy's headers, and from
+    # Caddy only. One worker: the scheduler and the rate limits live in the process.
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+        --proxy-headers --forwarded-allow-ips 172.31.250.10
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request as u;
+          u.urlopen(u.Request("http://127.0.0.1:8000/api/health", headers={"Host": "${DOMAIN}"}), timeout=5)
+      interval: 30s
+      timeout: 10s
+      start_period: 2m
+      start_interval: 2s
+    networks: [default, edge]
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data # certificates: losing them means asking Let's Encrypt again
+    networks:
+      edge:
+        ipv4_address: 172.31.250.10
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    image: postgres:18-alpine # same major as db
+    command: [sh, /backup.sh, nightly]
+    init: true # so that `stop` ends the sleep at once
+    environment:
+      PGHOST: db
+      PGUSER: jobwatcher
+      PGDATABASE: jobwatcher
+      PGPASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - ./db/backup.sh:/backup.sh:ro
+      - ./backups:/backups # on the host: `down -v` doesn't delete them
+    healthcheck:
+      test: ['CMD-SHELL', "find /backups -name 'jobwatcher-*.dump' -mmin -1560 | grep -q ."]
+      interval: 5m
+      start_period: 1m
+      start_interval: 2s
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  edge: # app and Caddy only; a fixed subnet, so the app can name the one proxy it trusts
+    ipam:
+      config:
+        - subnet: 172.31.250.0/28
+          ip_range: 172.31.250.0/29 # for the app; Caddy's address is outside it
+
+volumes:
+  caddy:

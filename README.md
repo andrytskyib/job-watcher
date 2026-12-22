@@ -42,7 +42,7 @@ docker compose --env-file db.env exec app python -m app.cli create-admin you@exa
   superuser password.
 - `create-admin` asks for a password; sign in with it. There is no sign-up page: invite people
   from *Users* (admins only) and send them the link yourself.
-- The port is bound to `127.0.0.1` only; off loopback only behind the HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
+- The port is bound to `127.0.0.1` only; to put it on a server, over HTTPS: [docs/DEPLOY.md](docs/DEPLOY.md).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
   Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev
   `.env` won't break the container. No secrets are baked into the image, but every key in
@@ -99,8 +99,8 @@ the app's. `make db-down` stops Postgres; the data stays in the volume.
 - **Filter profiles**: in the UI (stored in the DB).
 
 Every page and API route needs a sign-in, but plain HTTP doesn't protect the password. Keep the
-app on localhost; from #28, reach it from elsewhere only through the TLS reverse proxy of ADR 0010
-§8 (`docs/DEPLOY.md`). Never publish the port on `0.0.0.0`: with a public name in
+app on localhost; reach it from elsewhere only through the HTTPS proxy of
+[docs/DEPLOY.md](docs/DEPLOY.md). Never publish the port on `0.0.0.0`: with a public name in
 `ALLOWED_HOSTS` the app refuses to start unless `APP_ENV=prod`.
 
 ## Sources and politeness

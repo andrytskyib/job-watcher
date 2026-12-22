@@ -5,9 +5,9 @@ collects vacancies from a configurable list of sources (DOU, Djinni, more later)
 by a broad category at the source, then does all real filtering on our side and shows the
 results in an Angular UI with a filter form, statuses and a pipeline board. Sources and
 vacancies are shared and admin-managed; statuses, notes, filter profiles and the Telegram chat
-are per user. Database: Postgres 18 in Docker (`make db-up`). Multi-user is being
-built (#22–#28): read `docs/decisions/0010-multi-user.md` and `0011-postgres.md` first. Later:
-a CV parser fills the filter profile.
+are per user. Database: Postgres 18 in Docker (`make db-up`). Multi-user
+design: `docs/decisions/0010-multi-user.md` and `0011-postgres.md`. Later: a CV parser fills
+the filter profile.
 
 > **Only drop a vacancy on an explicit mismatch. Missing or unknown data is NEVER a reason to drop.**
 > Filters return `MATCH | UNKNOWN | MISMATCH`. Hidden only if a hard filter returns `MISMATCH`;
@@ -24,6 +24,7 @@ a CV parser fills the filter profile.
 | `backend/app/services/` | `dedupe.py`, `scheduler.py` (interval + jitter loop, run guard, shared fetcher; later: notifier), `decision_cache.py` (list decisions, ADR 0007) |
 | `backend/alembic/` | migrations (Postgres, ADR 0011; new ones use plain `op.*`, no batch mode) |
 | `compose.yaml`, `db/init/` | Postgres service + role setup (`db.env`); `compose.dev.yaml` publishes it on loopback |
+| `compose.prod.yaml`, `Caddyfile`, `db/backup.sh`, `scripts/prod.sh` | HTTPS deployment and backups: `docs/DEPLOY.md` |
 | `backend/scripts/refresh_fixtures.py` | fetch + sanitize one fixture |
 | `backend/tests/fixtures/<scraper>/` | real sanitized pages + `expected.json` golden parses |
 | `backend/tests/scrapers/` | golden parse tests + `test_contract.py` (sources.yaml wiring) |

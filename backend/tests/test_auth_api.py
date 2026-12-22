@@ -115,16 +115,25 @@ def test_a_body_must_be_json(anon: TestClient) -> None:
     assert anon.post("/api/auth/login", content=chunks).status_code == 415
 
 
-def test_security_headers_on_every_answer(anon: TestClient) -> None:
+def test_security_headers_on_every_answer(
+    anon: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for r in (
         anon.get("/api/health"),
         anon.get("/api/auth/me"),
         anon.get("/api/health", headers={"Host": "evil.example"}),
         anon.post("/api/runs", headers={"Origin": "https://evil.example"}),
     ):
-        assert r.headers["content-security-policy"] == "frame-ancestors 'none'"
+        csp = r.headers["content-security-policy"]
+        assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
         assert r.headers["x-content-type-options"] == "nosniff"
         assert r.headers["referrer-policy"] == "no-referrer"
+        assert "strict-transport-security" not in r.headers
+    docs = anon.get("/docs").headers["content-security-policy"]
+    assert docs == "frame-ancestors 'none'"  # they load scripts from a CDN
+    monkeypatch.setattr(settings, "app_env", "prod")
+    r = anon.get("/api/health")
+    assert r.headers["strict-transport-security"] == "max-age=31536000"
 
 
 def test_bracketed_ipv6_host(monkeypatch: pytest.MonkeyPatch) -> None:

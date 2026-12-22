@@ -49,6 +49,7 @@ test.describe('sign-in @auth', () => {
 test('an expired session goes to sign-in with a notice @auth', async ({ context, page }) => {
   await page.goto('/pipeline');
   await expect(page.getByRole('heading', { name: 'Pipeline' })).toBeVisible();
+  await page.waitForLoadState('networkidle'); // else the board's own request may get the 401
   await context.clearCookies();
   await page.getByRole('link', { name: 'Filter profiles' }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Fprofiles&reason=expired$/);
