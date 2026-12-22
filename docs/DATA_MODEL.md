@@ -6,8 +6,8 @@ time zone`, connections in UTC). Enums are stored as strings (`native_enum=False
 are JSONB; never rely on their key order.
 
 Multi-user ([ADR 0010](decisions/0010-multi-user.md)): `sources`, `scrape_runs` and `vacancies`
-are shared; `user_vacancy_state` and `filter_profiles` are per user. Tables marked *(#N)* land in
-that ticket; until then the columns they replace stay where they are.
+are shared; `user_vacancy_state` and `filter_profiles` are per user. *(#N)* names the
+ticket that added a table.
 
 ## Tables
 

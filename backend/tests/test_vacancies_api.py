@@ -426,3 +426,31 @@ def test_summary_of_an_empty_db_has_every_status_at_zero(client):
     r = client.get("/api/vacancies/summary")
     assert r.status_code == 200, r.text
     assert r.json() == {"by_source": {}, "by_status": {s: 0 for s in Status}, "new_24h": 0}
+
+
+def test_notes_are_bounded(client, add):
+    v = add()
+    long = {"notes": "x" * 10_001}
+    assert client.patch(f"/api/vacancies/{v.id}", json=long).status_code == 422
+    ok = {"notes": "x" * 9_999 + "\n"}
+    assert client.patch(f"/api/vacancies/{v.id}", json=ok).json()["notes"] == ok["notes"]
+
+
+NUL = "a\x00b"
+
+
+def test_nul_is_a_422_not_a_500(client, db, add, caplog):
+    v = add()
+    p = client.post("/api/profiles", json={"name": "p"}).json()["id"]
+    for method, url, body in (
+        ("PATCH", f"/api/vacancies/{v.id}", {"notes": NUL}),
+        ("POST", "/api/profiles", {"name": NUL}),
+        ("POST", "/api/profiles", {"name": "x", "profile": {"exclude_keywords": [NUL]}}),
+        ("PATCH", f"/api/profiles/{p}", {"name": NUL}),
+        ("GET", "/api/vacancies?q=a%00b", None),
+    ):
+        caplog.clear()
+        r = client.request(method, url, json=body)
+        db.rollback()  # as closing the request's own session does
+        assert (r.status_code, r.json()) == (422, {"detail": "A value can't be stored"}), url
+        assert f"{method} '{url.split('?')[0]}'" in caplog.text  # without the query

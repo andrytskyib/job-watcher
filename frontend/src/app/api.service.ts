@@ -121,7 +121,7 @@ export class ApiService {
     return this.http.patch<Vacancy>(`/api/vacancies/${id}`, patch);
   }
 
-  /** Global counts for the dashboard; no profile applied. */
+  /** Dashboard counts: `by_status` is yours, the rest is everyone's; no profile applied. */
   summary(): Observable<Summary> {
     return this.http.get<Summary>('/api/vacancies/summary');
   }

@@ -321,7 +321,7 @@ class VacancyDetail(VacancyOut):
 
 class VacancyUpdate(BaseModel):
     status: Status | None = None
-    notes: str | None = None
+    notes: str | None = Field(None, max_length=10_000)  # any user can write one per vacancy
 
 
 class ProfileIn(BaseModel):

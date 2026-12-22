@@ -4,8 +4,7 @@ A small, invite-only job-vacancy monitor for a few people. About every 60 minute
 jitter) it collects vacancies from a configurable list of sources (DOU, Djinni), keeps them in
 Postgres, and filters them on its own side. Sources and vacancies are shared; each user keeps
 their own statuses, notes and filter profiles
-([ADR 0010](docs/decisions/0010-multi-user.md); multi-user lands in #22–#28). An
-Angular UI shows the results, with a filter form, statuses, a pipeline board and a dashboard.
+([ADR 0010](docs/decisions/0010-multi-user.md)). An Angular UI shows the results, with a filter form, statuses, a pipeline board and a dashboard.
 
 Core rule: a vacancy is hidden only on an explicit mismatch. Missing data never hides one; it
 shows an `unverified: <field>` badge instead ([docs/FILTERS.md](docs/FILTERS.md),
@@ -40,7 +39,8 @@ docker compose --env-file db.env exec app python -m app.cli create-admin you@exa
   once, when the volume is created; compose also puts `APP_DB_PASSWORD` into the app's
   `DATABASE_URL` on every `up`, so don't change them afterwards. The app never sees the
   superuser password.
-- `create-admin` asks for a password; sign in with it. There is no sign-up page: invite people
+- `create-admin` asks for a password; sign in with it, in Chrome or Firefox: other browsers may
+  refuse the Secure cookie over `http://localhost` and leave you signed out. There is no sign-up page: invite people
   from *Users* (admins only) and send them the link yourself.
 - The port is bound to `127.0.0.1` only; to put it on a server, over HTTPS: [docs/DEPLOY.md](docs/DEPLOY.md).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
@@ -91,6 +91,7 @@ the app's. `make db-down` stops Postgres; the data stays in the volume.
 - **`backend/.env`** (copy from [`backend/.env.example`](backend/.env.example), never
   committed): `DATABASE_URL`, `TEST_DATABASE_URL`, `CORS_ORIGINS`, `ALLOWED_HOSTS` (Host
   header allowlist against DNS rebinding), `RATES` (salary conversion to USD),
+  `TELEGRAM_BOT_TOKEN` (notifications; each user sets their chat id on `/account`),
   `FRONTEND_DIST`. The example file documents each one.
 - **[`config/sources.yaml`](config/sources.yaml)**: which sources run, their URLs and
   broad category, the schedule interval and jitter, the rate limit and the User-Agent. Changes
@@ -143,4 +144,4 @@ the cause. Reviewed waivers live in [`security/allowlist.yaml`](security/allowli
 [PRODUCT](docs/PRODUCT.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) ·
 [FILTERS](docs/FILTERS.md) · [SOURCES](docs/SOURCES.md) · [DATA_MODEL](docs/DATA_MODEL.md) ·
 [UI_DESIGN](docs/UI_DESIGN.md) · [MIGRATE_TO_POSTGRES](docs/MIGRATE_TO_POSTGRES.md) ·
-[decisions](docs/decisions/)
+[DEPLOY](docs/DEPLOY.md) · [decisions](docs/decisions/)

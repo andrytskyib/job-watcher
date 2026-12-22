@@ -205,7 +205,7 @@
         <section class="card">
           <div class="field">
             <label for="notes">Notes</label>
-            <textarea id="notes" #notes rows="6" [value]="v.notes"></textarea>
+            <textarea id="notes" #notes rows="6" maxlength="10000" [value]="v.notes"></textarea>
           </div>
           <button
             class="btn-tonal save"

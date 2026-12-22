@@ -245,7 +245,7 @@ def test_unknown_scraper_fails_only_its_source(db):
     assert db.scalar(select(Source).where(Source.name == "nope")) is None
 
 
-def test_invalid_stored_profile_is_skipped_not_fatal(user, make_user, db):
+def test_invalid_stored_profile_is_skipped_not_fatal(user, make_user, db, caplog):
     run(db)
     p, other = {"seniority": ["wizard"]}, make_user("b@x.io")
     bad = FilterProfileRow(user_id=user.id, name="bad", profile=p, is_active=True)
@@ -253,6 +253,7 @@ def test_invalid_stored_profile_is_skipped_not_fatal(user, make_user, db):
     db.add_all([bad, good])
     db.commit()
     run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
+    assert "is invalid" in caplog.text and "wizard" not in caplog.text  # rules are private
     assert {d.profile_id for d in db.scalars(select(FilterDecision))} == {good.id}
     db.expire_all()
     assert dou(db, DOU_ITEM).missed_runs == 1  # lifecycle committed

@@ -94,7 +94,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   request lines too): the request URL holds the token. A failure never fails the run.
   `GET /api/profiles/telegram` tells the UI whether the bot is configured, its `@username`
   (`getMe`, cached) and the user's chat id; `PUT` sets or removes the chat id (`/account`).
-- **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
+- **API** (`app/api/`): FastAPI routers under `/api`: auth, invites, users, vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
   makes it the one active profile of that user, list items carry stats from the
   stored decisions;
@@ -103,10 +103,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   and `next_run_at` (null when the scheduler is not running or the source is off),
   `PATCH /api/sources/{name} {"enabled": bool}` the UI toggle).
   A run is awaited inside the request, and returns 409 while another run is going.
-  The run POSTs and the toggle PATCH answer 403 to a foreign `Origin` (not in `cors_origins`,
-  not the app's own). With sign-in (#23) this check covers every request whose method is not
-  GET/HEAD/OPTIONS, on every path, and a missing `Origin` is rejected too
-  (*Accounts and access*). API and scheduled runs share one
+  Who may call what: *Accounts and access*. API and scheduled runs share one
   process-wide `PoliteFetcher` (e2e mode: one per Playwright worker, see `app/e2e.py`).
   The UI toggle is applied in `run_once`, so the scheduler obeys it too.
 - **UI** (`frontend/`): list + filter form, kanban, sources page, dashboard. In dev the Angular

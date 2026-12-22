@@ -148,8 +148,7 @@ def test_api_failure_is_logged_never_raised_never_leaks_token(db, add, tg, caplo
     with caplog.at_level(logging.DEBUG):  # httpx logs request URLs at INFO
         run(db, [add()], transport)  # does not raise
     assert len(sent) == 2  # the first failure does not stop the second message
-    assert "Telegram message for first failed: HTTPStatusError" in caplog.text
-    assert "second failed" not in caplog.text
+    assert caplog.text.count("failed: HTTPStatusError") == 1
     assert "abc" not in caplog.text
 
 

@@ -57,8 +57,9 @@ def _out(rows: list[FilterProfileRow], db: DB) -> list[ProfileOut]:
     for r in rows:
         try:
             profile = FilterProfile.model_validate(r.profile)
-        except ValidationError:
-            log.error("filter profile %r (#%s) is invalid, not listed", r.name, r.id, exc_info=True)
+        except ValidationError as exc:  # not its text: that quotes the user's private rules
+            why = [(e["loc"], e["type"]) for e in exc.errors()]
+            log.error("filter profile #%s is invalid, not listed: %s", r.id, why)
             continue
         out.append(
             ProfileOut(

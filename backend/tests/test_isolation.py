@@ -81,14 +81,16 @@ def test_profiles_notify_their_owners_chat(
     add: Callable[..., Vacancy],
     db: Session,
 ) -> None:
-    for c, name in ((client, "ann"), (bob, "bob")):
-        c.post("/api/profiles", json={"name": name, "notify": True})
+    anns, bobs = (
+        c.post("/api/profiles", json={"name": "all", "notify": True}).json()["id"]
+        for c in (client, bob)
+    )
     v = add()
     status = "/api/profiles/telegram"
     assert client.put(status, json={"chat_id": 1}).json()["chat_id"] == 1
     assert bob.get(status).json()["chat_id"] is None
-    assert [(c, name) for c, name, _ in notifier._messages(db, [v], None)] == [(1, "ann")]
+    assert [m[:2] for m in notifier._messages(db, [v], None)] == [(1, anns)]
     bob.put(status, json={"chat_id": 2})
     user.is_active = False
     db.commit()
-    assert [(c, name) for c, name, _ in notifier._messages(db, [v], None)] == [(2, "bob")]
+    assert [m[:2] for m in notifier._messages(db, [v], None)] == [(2, bobs)]

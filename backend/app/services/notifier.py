@@ -114,7 +114,7 @@ async def notify(
         return
     url = f"{API}{token.get_secret_value()}/sendMessage"
     async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT) as client:
-        for i, (chat_id, name, text) in enumerate(texts):
+        for i, (chat_id, profile_id, text) in enumerate(texts):
             if i:
                 await asyncio.sleep(SEND_GAP)  # Telegram: about 1 message per second per chat
             try:
@@ -123,15 +123,16 @@ async def notify(
                 r.raise_for_status()
             except Exception as exc:
                 # Not str(exc): httpx errors carry the request URL, and the URL holds the token.
-                log.error("Telegram message for %s failed: %s", safe_line(name), type(exc).__name__)
+                why = type(exc).__name__
+                log.error("Telegram message for profile #%s failed: %s", profile_id, why)
 
 
 def _messages(
     db: Session, new: Sequence[Vacancy], seen_since: datetime | None
-) -> list[tuple[int, str, str]]:
-    """(chat id, profile name, text)"""
+) -> list[tuple[int, int, str]]:
+    """(chat id, profile id, text)"""
     now = utcnow()
-    out: list[tuple[int, str, str]] = []
+    out: list[tuple[int, int, str]] = []
     earlier: dict[str, list[Vacancy]] = {}  # dedupe_key -> rows from before this run
     if seen_since is not None:
         twins = select(Vacancy).where(
@@ -153,7 +154,7 @@ def _messages(
         try:
             profile = FilterProfile.model_validate(p.profile)
         except ValidationError:
-            log.error("filter profile %s (#%s) is invalid, not notified", safe_line(p.name), p.id)
+            log.error("filter profile #%s is invalid, not notified", p.id)
             continue
 
         def shows(v: Vacancy, profile: FilterProfile = profile) -> bool:
@@ -168,5 +169,5 @@ def _messages(
             if k not in shown and not any(map(shows, earlier.get(k, []))) and shows(v):
                 shown[k] = v
         if shown:
-            out.append((chat_id, p.name, message(p.name, list(shown.values()))))
+            out.append((chat_id, p.id, message(p.name, list(shown.values()))))
     return out

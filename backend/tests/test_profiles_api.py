@@ -99,7 +99,7 @@ def test_profile_stats(client, db: Session, add):
     assert db.scalars(select(FilterDecision.profile_id)).all() == [other]  # cascade
 
 
-def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session):
+def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session, caplog):
     db.add_all(
         [
             FilterProfileRow(user_id=user.id, name="bad", profile={"seniority": ["wizard"]}),
@@ -110,6 +110,7 @@ def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session)
     r = client.get("/api/profiles")
     assert r.status_code == 200
     assert [p["name"] for p in r.json()] == ["good"]
+    assert "is invalid" in caplog.text and "wizard" not in caplog.text  # rules are private
 
 
 def test_patch_of_an_invalid_stored_profile_needs_a_full_profile(user, client, db: Session):

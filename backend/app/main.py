@@ -8,12 +8,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import auth, invites, profiles, runs, users, vacancies
 from app.config import settings
 from app.middleware import OriginMiddleware, SecurityHeadersMiddleware, redact_invites
 from app.services import scheduler
+
+log = logging.getLogger(__name__)
 
 
 def mount_spa(app: FastAPI, dist: Path) -> None:
@@ -64,6 +67,15 @@ async def _invalid(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": [{k: e[k] for k in keep} for e in exc.errors()]}, 422)
 
 
+async def _unstorable(request: Request, exc: Exception) -> JSONResponse:
+    """Text that Postgres can't hold (a NUL) in any field: the client's mistake, not a 500."""
+    assert isinstance(exc, DataError)
+    # An error, as it may also be a bug in our own query. Not the text: it is private.
+    where, why = f"{request.method} {request.url.path!r}", type(exc.orig).__name__
+    log.error("database refused a value in %s: %s", where, why)
+    return JSONResponse({"detail": "A value can't be stored"}, 422)
+
+
 def create_app() -> FastAPI:
     logging.getLogger("uvicorn.access").addFilter(redact_invites)
     docs = settings.app_env != "prod"
@@ -75,6 +87,7 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if docs else None,
     )
     app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(DataError, _unstorable)
     # The last one added runs first.
     app.add_middleware(OriginMiddleware)
     app.add_middleware(

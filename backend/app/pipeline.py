@@ -215,9 +215,9 @@ def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, Vacancy
 
 
 def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
-    """Stores one FilterDecision per (seen vacancy, active profile), every user's; returns the
-    visible count: visible under at least one active profile, or every seen vacancy when none is
-    active."""
+    """Stores one FilterDecision per (seen vacancy, active profile), every user's (deactivated
+    ones too: their counts are right when they come back); returns the visible count: visible
+    under at least one active profile, or every seen vacancy when none is active."""
     parsed: list[tuple[int, FilterProfile]] = []
     # Locked against deletion until the commit: one user's delete must not fail the foreign key
     # and with it everyone's decisions and notifications.
@@ -225,8 +225,9 @@ def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
     for p in db.scalars(active.with_for_update(read=True, key_share=True)):
         try:
             parsed.append((p.id, FilterProfile.model_validate(p.profile)))
-        except ValidationError:
-            log.error("filter profile %s (#%s) is invalid, skipped", p.name, p.id, exc_info=True)
+        except ValidationError as exc:  # not its text: that quotes the user's private rules
+            why = [(e["loc"], e["type"]) for e in exc.errors()]
+            log.error("filter profile #%s is invalid, skipped: %s", p.id, why)
             # Its old verdicts would outlive it unchanged: an invalid profile has no decisions.
             db.execute(delete(FilterDecision).where(FilterDecision.profile_id == p.id))
     if not parsed:

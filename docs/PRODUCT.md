@@ -4,7 +4,7 @@ Job Watcher is a small, invite-only app for a few people. It collects job vacanc
 configurable sources (DOU, Djinni, …) every 60 minutes, filters them on our side, and shows them
 in an Angular UI. Everyone shares the sources and vacancies; each person keeps their own
 statuses, notes, pipeline, filter profiles and Telegram chat
-([ADR 0010](decisions/0010-multi-user.md); being built in #23–#28).
+([ADR 0010](decisions/0010-multi-user.md)).
 
 ## Roles
 
@@ -71,7 +71,6 @@ Full semantics: [FILTERS.md](FILTERS.md). Rationale: [ADR 0001](decisions/0001-u
 ## Future features
 
 - **CV parser** that fills a `FilterProfile` automatically from an uploaded CV.
-- **Multiple saved profiles**, e.g. "Angular remote" and "Fullstack Kyiv hybrid".
 - **"Filtered out" view** listing dropped vacancies with their `MISMATCH` reasons.
 - **Repost detection**: same content under a new id keeps the original `first_seen_at`, when the
   original was last seen within 30 days; an older one counts as a new job.

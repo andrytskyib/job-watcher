@@ -86,8 +86,8 @@ own computer, onto an encrypted disk:
 
 ```bash
 umask 077   # readable by you only
-ssh you@server '/path/to/job-watcher/scripts/prod.sh exec -T backup tar -C / -c backups' > backups.tar
-tar -tf backups.tar   # lists the dumps; an error or an empty list = no backup
+ssh you@server '/path/to/job-watcher/scripts/prod.sh exec -T backup tar -C / -c backups' > ~/job-watcher-backups.tar
+tar -tf ~/job-watcher-backups.tar   # lists the dumps; an error or an empty list = no backup
 ```
 
 ### Restore
