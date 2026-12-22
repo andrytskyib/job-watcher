@@ -5,15 +5,16 @@ from collections import defaultdict
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import ColumnElement, func, or_, select
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 
-from app.auth import current_user
+from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB
 from app.filters.engine import TO_MONTH, evaluate
 from app.filters.profile import Decision, FilterProfile, Verdict
-from app.models import FilterProfileRow, Status, Vacancy, utcnow
+from app.models import FilterProfileRow, Status, User, UserVacancyState, Vacancy, utcnow
 from app.schemas import (
     DecisionOut,
     DuplicateRef,
@@ -28,11 +29,16 @@ from app.schemas import (
 )
 from app.services import decision_cache
 
-router = APIRouter(
-    prefix="/api/vacancies", tags=["vacancies"], dependencies=[Depends(current_user)]
-)
+router = APIRouter(prefix="/api/vacancies", tags=["vacancies"])
 
 _posted = func.coalesce(Vacancy.published_at, Vacancy.first_seen_at)
+_status = func.coalesce(UserVacancyState.status, Status.new)  # with _with_state
+
+
+def _with_state(user: User) -> Select[Vacancy, UserVacancyState]:
+    """Every vacancy with this user's own status and notes; no row = new, no notes."""
+    mine = and_(UserVacancyState.vacancy_id == Vacancy.id, UserVacancyState.user_id == user.id)
+    return select(Vacancy, UserVacancyState).outerjoin(UserVacancyState, mine)
 
 
 def _first_per_key(rows: list[Vacancy]) -> list[Vacancy]:
@@ -65,8 +71,18 @@ def _usd(x: int | None, cur: str | None) -> int | None:
     return None if x is None or rate is None or cur == "USD" else round(x * rate)
 
 
-def _out(r: Vacancy, d: Decision, dupes: list[Vacancy]) -> VacancyOut:
+def _own(r: Vacancy, state: UserVacancyState | None) -> VacancyOut:
     out = VacancyOut.model_validate(r)
+    if state is not None:
+        out.status, out.notes = state.status, state.notes
+        out.status_changed_at = state.status_changed_at
+    return out
+
+
+def _out(
+    r: Vacancy, state: UserVacancyState | None, d: Decision, dupes: list[Vacancy]
+) -> VacancyOut:
+    out = _own(r, state)
     out.duplicates = [DuplicateRef.model_validate(x) for x in dupes if x.id != r.id]
     out.score = d.score if d.visible else None
     out.match_reasons = [x.reason for x in d.results if x.verdict is Verdict.MATCH]
@@ -78,7 +94,9 @@ def _out(r: Vacancy, d: Decision, dupes: list[Vacancy]) -> VacancyOut:
 
 
 @router.get("", response_model=VacancyPage)
-def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyPage:
+def list_vacancies(
+    params: Annotated[VacancyQuery, Query()], user: CurrentUser, db: DB
+) -> VacancyPage:
     now, profile = utcnow(), params.to_profile()
     conds: list[ColumnElement[bool]] = []
     if params.q:
@@ -91,14 +109,17 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
     if params.sources:
         conds.append(Vacancy.source.in_(params.sources))
     if params.status:
-        conds.append(Vacancy.status.in_(params.status))
+        conds.append(_status.in_(params.status))
     if params.days:  # exact: the engine's age filter uses the same date
         conds.append(_posted >= now - timedelta(days=params.days))
-    rows = db.scalars(select(Vacancy).where(*conds)).all()
+    found = db.execute(_with_state(user).where(*conds)).all()
+    rows = [v for v, _ in found]
+    state: dict[int, UserVacancyState | None] = {v.id: s for v, s in found}
+    hidden = {i for i, s in state.items() if s is not None and s.status == Status.hidden}
     d = decision_cache.decisions(str(db.get_bind().engine.url), profile, rows, now)
 
     # Filtered out ignores the default "all but hidden" exclusion; an explicit status applies.
-    matches = [r for r in rows if d[r.id].visible and (params.status or r.status != Status.hidden)]
+    matches = [r for r in rows if d[r.id].visible and (params.status or r.id not in hidden)]
     filtered = [r for r in rows if not d[r.id].visible]
     if not params.show_duplicates:
         matches, filtered = _first_per_key(matches), _first_per_key(filtered)
@@ -115,7 +136,7 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
         for x in db.scalars(select(Vacancy).where(Vacancy.dedupe_key.in_(keys))):
             dupes[x.dedupe_key].append(x)
     return VacancyPage(
-        items=[_out(r, d[r.id], dupes[r.dedupe_key]) for r in page],
+        items=[_out(r, state[r.id], d[r.id], dupes[r.dedupe_key]) for r in page],
         total=len(tab),
         counts=TabCounts(matches=len(matches), filtered=len(filtered)),
         page=params.page,
@@ -124,14 +145,13 @@ def list_vacancies(params: Annotated[VacancyQuery, Query()], db: DB) -> VacancyP
 
 
 @router.get("/summary", response_model=Summary)
-def summary(db: DB) -> Summary:
+def summary(user: CurrentUser, db: DB) -> Summary:
     count = func.count()
     by_source = {
         k: n for k, n in db.execute(select(Vacancy.source, count).group_by(Vacancy.source))
     }
-    by_status = {
-        k: n for k, n in db.execute(select(Vacancy.status, count).group_by(Vacancy.status))
-    }
+    mine = _with_state(user).with_only_columns(_status, count).group_by(_status)
+    by_status = {k: n for k, n in db.execute(mine)}
     fresh = db.scalar(select(count).where(_posted >= utcnow() - timedelta(hours=24)))
     return Summary(
         by_source=by_source,
@@ -140,25 +160,29 @@ def summary(db: DB) -> Summary:
     )
 
 
-def _profile(params: ProfileQuery, db: DB) -> tuple[FilterProfile, str | None]:
+def _profile(params: ProfileQuery, user: User, db: DB) -> tuple[FilterProfile, str | None]:
     """As the list (docs/UI_DESIGN.md, URL query params): any profile param, `profile` included,
     is the complete working copy, named after the base profile (null if unknown). Only a URL
     with none loads the active profile; no active profile = empty (everything visible)."""
+    mine = select(FilterProfileRow).where(FilterProfileRow.user_id == user.id)
     if params.model_fields_set:
-        base = db.get(FilterProfileRow, params.profile) if params.profile is not None else None
+        base = db.scalar(mine.where(FilterProfileRow.id == params.profile))
         return params.to_profile(), base.name if base else None
-    active = db.scalar(select(FilterProfileRow).where(FilterProfileRow.is_active))
+    active = db.scalar(mine.where(FilterProfileRow.is_active))
     if active is None:
         return FilterProfile(), None
     return FilterProfile.model_validate(active.profile), active.name
 
 
 @router.get("/{vacancy_id}", response_model=VacancyDetail)
-def get_vacancy(vacancy_id: int, params: Annotated[ProfileQuery, Query()], db: DB) -> VacancyDetail:
-    v = db.get(Vacancy, vacancy_id)
-    if not v:
+def get_vacancy(
+    vacancy_id: int, params: Annotated[ProfileQuery, Query()], user: CurrentUser, db: DB
+) -> VacancyDetail:
+    found = db.execute(_with_state(user).where(Vacancy.id == vacancy_id)).one_or_none()
+    if found is None:
         raise HTTPException(404, "Vacancy not found")
-    profile, name = _profile(params, db)
+    v, state = found
+    profile, name = _profile(params, user, db)
     now = utcnow()  # one row: no cache, so evaluated_at is exact
     d = evaluate(
         profile,
@@ -169,18 +193,23 @@ def get_vacancy(vacancy_id: int, params: Annotated[ProfileQuery, Query()], db: D
     )
     dupes = list(db.scalars(select(Vacancy).where(Vacancy.dedupe_key == v.dedupe_key)))
     decision = DecisionOut(**d.model_dump(), profile=name, evaluated_at=now)
-    return VacancyDetail(**_out(v, d, dupes).model_dump(), decision=decision)
+    return VacancyDetail(**_out(v, state, d, dupes).model_dump(), decision=decision)
 
 
 @router.patch("/{vacancy_id}", response_model=VacancyOut)
-def update_vacancy(vacancy_id: int, body: VacancyUpdate, db: DB) -> Vacancy:
+def update_vacancy(vacancy_id: int, body: VacancyUpdate, user: CurrentUser, db: DB) -> VacancyOut:
     v = db.get(Vacancy, vacancy_id)
     if not v:
         raise HTTPException(404, "Vacancy not found")
-    changes = body.model_dump(exclude_unset=True, exclude_none=True)
-    if "status" in changes and changes["status"] != v.status:
-        v.status_changed_at = utcnow()
-    for k, val in changes.items():
-        setattr(v, k, val)
-    db.commit()
-    return v
+    key = {"user_id": user.id, "vacancy_id": v.id}
+    if changes := body.model_dump(exclude_unset=True, exclude_none=True):
+        new = insert(UserVacancyState).values(**key, status=Status.new, notes="")
+        db.execute(new.on_conflict_do_nothing())  # two first PATCHes may arrive together
+    state = db.get(UserVacancyState, key)
+    if state is not None:
+        if "status" in changes and changes["status"] != state.status:
+            state.status_changed_at = utcnow()
+        for k, val in changes.items():
+            setattr(state, k, val)
+        db.commit()
+    return _own(v, state)

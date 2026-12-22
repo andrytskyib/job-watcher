@@ -5,8 +5,9 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.auth import first_admin
 from app.db import SessionLocal
-from app.models import Source, Status, Vacancy, utcnow
+from app.models import Source, Status, UserVacancyState, Vacancy, utcnow
 from app.services.dedupe import dedupe_key
 
 COMPANIES = ["SoftServe", "EPAM", "GlobalLogic", "Grammarly", "MacPaw", "Preply", "Ajax Systems"]
@@ -51,7 +52,6 @@ def make_vacancies(n: int = 20, seed: int = 42) -> list[Vacancy]:
                 published_at=published,
                 first_seen_at=published,
                 last_seen_at=now,
-                status=rnd.choice([Status.new] * 5 + list(Status)),
                 dedupe_key=dedupe_key(company, title),
             )
         )
@@ -79,7 +79,6 @@ def make_vacancies(n: int = 20, seed: int = 42) -> list[Vacancy]:
                 source=other,
                 external_id=f"seed-dup-{i}",
                 url=f"https://example.org/jobs/dup-{i}",
-                status=Status.new,
             )
         )
     return out
@@ -99,8 +98,14 @@ def main() -> None:
         )
         vs = make_vacancies()
         db.add_all(vs)
+        db.flush()
+        if admin := first_admin(db):  # statuses are per user
+            for v, status in zip(vs, Status, strict=False):
+                db.add(UserVacancyState(user_id=admin.id, vacancy_id=v.id, status=status))
         db.commit()
         print(f"Seeded {len(vs)} vacancies and 3 sources.")
+        if not admin:
+            print("No statuses: there is no admin yet (make create-admin EMAIL=...).")
 
 
 if __name__ == "__main__":

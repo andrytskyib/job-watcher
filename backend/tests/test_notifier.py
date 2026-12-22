@@ -9,11 +9,13 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
+from app.auth import first_admin
 from app.config import settings
 from app.models import FilterProfileRow, Vacancy
 from app.services import notifier
 
 Sent = list[dict[str, object]]
+pytestmark = pytest.mark.usefixtures("user")  # the first admin: who gets the messages
 
 
 @pytest.fixture
@@ -38,7 +40,10 @@ def tg(monkeypatch: pytest.MonkeyPatch) -> Callable[..., tuple[httpx.MockTranspo
 
 
 def profile(db: Session, name: str, notify: bool = True, **rules: object) -> None:
-    db.add(FilterProfileRow(name=name, notify=notify, profile={"name": name, **rules}))
+    owner = first_admin(db)
+    assert owner is not None
+    p = {"name": name, **rules}
+    db.add(FilterProfileRow(user_id=owner.id, name=name, notify=notify, profile=p))
     db.commit()
 
 

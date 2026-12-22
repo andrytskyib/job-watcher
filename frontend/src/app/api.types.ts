@@ -116,7 +116,8 @@ export interface paths {
     };
     /**
      * Telegram Status
-     * @description The bot config itself stays server-side; the UI only learns whether it is set.
+     * @description The bot config itself stays server-side; the UI only learns whether it is set. Until #27
+     *     the one chat is the first admin's: nobody else's profiles send.
      */
     get: operations['telegram_status_api_profiles_telegram_get'];
     put?: never;
@@ -652,7 +653,7 @@ export interface components {
     Status: 'new' | 'saved' | 'applied' | 'interview' | 'rejected' | 'hidden';
     /**
      * Summary
-     * @description Global counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied.
+     * @description Counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied.
      */
     Summary: {
       /** By Source */
@@ -661,7 +662,7 @@ export interface components {
       };
       /**
        * By Status
-       * @description Every status, zeros included
+       * @description The caller's own; zeros included
        */
       by_status: {
         [key: string]: number;
@@ -760,7 +761,10 @@ export interface components {
       mismatch_reasons: string[];
       /** Missed Runs */
       missed_runs: number;
-      /** Notes */
+      /**
+       * Notes
+       * @default
+       */
       notes: string;
       /** Provenance */
       provenance: {
@@ -795,9 +799,10 @@ export interface components {
       seniority: string | null;
       /** Source */
       source: string;
+      /** @default new */
       status: components['schemas']['Status'];
       /** Status Changed At */
-      status_changed_at: string | null;
+      status_changed_at?: string | null;
       /** Tags */
       tags: string[];
       /** Title */
@@ -867,7 +872,10 @@ export interface components {
       mismatch_reasons: string[];
       /** Missed Runs */
       missed_runs: number;
-      /** Notes */
+      /**
+       * Notes
+       * @default
+       */
       notes: string;
       /** Provenance */
       provenance: {
@@ -902,9 +910,10 @@ export interface components {
       seniority: string | null;
       /** Source */
       source: string;
+      /** @default new */
       status: components['schemas']['Status'];
       /** Status Changed At */
-      status_changed_at: string | null;
+      status_changed_at?: string | null;
       /** Tags */
       tags: string[];
       /** Title */

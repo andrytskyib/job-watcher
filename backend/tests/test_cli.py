@@ -114,13 +114,15 @@ def test_scrape_unknown_source_exits_2(capsys: pytest.CaptureFixture[str]) -> No
     assert "unknown source: nope" in capsys.readouterr().err
 
 
-def test_explain_unknown_id(dev_db: Session, capsys: pytest.CaptureFixture[str]) -> None:
+def test_explain_unknown_id(
+    user: User, dev_db: Session, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert main(["explain", "999"]) == 1
     assert "no vacancy with id 999" in capsys.readouterr().err
 
 
 def test_explain_without_decisions(
-    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+    user: User, add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     v = add()
     assert main(["explain", str(v.id)]) == 0
@@ -128,10 +130,10 @@ def test_explain_without_decisions(
 
 
 def test_explain_prints_decision_trace(
-    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+    user, add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     v = add(title="React Dev", company="Acme")
-    p = FilterProfileRow(name="frontend", profile={}, is_active=True)
+    p = FilterProfileRow(user_id=user.id, name="frontend", profile={}, is_active=True)
     dev_db.add(p)
     dev_db.flush()
     results = [
@@ -158,8 +160,39 @@ def test_explain_prints_decision_trace(
     assert "unverified: category" not in out
 
 
+def test_explain_is_per_user(
+    add: Callable[..., Vacancy],
+    make_user: Callable[..., User],
+    dev_db: Session,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    v = add()
+    assert main(["explain", str(v.id)]) == 1
+    assert "run create-admin" in capsys.readouterr().err
+    for name in ("ann", "bob"):
+        u = make_user(f"{name}@x.io")
+        p = FilterProfileRow(user_id=u.id, name=f"{name}'s", profile={}, is_active=True)
+        dev_db.add(p)
+        dev_db.flush()
+        dev_db.add(
+            FilterDecision(
+                vacancy_id=v.id, profile_id=p.id, visible=True, score=1, profile_version=1
+            )
+        )
+    dev_db.commit()
+    for args, shown, not_shown in (
+        ([], "ann's", "bob's"),
+        (["--user", "Bob@x.io"], "bob's", "ann's"),
+    ):
+        assert main(["explain", str(v.id), *args]) == 0
+        out = capsys.readouterr().out
+        assert shown in out and not_shown not in out
+    assert main(["explain", str(v.id), "--user", "no@x.io"]) == 1
+    assert "no user no@x.io" in capsys.readouterr().err
+
+
 def test_explain_strips_terminal_control_chars(
-    add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+    user: User, add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     v = add(title="Dev \x1b]8;;evil\x07link\u202e", company="Acme\r\nFake line")
     dev_db.commit()

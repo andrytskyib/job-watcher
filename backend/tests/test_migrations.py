@@ -8,8 +8,10 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 from alembic.config import Config
+from sqlalchemy.orm import sessionmaker
 
 from alembic import command
+from app import cli
 from app.config import settings
 from app.db import create_database, make_engine, scratch_url
 from app.filters.profile import FilterProfile, KeywordRule, WorkFormatPrefs
@@ -191,3 +193,73 @@ def test_chain_runs_base_head_base(engine: sa.Engine, cfg: Config) -> None:
     command.downgrade(cfg, "base")
     assert set(sa.inspect(engine).get_table_names()) == {"alembic_version"}
     command.upgrade(cfg, "head")
+
+
+USERS = "d1a5c70b3e23"  # #23: users exist, state is still on vacancies
+
+
+def _seed_state(engine: sa.Engine) -> None:
+    cols = (
+        "id, source, external_id, url, title, company, description, tags, first_seen_at, "
+        "last_seen_at, dedupe_key, status, notes, status_changed_at"
+    )
+    common = "'u', 't', 'c', '', '[]', '2026-12-01', '2026-12-01', 'k'"
+    with engine.begin() as c:
+        c.execute(
+            sa.text(
+                f"INSERT INTO vacancies ({cols}) VALUES "  # noqa: S608
+                f"(1, 'dou', 'a', {common}, 'saved', 'call', '2026-12-02'), "
+                f"(2, 'dou', 'b', {common}, 'new', 'note only', null), "
+                f"(3, 'dou', 'c', {common}, 'new', '', '2026-12-03'), "
+                f"(4, 'dou', 'd', {common}, 'new', '', null)"
+            )
+        )
+        c.execute(
+            sa.text(
+                "INSERT INTO filter_profiles (id, name, profile, notify, is_active) VALUES "
+                "(1, 'p', '{}', true, true), (2, 'q', '{}', false, true)"
+            )
+        )
+
+
+def test_state_moves_to_the_first_admin_and_back(
+    engine: sa.Engine, cfg: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    command.upgrade(cfg, USERS)
+    _seed_state(engine)
+    before = _rows(engine, "SELECT id, status, notes, status_changed_at FROM vacancies ORDER BY id")
+    with pytest.raises(RuntimeError, match="run `create-admin` first"):
+        command.upgrade(cfg, "head")
+    assert _rows(engine, "SELECT version_num FROM alembic_version") == [(USERS,)]  # #23 stays
+
+    # As the operator does it: create-admin at the #23 revision, then migrate again.
+    monkeypatch.setattr(cli, "SessionLocal", sessionmaker(engine))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "a long password")
+    assert cli.main(["create-admin", "ann@x.io"]) == 0
+    assert cli.main(["create-admin", "zoe@x.io"]) == 0
+    command.upgrade(cfg, "head")
+    [(ann,), (zoe,)] = _rows(engine, "SELECT id FROM users ORDER BY id")
+    state = "SELECT vacancy_id, status, notes, status_changed_at FROM user_vacancy_state"
+    assert _rows(engine, f"{state} WHERE user_id = {ann} ORDER BY vacancy_id") == before[:3]
+    assert _rows(engine, "SELECT id, user_id, is_active FROM filter_profiles ORDER BY id") == [
+        (1, ann, True),
+        (2, ann, False),  # one active per user
+    ]
+
+    with engine.begin() as c:
+        c.execute(
+            sa.text(
+                "INSERT INTO user_vacancy_state (user_id, vacancy_id, status, notes) "
+                f"VALUES ({zoe}, 4, 'hidden', 'z')"
+            )
+        )
+        c.execute(
+            sa.text(
+                "INSERT INTO filter_profiles (id, user_id, name, profile, notify, is_active) "
+                f"VALUES (3, {zoe}, 'z', '{{}}', false, true)"
+            )
+        )
+    command.downgrade(cfg, USERS)
+    after = _rows(engine, "SELECT id, status, notes, status_changed_at FROM vacancies ORDER BY id")
+    assert after == before
+    assert _rows(engine, "SELECT name FROM filter_profiles ORDER BY id") == [("p",), ("q",)]

@@ -45,7 +45,6 @@ Unique on `(source, external_id)`.
 | closed_at | datetime \| null | set after missing from 2+ runs |
 | missed_runs | int | consecutive runs it was missing from; default 0 |
 | reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
-| status, status_changed_at, notes | | per user since #24: move to `user_vacancy_state` and are dropped here |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |
 
 `work_format` and `english_level` are checked on write (`@validates`); null is always allowed.
@@ -94,8 +93,9 @@ one outstanding token per email.
 ### `user_vacancy_state` (#24)
 
 PK `(user_id, vacancy_id)`, both FKs cascade on delete; index `(user_id, status)`. **No row = `new`
-with no notes** for that user (reads `LEFT JOIN` + `coalesce(status, 'new')`). Existing
-statuses and notes move to the first admin (ADR 0010 §10).
+with no notes** for that user (reads `LEFT JOIN` + `coalesce(status, 'new')`). Migration
+`e4b7c2d91a05` moved the old statuses and notes to the first admin (ADR 0010 §10); a repost
+starts as `new` for everyone, like any new row.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -134,7 +134,7 @@ Named `FilterProfileRow` so it doesn't clash with the pydantic `FilterProfile`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| user_id | FK → users | #24; not null, cascade on delete. Existing profiles go to the first admin |
+| user_id | FK → users | not null, cascade on delete |
 | name | str(100) | e.g. "Angular remote" |
 | profile | JSON | `FilterProfile` from `app/filters/profile.py` |
 | notify | bool | Telegram notifications for this profile |
@@ -146,7 +146,7 @@ Migration `70bda7258306` copied every `saved_filters` row here (inactive), mappe
 `saved_filters` (#16); its downgrade recreates the table empty.
 
 Served by `/api/profiles`, scoped to the session user (a foreign id is 404). At most one row
-**per user** has `is_active` (since #24 also a partial unique index on `user_id WHERE
+**per user** has `is_active` (partial unique index `uq_filter_profiles_active` on `user_id WHERE
 is_active`): `PATCH {"is_active": true}` clears it on the user's other rows. `name`/`notify`
 are copied into the `profile` JSON on every write.
 

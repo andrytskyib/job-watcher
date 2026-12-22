@@ -48,7 +48,7 @@ a CV parser fills the filter profile.
 | DB | `make db-up` · `make db-down` · `make migrate` · `make create-admin EMAIL=…` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | one scraper | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
 | full pipeline once | `make run-once` (fixtures, no network) |
-| why a vacancy is visible/hidden | `cd backend && uv run python -m app.cli explain ID` |
+| why a vacancy is visible/hidden | `cd backend && uv run python -m app.cli explain ID [--user EMAIL]` (default: first admin) |
 | refresh a fixture | `make refresh-fixtures SOURCE=dou-frontend` (network, once) |
 
 | E2E (Playwright) | `make e2e` · `make e2e-smoke` · `make e2e-ui` · `make e2e-report` |

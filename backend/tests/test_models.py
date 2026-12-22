@@ -25,8 +25,9 @@ def test_work_format_and_english_level_choices() -> None:
         Vacancy(english_level="fluent")
 
 
-def test_filter_decision_round_trip(db, add) -> None:
-    profile = FilterProfileRow(name="Angular", profile=FilterProfile(name="Angular").model_dump())
+def test_filter_decision_round_trip(user, db, add) -> None:
+    p = FilterProfile(name="Angular").model_dump()
+    profile = FilterProfileRow(user_id=user.id, name="Angular", profile=p)
     db.add(profile)
     db.commit()
     v = add()

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import first_admin
 from app.config import settings
 from app.filters.engine import evaluate
 from app.filters.profile import FilterProfile
@@ -115,7 +116,15 @@ def _messages(
         )
         for o in db.scalars(q):
             earlier.setdefault(o.dedupe_key, []).append(o)
-    for p in db.scalars(select(FilterProfileRow).where(FilterProfileRow.notify)):
+    # TELEGRAM_CHAT_ID is one chat for the whole server: the first admin's. #27 gives each user
+    # their own chat and loops over the users here.
+    owner = first_admin(db)
+    if owner is None or not owner.is_active:
+        return []
+    mine = select(FilterProfileRow).where(
+        FilterProfileRow.notify, FilterProfileRow.user_id == owner.id
+    )
+    for p in db.scalars(mine):
         try:
             profile = FilterProfile.model_validate(p.profile)
         except ValidationError:

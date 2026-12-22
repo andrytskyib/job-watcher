@@ -24,17 +24,18 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import models
 from app.api.runs import get_fetcher
-from app.auth import cookie_name, new_session
+from app.auth import cookie_name, first_admin, new_session
 from app.config import settings
 from app.db import SessionLocal, create_database, get_db, make_engine, scratch_url
 from app.fetchers import PoliteFetcher
-from app.models import Base, Role, Source, User, Vacancy
+from app.models import Base, Role, Source, User, UserVacancyState, Vacancy
 from app.schemas import Email, NewPassword
 from app.services import decision_cache, scheduler
 from app.services.dedupe import dedupe_key
@@ -52,7 +53,8 @@ _WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker databases
 _NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _FAKE = "/__fake_sources__/"
 _FAKE_PATH_RE = re.compile(r"w(\d{1,2})/(.+)")  # w<worker>/<path>, as _WorkerFetcher asks
-_DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at")
+_DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at", "status_changed_at")
+_STATE = ("status", "notes", "status_changed_at")  # per user, not columns of vacancies
 
 _worker: ContextVar[str] = ContextVar("e2e_worker", default="0")
 _engines: dict[str, Engine] = {}
@@ -171,6 +173,8 @@ class SeedIn(BaseModel):
     file: str | None = None
     vacancies: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
+    # Whose status/notes the vacancies carry (email); default: the first admin, if any.
+    user: Email | None = None
 
 
 class UserIn(BaseModel):
@@ -188,17 +192,19 @@ class FakeSourceIn(BaseModel):
     status: int = Field(500, ge=200, le=599)  # 200 = serve normally again
 
 
-def _rows(data: dict[str, Any]) -> list[Base]:
-    out: list[Base] = []
+def _rows(data: dict[str, Any]) -> list[tuple[Base, dict[str, Any]]]:
+    """Each row, and for a vacancy the per-user state given with it."""
+    out: list[tuple[Base, dict[str, Any]]] = []
     for s in data.get("sources", []):
-        out.append(Source(**_dates(s)))
+        out.append((Source(**_dates(s)), {}))
     for i, v in enumerate(data.get("vacancies", [])):
         v = _dates(v)
         v.setdefault("source", "dou")
         v.setdefault("external_id", f"e2e-{i}")
         v.setdefault("url", f"https://example.com/jobs/{v['source']}/{v['external_id']}")
         v.setdefault("dedupe_key", dedupe_key(v.get("company", ""), v["title"]))
-        out.append(Vacancy(**v))
+        state = {k: v.pop(k) for k in _STATE if k in v}
+        out.append((Vacancy(**v), state))
     return out
 
 
@@ -250,7 +256,15 @@ def mount_e2e(app: FastAPI) -> None:
             data = json.loads(path.read_text(encoding="utf-8"))
         rows = _rows(data)
         with Session(_engine()) as db:
-            db.add_all(rows)
+            if body.user is None:
+                owner = first_admin(db)
+            elif (owner := db.scalar(select(User).where(User.email == body.user))) is None:
+                raise HTTPException(422, "no such user")
+            db.add_all([r for r, _ in rows])
+            db.flush()
+            for r, state in rows:
+                if owner and state and isinstance(r, Vacancy):
+                    db.add(UserVacancyState(user_id=owner.id, vacancy_id=r.id, **state))
             db.commit()
         return {"rows": len(rows)}
 

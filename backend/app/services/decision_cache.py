@@ -22,7 +22,7 @@ def row_dto(v: Vacancy) -> VacancyDTO:
     return VacancyDTO.model_validate({f: getattr(v, f) for f in _DTO_FIELDS})
 
 
-# ponytail: per-process dict, fine for one user and one uvicorn worker. Per DB + profile + day
+# ponytail: per-process dict, fine for a few users and one uvicorn worker. Per DB + profile + day
 # (so the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
 # The DB is in the key because e2e workers each have their own DB with overlapping ids.
 _cache: OrderedDict[str, dict[int, tuple[datetime, Decision]]] = OrderedDict()

@@ -1,24 +1,24 @@
 import logging
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
 
-from app.auth import current_user
+from app.auth import CurrentUser, first_admin
 from app.db import DB
 from app.filters.profile import FilterProfile
-from app.models import FilterDecision, FilterProfileRow, Vacancy, utcnow
+from app.models import FilterDecision, FilterProfileRow, User, Vacancy, utcnow
 from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats, TelegramStatus
 from app.services import notifier
 
-router = APIRouter(prefix="/api/profiles", tags=["profiles"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/api/profiles", tags=["profiles"])
 log = logging.getLogger(__name__)
 
 
-def _get(db: DB, profile_id: int) -> FilterProfileRow:
+def _get(db: DB, user: User, profile_id: int) -> FilterProfileRow:
     p = db.get(FilterProfileRow, profile_id)
-    if not p:
+    if not p or p.user_id != user.id:  # another user's: same answer as none
         raise HTTPException(404, "Profile not found")
     return p
 
@@ -69,20 +69,24 @@ def _sync(p: FilterProfileRow) -> None:
 
 
 @router.get("/telegram", response_model=TelegramStatus)
-def telegram_status() -> TelegramStatus:
-    """The bot config itself stays server-side; the UI only learns whether it is set."""
-    return TelegramStatus(configured=notifier.configured())
+def telegram_status(user: CurrentUser, db: DB) -> TelegramStatus:
+    """The bot config itself stays server-side; the UI only learns whether it is set. Until #27
+    the one chat is the first admin's: nobody else's profiles send."""
+    owner = first_admin(db)
+    return TelegramStatus(
+        configured=notifier.configured() and owner is not None and owner.id == user.id
+    )
 
 
 @router.get("", response_model=list[ProfileOut])
-def list_profiles(db: DB) -> list[ProfileOut]:
-    rows = db.scalars(select(FilterProfileRow).order_by(FilterProfileRow.name)).all()
-    return _out(list(rows), db)
+def list_profiles(user: CurrentUser, db: DB) -> list[ProfileOut]:
+    mine = select(FilterProfileRow).where(FilterProfileRow.user_id == user.id)
+    return _out(list(db.scalars(mine.order_by(FilterProfileRow.name))), db)
 
 
 @router.post("", response_model=ProfileOut, status_code=201)
-def create_profile(body: ProfileIn, db: DB) -> ProfileOut:
-    p = FilterProfileRow(**body.model_dump(mode="json"), is_active=False)
+def create_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
+    p = FilterProfileRow(**body.model_dump(mode="json"), user_id=user.id, is_active=False)
     _sync(p)
     db.add(p)
     db.commit()
@@ -90,14 +94,15 @@ def create_profile(body: ProfileIn, db: DB) -> ProfileOut:
 
 
 @router.patch("/{profile_id}", response_model=ProfileOut)
-def update_profile(profile_id: int, body: ProfilePatch, db: DB) -> ProfileOut:
-    p = _get(db, profile_id)
+def update_profile(profile_id: int, body: ProfilePatch, user: CurrentUser, db: DB) -> ProfileOut:
+    p = _get(db, user, profile_id)
+    if body.is_active:  # one active per user (unique index): clear the others before setting it
+        # The user's row is the lock: two activations at once run one after the other.
+        db.execute(select(User.id).where(User.id == user.id).with_for_update())
+        others = (FilterProfileRow.user_id == user.id) & (FilterProfileRow.id != p.id)
+        db.execute(update(FilterProfileRow).where(others).values(is_active=False))
     for k, v in body.model_dump(mode="json", exclude_none=True).items():
         setattr(p, k, v)
-    if body.is_active:  # at most one active profile
-        db.execute(
-            update(FilterProfileRow).where(FilterProfileRow.id != p.id).values(is_active=False)
-        )
     _sync(p)
     try:  # a stored profile that no longer validates is fixed by sending a full one
         FilterProfile.model_validate(p.profile)
@@ -109,6 +114,6 @@ def update_profile(profile_id: int, body: ProfilePatch, db: DB) -> ProfileOut:
 
 
 @router.delete("/{profile_id}", status_code=204)
-def delete_profile(profile_id: int, db: DB) -> None:
-    db.delete(_get(db, profile_id))
+def delete_profile(profile_id: int, user: CurrentUser, db: DB) -> None:
+    db.delete(_get(db, user, profile_id))
     db.commit()

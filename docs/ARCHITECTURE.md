@@ -93,10 +93,11 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   logged by type only, and the `httpx` loggers are kept at WARNING process-wide (scraper
   request lines too): the request URL holds the token. A failure never fails the run.
   `GET /api/profiles/telegram` tells the UI whether the bot is configured; the Profiles page
-  shows a notice when it is not.
+  shows a notice when it is not. Until #27 there is one chat, the first admin's: only their
+  profiles send, and everyone else sees "not configured".
 - **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
-  makes it the one active profile (one per user from #24), list items carry stats from the
+  makes it the one active profile of that user, list items carry stats from the
   stored decisions;
   `POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
   `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run
@@ -160,7 +161,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 `unverified`, `mismatch_reasons` (hard MISMATCH reasons) and `salary_usd_min/max` (a non-USD
 salary converted with the engine's rates, for display). Param names: `docs/UI_DESIGN.md`.
 `GET /api/vacancies/summary` gives the dashboard's counts (no profile applied): `by_source`
-(global), `by_status` (every status; the caller's own from #24) and `new_24h` (posted, else
+(global), `by_status` (every status; the caller's own) and `new_24h` (posted, else
 first seen, within 24 h of the app clock); the dashboard gets its Matches counts from the list
 endpoint.
 

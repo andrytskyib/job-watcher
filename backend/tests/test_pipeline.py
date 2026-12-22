@@ -169,10 +169,11 @@ def test_duplicate_item_in_one_run_is_stored_once(db):
     assert run(db, edit=twice).per_source["dou-frontend"] == (12, 12)
 
 
-def test_active_profile_stores_decisions_and_hides_mismatches(db):
-    active = FilterProfileRow(name="backend", profile={"categories": ["backend"]}, is_active=True)
+def test_active_profile_stores_decisions_and_hides_mismatches(user, db):
+    p = {"categories": ["backend"]}
+    active = FilterProfileRow(user_id=user.id, name="backend", profile=p, is_active=True)
     db.add(active)
-    db.add(FilterProfileRow(name="off", profile={}, is_active=False))
+    db.add(FilterProfileRow(user_id=user.id, name="off", profile={}, is_active=False))
     db.commit()
     summary = run(db)
     decisions = db.scalars(select(FilterDecision)).all()
@@ -184,7 +185,7 @@ def test_active_profile_stores_decisions_and_hides_mismatches(db):
     assert db.scalar(select(func.count()).select_from(FilterDecision)) == 23
 
 
-def test_stored_rows_re_evaluate_to_the_scrape_time_decision(db):
+def test_stored_rows_re_evaluate_to_the_scrape_time_decision(make_user, db):
     """The list re-evaluates stored rows (ADR 0007): enriched values read back as explicit must
     give the decision the pipeline made from the parsed DTO."""
     profiles = [
@@ -193,7 +194,8 @@ def test_stored_rows_re_evaluate_to_the_scrape_time_decision(db):
          "employment_types": ["full-time"], "work_format": {"my_locations": ["Kyiv"]}},
     ]  # fmt: skip
     for i, p in enumerate(profiles):
-        db.add(FilterProfileRow(name=f"p{i}", profile=p, is_active=True))
+        owner = make_user(f"u{i}@x.io")
+        db.add(FilterProfileRow(user_id=owner.id, name=f"p{i}", profile=p, is_active=True))
     db.commit()
     run(db)
     decisions = db.scalars(select(FilterDecision)).all()
@@ -242,10 +244,11 @@ def test_unknown_scraper_fails_only_its_source(db):
     assert db.scalar(select(Source).where(Source.name == "nope")) is None
 
 
-def test_invalid_stored_profile_is_skipped_not_fatal(db):
+def test_invalid_stored_profile_is_skipped_not_fatal(user, make_user, db):
     run(db)
-    bad = FilterProfileRow(name="bad", profile={"seniority": ["wizard"]}, is_active=True)
-    good = FilterProfileRow(name="good", profile={}, is_active=True)
+    p, other = {"seniority": ["wizard"]}, make_user("b@x.io")
+    bad = FilterProfileRow(user_id=user.id, name="bad", profile=p, is_active=True)
+    good = FilterProfileRow(user_id=other.id, name="good", profile={}, is_active=True)
     db.add_all([bad, good])
     db.commit()
     run(db, edit={"dou-frontend": drop_item(DOU_ITEM)})
@@ -303,8 +306,8 @@ def test_repost_is_not_linked_while_a_sibling_source_did_not_answer(db, kw):
     assert dou(db, "999999").reposted_from is None  # DOU_ITEM may still be live there
 
 
-def test_invalid_profile_loses_its_old_decisions(db):
-    p = FilterProfileRow(name="p", profile={}, is_active=True)
+def test_invalid_profile_loses_its_old_decisions(user, db):
+    p = FilterProfileRow(user_id=user.id, name="p", profile={}, is_active=True)
     db.add(p)
     db.commit()
     run(db)
@@ -366,11 +369,11 @@ def test_error_summary_is_short_and_has_no_urls():
     assert time.perf_counter() - t0 < 1  # uncapped, these took tens of seconds
 
 
-def test_run_notifies_only_new_jobs(db, monkeypatch):
+def test_run_notifies_only_new_jobs(user, db, monkeypatch):
     """Real message building, faked sending: counts what a catch-all profile is told."""
     from app.services import notifier
 
-    db.add(FilterProfileRow(name="all", notify=True, profile={"name": "all"}))
+    db.add(FilterProfileRow(user_id=user.id, name="all", notify=True, profile={"name": "all"}))
     db.commit()
     got: list[int] = []
 

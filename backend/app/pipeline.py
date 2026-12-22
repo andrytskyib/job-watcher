@@ -215,8 +215,9 @@ def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, Vacancy
 
 
 def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
-    """Stores one FilterDecision per (seen vacancy, active profile); returns the visible count:
-    visible under at least one active profile, or every seen vacancy when none is active."""
+    """Stores one FilterDecision per (seen vacancy, active profile), every user's; returns the
+    visible count: visible under at least one active profile, or every seen vacancy when none is
+    active."""
     parsed: list[tuple[int, FilterProfile]] = []
     for p in db.scalars(select(FilterProfileRow).where(FilterProfileRow.is_active)):
         try:

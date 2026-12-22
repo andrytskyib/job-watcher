@@ -127,6 +127,11 @@ def current_user(request: Request, db: DB) -> User:
     return user
 
 
+def first_admin(db: DB) -> User | None:
+    """The lowest-id admin: the default user of the CLI, and who the pre-#24 data went to."""
+    return db.scalar(select(User).where(User.role == Role.admin).order_by(User.id).limit(1))
+
+
 CurrentUser = Annotated[User, Depends(current_user)]
 
 

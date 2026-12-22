@@ -81,7 +81,7 @@ the app's. `make db-down` stops Postgres; the data stays in the volume.
 | tests / lint / types | `make test` · `make lint` · `make typecheck` |
 | all checks | `make check` |
 | one source | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
-| why a vacancy is shown or hidden | `cd backend && uv run python -m app.cli explain ID` |
+| why a vacancy is shown or hidden | `cd backend && uv run python -m app.cli explain ID [--user EMAIL]` (default: first admin) |
 | new migration | `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | Playwright | `make e2e` |
 

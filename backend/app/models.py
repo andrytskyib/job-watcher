@@ -9,10 +9,12 @@ from sqlalchemy import (
     CheckConstraint,
     Enum,
     ForeignKey,
+    Index,
     String,
     Text,
     UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
@@ -115,9 +117,6 @@ class Vacancy(Base):
     published_at: Mapped[datetime | None]
     first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
-    status: Mapped[Status] = mapped_column(_enum(Status), default=Status.new, index=True)
-    status_changed_at: Mapped[datetime | None]  # last status PATCH that changed it; null = never
-    notes: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str] = mapped_column(String(800), index=True)
     # Enrichment: per-field provenance ("explicit" | "parsed" | "unknown") and derived facts.
     provenance: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
@@ -143,6 +142,23 @@ class Vacancy(Base):
         return value
 
 
+class UserVacancyState(Base):
+    """One user's status and notes for a vacancy. No row = `new`, no notes."""
+
+    __tablename__ = "user_vacancy_state"
+    __table_args__ = (Index("ix_user_vacancy_state_user_id_status", "user_id", "status"),)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    vacancy_id: Mapped[int] = mapped_column(
+        ForeignKey("vacancies.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[Status] = mapped_column(_enum(Status), default=Status.new)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status_changed_at: Mapped[datetime | None]  # last status PATCH that changed it; null = never
+
+
 class Source(Base):
     __tablename__ = "sources"
 
@@ -164,8 +180,17 @@ class FilterProfileRow(Base):
     """A stored `app.filters.profile.FilterProfile` (named *Row* to avoid the clash)."""
 
     __tablename__ = "filter_profiles"
+    __table_args__ = (  # one active profile per user
+        Index(
+            "uq_filter_profiles_active",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(100))
     profile: Mapped[dict[str, Any]] = mapped_column(default=dict)  # FilterProfile JSON
     notify: Mapped[bool] = mapped_column(default=False)

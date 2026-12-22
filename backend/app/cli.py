@@ -15,11 +15,12 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import db as app_db
+from app.auth import first_admin
 from app.db import SessionLocal, create_database, make_engine, scratch_url
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
 from app.import_sqlite import ImportRefused, import_sqlite
-from app.models import Base, FilterDecision, FilterProfileRow, Vacancy, utcnow
+from app.models import Base, FilterDecision, FilterProfileRow, User, Vacancy, utcnow
 from app.pipeline import run_once
 from app.schemas import Email, NewPassword
 from app.scrapers.base import Fetcher
@@ -86,8 +87,16 @@ async def _scrape(cfg: SourcesFile, src: SourceConfig, fixtures: bool) -> int:
     return 0
 
 
-def _explain(vacancy_id: int) -> int:
+def _explain(vacancy_id: int, email: str | None) -> int:
     with SessionLocal() as db:
+        if email is None:
+            user = first_admin(db)
+        else:
+            user = db.scalar(select(User).where(User.email == email.strip().lower()))
+        if user is None:
+            who = f"no user {safe_line(email)}" if email else "no admin yet: run create-admin"
+            print(who, file=sys.stderr)
+            return 1
         v = db.get(Vacancy, vacancy_id)
         if v is None:
             print(f"no vacancy with id {vacancy_id}", file=sys.stderr)
@@ -96,10 +105,12 @@ def _explain(vacancy_id: int) -> int:
         rows = db.execute(
             select(FilterDecision, FilterProfileRow.name)
             .join(FilterProfileRow, FilterProfileRow.id == FilterDecision.profile_id)
-            .where(FilterDecision.vacancy_id == vacancy_id)
+            .where(FilterDecision.vacancy_id == vacancy_id, FilterProfileRow.user_id == user.id)
         ).all()
     if not rows:
-        print("no filter decisions (no active profile when the pipeline last ran)")
+        print(
+            f"no filter decisions for {user.email} (no active profile when the pipeline last ran)"
+        )
         return 0
     for d, profile in rows:
         print(
@@ -183,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     explain = sub.add_parser("explain", help="print the stored filter decisions of one vacancy")
     explain.add_argument("id", type=int, help="vacancy id")
+    explain.add_argument("--user", metavar="EMAIL", help="whose profiles; default: first admin")
     imp = sub.add_parser("import-sqlite", help="copy the old SQLite file into Postgres, once")
     imp.add_argument("path", type=Path, help="e.g. jobwatcher.db")
     imp.add_argument("--force", action="store_true", help="DELETE the rows Postgres has first")
@@ -194,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "import-sqlite":
         return _import_sqlite(args.path, args.force)
     if args.cmd == "explain":
-        return _explain(args.id)
+        return _explain(args.id, args.user)
     cfg = load_sources()
     if args.cmd == "scrape":
         src = next((s for s in cfg.sources if s.name == args.name), None)

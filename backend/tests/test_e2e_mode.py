@@ -111,6 +111,29 @@ def test_clock_is_per_worker(client: TestClient):
     assert models.utcnow().year != 2030  # outside a request: real clock
 
 
+def test_seed_gives_state_to_one_user(client: TestClient):
+    client.app.dependency_overrides.pop(current_user)
+    client.post("/__test__/reset")
+    ids = {}
+    for email, role in (("a@x.io", "admin"), ("b@x.io", "user")):
+        c = client.post("/__test__/user", json={"email": email, "role": role}).json()["cookie"]
+        ids[email] = {"Cookie": f"{c['name']}={c['value']}"}
+    row = {"title": "T", "status": "saved", "status_changed_at": "2030-01-01T12:00:00Z"}
+    client.post("/__test__/seed", json={"vacancies": [row]})
+    second = {"title": "U", "external_id": "u", "notes": "hi"}
+    client.post("/__test__/seed", json={"vacancies": [second], "user": "b@x.io"})
+    client.cookies.clear()
+
+    def state(email: str) -> dict[str, tuple[str, str]]:
+        items = client.get("/api/vacancies", headers=ids[email]).json()["items"]
+        return {v["title"]: (v["status"], v["notes"]) for v in items}
+
+    assert state("a@x.io") == {"T": ("saved", ""), "U": ("new", "")}
+    assert state("b@x.io") == {"T": ("new", ""), "U": ("new", "hi")}
+    r = client.post("/__test__/seed", json={"vacancies": [row], "user": "no@x.io"})
+    assert r.status_code == 422
+
+
 def test_reset_clears_the_rate_limits(client: TestClient):
     limiter.hit("login", ("nobody@x.io", 1))
     client.post("/__test__/reset")

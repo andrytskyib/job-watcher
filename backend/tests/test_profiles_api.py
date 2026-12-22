@@ -99,11 +99,11 @@ def test_profile_stats(client, db: Session, add):
     assert db.scalars(select(FilterDecision.profile_id)).all() == [other]  # cascade
 
 
-def test_invalid_stored_profile_is_left_out_not_a_500(client, db: Session):
+def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session):
     db.add_all(
         [
-            FilterProfileRow(name="bad", profile={"seniority": ["wizard"]}),
-            FilterProfileRow(name="good", profile={}),
+            FilterProfileRow(user_id=user.id, name="bad", profile={"seniority": ["wizard"]}),
+            FilterProfileRow(user_id=user.id, name="good", profile={}),
         ]
     )
     db.commit()
@@ -112,8 +112,8 @@ def test_invalid_stored_profile_is_left_out_not_a_500(client, db: Session):
     assert [p["name"] for p in r.json()] == ["good"]
 
 
-def test_patch_of_an_invalid_stored_profile_needs_a_full_profile(client, db: Session):
-    bad = FilterProfileRow(name="bad", profile={"seniority": ["wizard"]})
+def test_patch_of_an_invalid_stored_profile_needs_a_full_profile(user, client, db: Session):
+    bad = FilterProfileRow(user_id=user.id, name="bad", profile={"seniority": ["wizard"]})
     db.add(bad)
     db.commit()
     r = client.patch(f"/api/profiles/{bad.id}", json={"is_active": True})

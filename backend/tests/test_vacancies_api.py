@@ -340,11 +340,11 @@ def detail(client, vid: int, **params) -> dict[str, Any]:
 
 
 @pytest.fixture
-def saved(db):
+def saved(user, db):
     from app.models import FilterProfileRow
 
     def _saved(name: str, active: bool = False, **profile) -> int:
-        p = FilterProfileRow(name=name, profile=profile, is_active=active)
+        p = FilterProfileRow(user_id=user.id, name=name, profile=profile, is_active=active)
         db.add(p)
         db.commit()
         return p.id

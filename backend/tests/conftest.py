@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth import cookie_name, new_session
 from app.db import create_database, get_db, make_engine, scratch_url
 from app.main import app
-from app.models import Base, Role, User, Vacancy
+from app.models import Base, Role, User, UserVacancyState, Vacancy
 from app.services import passwords
 from app.services.dedupe import dedupe_key
 from app.services.rate_limit import limiter
@@ -141,11 +141,13 @@ def client(user: User, sign_in: Callable[[User], TestClient]) -> TestClient:
 
 
 @pytest.fixture
-def add(db: Session) -> Callable[..., Vacancy]:
+def add(db: Session, request: pytest.FixtureRequest) -> Callable[..., Vacancy]:
+    """Adds a vacancy; `status` and `notes` are those of `user`."""
     n = iter(range(10_000))
 
     def _add(title: str = "Python Dev", company: str = "Acme", **kw) -> Vacancy:
         kw.setdefault("source", "dou")
+        state = {k: kw.pop(k) for k in ("status", "notes") if k in kw}
         kw.setdefault("external_id", str(next(n)))
         v = Vacancy(
             title=title,
@@ -155,6 +157,10 @@ def add(db: Session) -> Callable[..., Vacancy]:
             **kw,
         )
         db.add(v)
+        db.flush()
+        if state:
+            user = request.getfixturevalue("user")
+            db.add(UserVacancyState(user_id=user.id, vacancy_id=v.id, **state))
         db.commit()
         return v
 

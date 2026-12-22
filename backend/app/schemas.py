@@ -199,9 +199,10 @@ class VacancyOut(BaseModel):
     published_at: datetime | None
     first_seen_at: datetime
     last_seen_at: datetime
-    status: Status
-    status_changed_at: datetime | None  # null = never moved (or before #17): no guessed age
-    notes: str
+    # The signed-in user's own (UserVacancyState); the defaults mean "no row".
+    status: Status = Status.new
+    status_changed_at: datetime | None = None  # null = never moved (or before #17): no guessed age
+    notes: str = ""
     dedupe_key: str
     provenance: dict[str, str]
     experience_years: float | None
@@ -227,10 +228,10 @@ class TabCounts(BaseModel):
 
 
 class Summary(BaseModel):
-    """Global counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied."""
+    """Counts for the dashboard (docs/UI_DESIGN.md, screen 7); no profile applied."""
 
     by_source: dict[str, int]
-    by_status: dict[Status, int] = Field(description="Every status, zeros included")
+    by_status: dict[Status, int] = Field(description="The caller's own; zeros included")
     new_24h: int = Field(description="Posted (published_at, else first seen) within 24 h")
 
 
