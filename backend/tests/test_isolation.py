@@ -74,21 +74,21 @@ def test_profiles_are_per_user(
     assert [p["is_active"] for p in client.get("/api/profiles").json()] == [True]
 
 
-def test_only_the_first_admins_profiles_notify(
+def test_profiles_notify_their_owners_chat(
     client: TestClient,
     bob: TestClient,
     user: User,
     add: Callable[..., Vacancy],
     db: Session,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for c, name in ((client, "ann"), (bob, "bob")):
         c.post("/api/profiles", json={"name": name, "notify": True})
     v = add()
-    assert [name for name, _ in notifier._messages(db, [v], None)] == ["ann"]
-    monkeypatch.setattr(notifier, "configured", lambda: True)
-    on = [c.get("/api/profiles/telegram").json()["configured"] for c in (client, bob)]
-    assert on == [True, False]
+    status = "/api/profiles/telegram"
+    assert client.put(status, json={"chat_id": 1}).json()["chat_id"] == 1
+    assert bob.get(status).json()["chat_id"] is None
+    assert [(c, name) for c, name, _ in notifier._messages(db, [v], None)] == [(1, "ann")]
+    bob.put(status, json={"chat_id": 2})
     user.is_active = False
     db.commit()
-    assert notifier._messages(db, [v], None) == []
+    assert [(c, name) for c, name, _ in notifier._messages(db, [v], None)] == [(2, "bob")]

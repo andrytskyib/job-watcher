@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpErrorResponse, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import type { components, operations } from './api.types';
@@ -20,6 +20,7 @@ export type ScrapeRun = Schemas['ScrapeRunOut'];
 export type RunSummary = Schemas['RunSummaryOut'];
 export type Summary = Schemas['Summary'];
 export type Me = Schemas['MeOut'];
+export type TelegramStatus = Schemas['TelegramStatus'];
 export type Role = Schemas['Role'];
 export type AccountUser = Schemas['UserOut'];
 export type PendingInvite = Schemas['InviteOut'];
@@ -50,6 +51,10 @@ export interface VacancyPage extends Page<Vacancy> {
 
 const params = (q: object) =>
   new HttpParams({ fromObject: toParams(q) as Record<string, string | string[]> });
+
+/** The server's reason when it refuses with a 409 (e.g. too many profiles), else `fallback`. */
+export const conflictOr = (e: unknown, fallback: string): string =>
+  e instanceof HttpErrorResponse && e.status === 409 ? e.error.detail : fallback;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -137,9 +142,13 @@ export class ApiService {
     return this.http.delete<void>(`/api/profiles/${id}`);
   }
 
-  /** Whether the backend has a Telegram bot configured (never the token itself). */
-  telegramStatus(): Observable<Schemas['TelegramStatus']> {
-    return this.http.get<Schemas['TelegramStatus']>('/api/profiles/telegram');
+  /** The bot (never its token) and your chat. */
+  telegramStatus(): Observable<TelegramStatus> {
+    return this.http.get<TelegramStatus>('/api/profiles/telegram');
+  }
+
+  setTelegramChat(chat_id: number | null): Observable<TelegramStatus> {
+    return this.http.put<TelegramStatus>('/api/profiles/telegram', { chat_id });
   }
 
   listSources(): Observable<SourceStatus[]> {

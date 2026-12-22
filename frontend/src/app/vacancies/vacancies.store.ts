@@ -4,7 +4,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, Sort, Status, Tab, Vacancy, VacancyPage, VacancyQuery } from '../api.service';
+import {
+  ApiService,
+  Sort,
+  Status,
+  Tab,
+  Vacancy,
+  VacancyPage,
+  VacancyQuery,
+  conflictOr,
+} from '../api.service';
 import { prompt } from '../shared/prompt-dialog';
 import {
   activeCount,
@@ -174,8 +183,8 @@ export class VacanciesStore {
         this.navigate({ ...this.query(), profile: created.id }, true);
       }
       this.profiles.reload();
-    } catch {
-      this.snack.open('Could not save the profile', 'OK', { duration: 4000 });
+    } catch (e) {
+      this.snack.open(conflictOr(e, 'Could not save the profile'), 'OK', { duration: 4000 });
     }
   }
 

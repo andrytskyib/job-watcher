@@ -6,11 +6,12 @@ import { ApiService } from '../api.service';
 import { AuthStore } from '../auth/auth.store';
 import { tooMany } from '../auth/retry-after';
 import { PasswordFields } from '../shared/password-fields';
+import { TelegramCard } from './telegram-card';
 
 /** MU-7 of docs/UI_DESIGN.md. */
 @Component({
   selector: 'app-account-page',
-  imports: [PasswordFields],
+  imports: [PasswordFields, TelegramCard],
   template: `
     <main class="main">
       <div class="page-h"><h1>Account</h1></div>
@@ -61,6 +62,8 @@ import { PasswordFields } from '../shared/password-fields';
             <button class="btn" type="submit" [disabled]="busy()">Change password</button>
           </form>
         </section>
+
+        <app-telegram-card class="card" role="region" aria-labelledby="telegram-h" />
       }
     </main>
   `,

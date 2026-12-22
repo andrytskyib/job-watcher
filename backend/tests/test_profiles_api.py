@@ -124,15 +124,24 @@ def test_patch_of_an_invalid_stored_profile_needs_a_full_profile(user, client, d
     assert r.status_code == 200 and r.json()["profile"]["seniority"] == ["senior"]
 
 
-def test_telegram_status(client, monkeypatch):
+def test_telegram_chat(client, monkeypatch):
     from pydantic import SecretStr
 
     from app.config import settings
+    from app.services import notifier
 
-    assert client.get("/api/profiles/telegram").json() == {"configured": False}
+    url = "/api/profiles/telegram"
+    assert client.get(url).json() == {"configured": False, "bot_username": None, "chat_id": None}
     monkeypatch.setattr(settings, "telegram_bot_token", SecretStr("1:x"))
-    monkeypatch.setattr(settings, "telegram_chat_id", "42")
-    assert client.get("/api/profiles/telegram").json() == {"configured": True}
+    monkeypatch.setattr(notifier, "_bot", ("jw_bot", 0.0))
+    on = {"configured": True, "bot_username": "jw_bot", "chat_id": -1001234567890}
+    assert client.put(url, json={"chat_id": -1001234567890}).json() == on
+    assert client.get(url).json() == on
+    for bad in ("42", 1.5, True, 0, 2**53, "@me"):
+        assert client.put(url, json={"chat_id": bad}).status_code == 422, bad
+    assert client.put(url, json={}).status_code == 422  # removing is explicit
+    assert client.get(url).json() == on
+    assert client.put(url, json={"chat_id": None}).json()["chat_id"] is None
 
 
 def test_reactivating_wins_over_an_activation_that_just_finished(client, db: Session):
@@ -157,3 +166,9 @@ def test_reactivating_wins_over_an_activation_that_just_finished(client, db: Ses
     assert client.patch(f"/api/profiles/{a}", json={"is_active": True}).json()["is_active"]
     active = select(FilterProfileRow.id).where(FilterProfileRow.is_active)
     assert waited and db.scalars(active).all() == [a]
+
+
+def test_profiles_per_user_are_capped(client, monkeypatch):
+    monkeypatch.setattr("app.api.profiles.MAX_PROFILES", 2)
+    codes = [client.post("/api/profiles", json={"name": n}).status_code for n in "abc"]
+    assert codes == [201, 201, 409]

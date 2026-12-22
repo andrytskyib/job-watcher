@@ -1,7 +1,15 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+)
 
 from app.filters.profile import (
     MAX_SALARY,
@@ -329,8 +337,24 @@ class ProfilePatch(BaseModel):
     is_active: bool | None = Field(None, description="true deactivates every other profile")
 
 
+def _not_zero(v: int) -> int:
+    if v == 0:
+        raise ValueError("not a chat id")
+    return v
+
+
+# Telegram: at most 52 significant bits (so a JS number holds it too); negative = a group.
+ChatId = Annotated[StrictInt, Field(ge=-(2**52), le=2**52), AfterValidator(_not_zero)]
+
+
+class TelegramChat(BaseModel):
+    chat_id: ChatId | None = Field(description="null removes it: no messages")
+
+
 class TelegramStatus(BaseModel):
-    configured: bool  # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set: notify toggles send
+    configured: bool = Field(description="The server has a bot token (never sent)")
+    bot_username: str | None = Field(description="null = not known")
+    chat_id: int | None = Field(description="Your chat; null = no messages")
 
 
 class ProfileStats(BaseModel):

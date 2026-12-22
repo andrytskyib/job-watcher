@@ -3,7 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, firstValueFrom } from 'rxjs';
-import { ApiService, Profile } from '../api.service';
+import { ApiService, Profile, conflictOr } from '../api.service';
 import { prompt } from '../shared/prompt-dialog';
 
 /** Screen 4: list, activate, duplicate and delete profiles; per-profile Telegram toggle. */
@@ -62,8 +62,8 @@ export class ProfilesStore {
     try {
       await firstValueFrom(call, { defaultValue: undefined });
       this.snack.open(done, 'OK', { duration: 3000 });
-    } catch {
-      this.snack.open('Could not update the profiles', 'OK', { duration: 4000 });
+    } catch (e) {
+      this.snack.open(conflictOr(e, 'Could not update the profiles'), 'OK', { duration: 4000 });
     }
     this.profiles.reload();
   }

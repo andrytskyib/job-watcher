@@ -60,7 +60,7 @@ Unique on `(source, external_id)`.
 | is_active | bool | false = deactivated: no sign-in, sessions dropped, no Telegram |
 | created_at | datetime | |
 | last_login_at | datetime \| null | |
-| telegram_chat_id | bigint \| null | created in #23, used from #27; null = no messages |
+| telegram_chat_id | bigint \| null | set on `/account`; null = no messages |
 
 ### `sessions` (#23)
 
@@ -148,7 +148,8 @@ Migration `70bda7258306` copied every `saved_filters` row here (inactive), mappe
 Served by `/api/profiles`, scoped to the session user (a foreign id is 404). At most one row
 **per user** has `is_active` (partial unique index `uq_filter_profiles_active` on `user_id WHERE
 is_active`): `PATCH {"is_active": true}` clears it on the user's other rows. `name`/`notify`
-are copied into the `profile` JSON on every write.
+are copied into the `profile` JSON on every write. A user has at most 20 profiles (409 above that):
+each can cost one Telegram message per run.
 
 ### `filter_decisions` (`FilterDecision`)
 

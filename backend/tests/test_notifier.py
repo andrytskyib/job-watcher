@@ -7,22 +7,24 @@ from datetime import datetime
 import httpx
 import pytest
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import first_admin
 from app.config import settings
-from app.models import FilterProfileRow, Vacancy
+from app.models import FilterProfileRow, Role, User, Vacancy
 from app.services import notifier
 
 Sent = list[dict[str, object]]
-pytestmark = pytest.mark.usefixtures("user")  # the first admin: who gets the messages
 
 
 @pytest.fixture
-def tg(monkeypatch: pytest.MonkeyPatch) -> Callable[..., tuple[httpx.MockTransport, Sent]]:
-    """Configures the bot; returns (transport, sent message bodies)."""
+def tg(
+    user: User, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., tuple[httpx.MockTransport, Sent]]:
+    """Configures the bot and the user's chat; returns (transport, sent message bodies)."""
     monkeypatch.setattr(settings, "telegram_bot_token", SecretStr("123:abc"))
-    monkeypatch.setattr(settings, "telegram_chat_id", "42")
+    user.telegram_chat_id = 42
+    db.commit()
     monkeypatch.setattr(notifier, "SEND_GAP", 0)
 
     def make(status: int = 200) -> tuple[httpx.MockTransport, Sent]:
@@ -39,8 +41,10 @@ def tg(monkeypatch: pytest.MonkeyPatch) -> Callable[..., tuple[httpx.MockTranspo
     return make
 
 
-def profile(db: Session, name: str, notify: bool = True, **rules: object) -> None:
-    owner = first_admin(db)
+def profile(
+    db: Session, name: str, notify: bool = True, owner: User | None = None, **rules: object
+) -> None:
+    owner = owner or db.scalars(select(User).order_by(User.id)).first()
     assert owner is not None
     p = {"name": name, **rules}
     db.add(FilterProfileRow(user_id=owner.id, name=name, notify=notify, profile=p))
@@ -64,7 +68,7 @@ def test_one_batched_message_per_notify_profile(db, add, tg):
     rows = [add("Python Dev"), add("Java Dev", company="Oracle")]
     transport, sent = tg()
     run(db, rows, transport)
-    assert [m["chat_id"] for m in sent] == ["42", "42"]
+    assert [m["chat_id"] for m in sent] == [42, 42]
     by_head = {str(m["text"]).split("\n")[0]: str(m["text"]) for m in sent}
     assert set(by_head) == {"Job Watcher · py: 1 new", "Job Watcher · all: 2 new"}
     assert "Python Dev — Acme\nhttps://x" in by_head["Job Watcher · py: 1 new"]
@@ -122,7 +126,7 @@ def test_message_strips_control_chars_and_non_web_links(db, add):
     assert text == "Job Watcher · p: 2 new\n\nDev Injected — A B\nhttps://x\n\nTwo — Acme"
 
 
-def test_missing_config_is_off_with_one_log_line(db, add, monkeypatch, caplog):
+def test_missing_config_is_off_with_one_log_line(db, user, add, monkeypatch, caplog):
     monkeypatch.setattr(settings, "telegram_bot_token", None)
     monkeypatch.setattr(notifier, "_logged_off", False)
     profile(db, "all")
@@ -133,7 +137,7 @@ def test_missing_config_is_off_with_one_log_line(db, add, monkeypatch, caplog):
         run(db, [add()], transport)
     assert calls == []
     assert [r.message for r in caplog.records] == [
-        "Telegram notifications off: TELEGRAM_BOT_TOKEN / _CHAT_ID not set"
+        "Telegram notifications off: TELEGRAM_BOT_TOKEN not set"
     ]
 
 
@@ -160,7 +164,7 @@ def test_invalid_profile_is_skipped(db, add, tg):
 def test_off_in_e2e_mode(db, add, tg, monkeypatch, caplog):
     monkeypatch.setattr(settings, "app_env", "e2e")
     monkeypatch.setattr(notifier, "_logged_off", False)
-    assert not notifier.configured()
+    assert notifier.bot_username() is None  # no network there
     transport, sent = tg()
     with caplog.at_level(logging.INFO, "app.services.notifier"):
         run(db, [add()], transport)
@@ -192,3 +196,48 @@ def test_building_messages_failure_is_logged(db, add, tg, monkeypatch, caplog):
     with caplog.at_level(logging.ERROR, "app.services.notifier"):
         run(db, [add()], transport)
     assert sent == [] and "building the messages failed" in caplog.text
+
+
+def test_each_user_gets_their_own_profiles_in_their_own_chat(db, add, tg, user, make_user):
+    bob = make_user("bob@x.io", Role.user, telegram_chat_id=-1007)
+    profile(db, "mine")
+    profile(db, "bobs", owner=bob, exclude_keywords=["java"])
+    profile(db, "none", owner=make_user("no-chat@x.io", Role.user))
+    profile(db, "off", owner=make_user("off@x.io", is_active=False, telegram_chat_id=9))
+    transport, sent = tg(status=500)  # the first user's failure doesn't stop the second's
+    run(db, [add("Python Dev"), add("Java Dev", "Oracle")], transport)
+    assert [(m["chat_id"], str(m["text"]).split("\n")[0]) for m in sent] == [
+        (42, "Job Watcher · mine: 2 new"),
+        (-1007, "Job Watcher · bobs: 1 new"),
+    ]
+
+
+def test_bot_username_is_asked_once_and_a_failure_is_not_repeated(tg, monkeypatch, caplog):
+    now, asked = [1000.0], []
+    monkeypatch.setattr(notifier, "_bot", (None, float("-inf")))
+    monkeypatch.setattr(notifier.time, "monotonic", lambda: now[0])
+    answers = [
+        httpx.Response(500),
+        httpx.Response(200, json={"ok": True, "result": {"username": "jw_bot"}}),
+    ]
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        asked.append(req.url.path)
+        assert notifier.bot_username(transport) is None  # meanwhile: no second call
+        return answers[len(asked) - 1]
+
+    transport = httpx.MockTransport(handle)
+    with caplog.at_level(logging.DEBUG):
+        assert notifier.bot_username(transport) is None
+        assert notifier.bot_username(transport) is None
+    assert asked == ["/bot123:abc/getMe"] and "abc" not in caplog.text
+    now[0] += notifier.BOT_RETRY
+    assert [notifier.bot_username(transport) for _ in range(2)] == ["jw_bot", "jw_bot"]
+    assert len(asked) == 2
+
+
+def test_a_strange_bot_username_never_reaches_a_link(tg, monkeypatch):
+    monkeypatch.setattr(notifier, "_bot", (None, float("-inf")))
+    body = {"ok": True, "result": {"username": "x/../evil"}}
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+    assert notifier.bot_username(transport) is None

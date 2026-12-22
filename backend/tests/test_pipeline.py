@@ -387,12 +387,13 @@ def test_run_notifies_only_new_jobs(user, db, monkeypatch):
     from app.services import notifier
 
     db.add(FilterProfileRow(user_id=user.id, name="all", notify=True, profile={"name": "all"}))
+    user.telegram_chat_id = 42
     db.commit()
     got: list[int] = []
 
     async def fake(_db, rows, *, seen_since):
         texts = notifier._messages(_db, rows, seen_since)
-        got.append(int(texts[0][1].split(": ")[1].split()[0]) if texts else 0)
+        got.append(int(texts[0][2].split(": ")[1].split()[0]) if texts else 0)
 
     monkeypatch.setattr(notifier, "notify", fake)
     run(db)

@@ -206,7 +206,7 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - One card per profile: radio "active" (`radiogroup`), name, rule summary chips, stats (matches,
   filtered out, new in 24h), Telegram `mat-slide-toggle` ("one message per run"), Edit (→
   `/vacancies` with the profile loaded), Duplicate, Delete (confirm dialog).
-- Notice when the Telegram bot is not configured (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` in
+- Notice when the Telegram bot is not configured (`TELEGRAM_BOT_TOKEN` in
   `backend/.env`).
 - Empty: "No saved profiles", *Set filters* → `/vacancies`.
 

@@ -36,6 +36,7 @@ export default defineConfig({
       APP_ENV: 'e2e',
       FAKE_NOW: '2026-12-01T10:00:00Z',
       SOURCES_FILE: '../config/sources.e2e.yaml',
+      TELEGRAM_BOT_TOKEN: 'e2e-never-sent', // shows the UI; e2e mode sends nothing
       FRONTEND_DIST: '../frontend/dist/frontend/browser',
     },
   },

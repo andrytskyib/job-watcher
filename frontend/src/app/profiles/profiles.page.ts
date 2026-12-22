@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { FilterProfile } from '../api.service';
+import { FilterProfile, Profile } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { StatePanel } from '../shared/state-panel';
 import { fromProfile, toParams } from '../vacancies/profile-params';
 import { ProfilesStore } from './profiles.store';
@@ -89,6 +90,7 @@ export function summary(p: FilterProfile): string[] {
         } @else {
           <div class="pl" role="radiogroup" aria-label="Active profile">
             @for (p of list; track p.id) {
+              @let tg = telegramLine(p);
               <section class="card" [class.elev]="p.is_active">
                 <div class="prow">
                   <label class="chk pick"
@@ -125,9 +127,14 @@ export function summary(p: FilterProfile): string[] {
                       role="switch"
                       [checked]="p.notify"
                       (change)="store.setNotify(p, $any($event.target).checked)"
-                      [attr.aria-label]="'Telegram for ' + p.name + ', one message per run'"
+                      [attr.aria-label]="'Telegram for ' + p.name + ', ' + tg.text"
                     /><span
-                      >Telegram<br /><span class="small muted">one message per run</span></span
+                      >Telegram<br /><span
+                        class="small"
+                        [class.muted]="!tg.warn"
+                        [class.tg-warn]="tg.warn"
+                        >{{ tg.text }}</span
+                      ></span
                     ></label
                   >
                   <div class="icons">
@@ -162,14 +169,26 @@ export function summary(p: FilterProfile): string[] {
               </section>
             }
           </div>
-          @if (store.telegram.value()?.configured === false) {
-            <p class="tg-off small" role="note" data-testid="telegram-off">
-              <mat-icon aria-hidden="true">notifications_off</mat-icon>
-              <span
-                >Telegram bot is not connected: Telegram toggles send nothing. Set
-                <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in
-                <code>backend/.env</code>, then restart the backend.</span
-              >
+          @if (telegram(); as t) {
+            <p
+              [class]="'note small ' + (t.configured && t.chat_id !== null ? 'info' : 'warn')"
+              data-testid="telegram-note"
+            >
+              @if (!t.configured) {
+                Telegram is not set up on this server, so no messages are sent.
+                @if (admin()) {
+                  Set <code>TELEGRAM_BOT_TOKEN</code> in <code>backend/.env</code>, then restart the
+                  backend.
+                } @else {
+                  Ask your admin.
+                }
+              } @else if (t.chat_id !== null) {
+                Telegram messages go to your chat {{ t.chat_id }}.
+                <a routerLink="/account">Change on Account</a>
+              } @else {
+                Your Telegram chat is not set, so no messages are sent.
+                <a routerLink="/account">Set chat on Account</a>
+              }
             </p>
           }
         }
@@ -190,15 +209,18 @@ export function summary(p: FilterProfile): string[] {
       margin: 0;
       max-width: 760px;
     }
-    .tg-off {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      margin: 16px 0 0;
-      padding: 12px 16px;
-      border-radius: 12px;
-      background: var(--warn-c);
+    .note {
+      margin-top: 16px;
+      max-width: 960px;
+    }
+    .note a {
+      color: inherit;
+    }
+    .tg-warn {
       color: var(--on-warn-c);
+      background: var(--warn-c);
+      border-radius: 4px;
+      padding: 0 4px;
     }
     .pl {
       display: flex;
@@ -239,6 +261,18 @@ export function summary(p: FilterProfile): string[] {
 })
 export class ProfilesPage {
   protected readonly store = inject(ProfilesStore);
+  protected readonly admin = inject(AuthStore).isAdmin;
+  protected readonly telegram = computed(() =>
+    this.store.telegram.hasValue() ? this.store.telegram.value() : null,
+  );
+
+  /** What the notify switch does for this profile right now. */
+  protected telegramLine(p: Profile): { text: string; warn: boolean } {
+    const t = this.telegram();
+    if (p.notify && t && !t.configured) return { text: 'on, but Telegram is off', warn: true };
+    if (p.notify && t && t.chat_id === null) return { text: 'on, but no chat set', warn: true };
+    return { text: 'one message per run', warn: false };
+  }
   protected readonly summary = summary;
 
   /** The profile loaded as the working copy on /vacancies (docs/UI_DESIGN.md, Profiles *Edit*). */

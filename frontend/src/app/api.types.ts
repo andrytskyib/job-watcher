@@ -250,13 +250,13 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Telegram Status
-     * @description The bot config itself stays server-side; the UI only learns whether it is set. Until #27
-     *     the one chat is the first admin's: nobody else's profiles send.
-     */
+    /** Telegram Status */
     get: operations['telegram_status_api_profiles_telegram_get'];
-    put?: never;
+    /**
+     * Set Telegram Chat
+     * @description No test message and no proof that the chat is yours: an accepted risk (ADR 0010 §9).
+     */
+    put: operations['set_telegram_chat_api_profiles_telegram_put'];
     post?: never;
     delete?: never;
     options?: never;
@@ -869,9 +869,30 @@ export interface components {
       /** Matches */
       matches: number;
     };
+    /** TelegramChat */
+    TelegramChat: {
+      /**
+       * Chat Id
+       * @description null removes it: no messages
+       */
+      chat_id: number | null;
+    };
     /** TelegramStatus */
     TelegramStatus: {
-      /** Configured */
+      /**
+       * Bot Username
+       * @description null = not known
+       */
+      bot_username: string | null;
+      /**
+       * Chat Id
+       * @description Your chat; null = no messages
+       */
+      chat_id: number | null;
+      /**
+       * Configured
+       * @description The server has a bot token (never sent)
+       */
       configured: boolean;
     };
     /** TimezonePrefs */
@@ -1655,6 +1676,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TelegramStatus'];
+        };
+      };
+    };
+  };
+  set_telegram_chat_api_profiles_telegram_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TelegramChat'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TelegramStatus'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

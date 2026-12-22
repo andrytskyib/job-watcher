@@ -271,6 +271,16 @@ describe('VacanciesStore', () => {
     expect(b.snack).toHaveBeenCalledWith('Could not save the profile', 'OK', expect.anything());
     TestBed.tick();
     b.http.expectNone('/api/profiles');
+    TestBed.resetTestingModule();
+
+    const c = await setup('/?must=py', [], 'One more');
+    (await c.list()).flush(page([]));
+    const full = c.store.saveToProfile();
+    const detail = 'At most 20 profiles: delete one first';
+    const post = await vi.waitFor(() => c.http.expectOne('/api/profiles'));
+    post.flush({ detail }, { status: 409, statusText: 'Conflict' });
+    await full;
+    expect(c.snack).toHaveBeenCalledWith(detail, 'OK', expect.anything());
   });
 
   it('a status change keeps the evaluated fields; hiding removes the card', async () => {

@@ -5,15 +5,25 @@ from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
 
-from app.auth import CurrentUser, first_admin
+from app.auth import CurrentUser
 from app.db import DB
 from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, User, Vacancy, utcnow
-from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats, TelegramStatus
+from app.schemas import (
+    ProfileIn,
+    ProfileOut,
+    ProfilePatch,
+    ProfileStats,
+    TelegramChat,
+    TelegramStatus,
+)
 from app.services import notifier
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"])
 log = logging.getLogger(__name__)
+
+# Each profile may cost one Telegram message per run, sent one by one inside the run.
+MAX_PROFILES = 20
 
 
 def _get(db: DB, user: User, profile_id: int) -> FilterProfileRow:
@@ -68,14 +78,26 @@ def _sync(p: FilterProfileRow) -> None:
     p.profile = {**p.profile, "name": p.name, "notify": p.notify}
 
 
+def _telegram(user: User) -> TelegramStatus:
+    return TelegramStatus(
+        configured=notifier.configured(),
+        bot_username=notifier.bot_username(),
+        chat_id=user.telegram_chat_id,
+    )
+
+
 @router.get("/telegram", response_model=TelegramStatus)
 def telegram_status(user: CurrentUser, db: DB) -> TelegramStatus:
-    """The bot config itself stays server-side; the UI only learns whether it is set. Until #27
-    the one chat is the first admin's: nobody else's profiles send."""
-    owner = first_admin(db)
-    return TelegramStatus(
-        configured=notifier.configured() and owner is not None and owner.id == user.id
-    )
+    db.commit()  # gives the connection back while Telegram may be asked for the bot's name
+    return _telegram(user)
+
+
+@router.put("/telegram", response_model=TelegramStatus)
+def set_telegram_chat(body: TelegramChat, user: CurrentUser, db: DB) -> TelegramStatus:
+    """No test message and no proof that the chat is yours: an accepted risk (ADR 0010 §9)."""
+    user.telegram_chat_id = body.chat_id
+    db.commit()
+    return _telegram(user)
 
 
 @router.get("", response_model=list[ProfileOut])
@@ -86,6 +108,10 @@ def list_profiles(user: CurrentUser, db: DB) -> list[ProfileOut]:
 
 @router.post("", response_model=ProfileOut, status_code=201)
 def create_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())  # one at a time
+    mine = select(func.count()).where(FilterProfileRow.user_id == user.id)
+    if (db.scalar(mine) or 0) >= MAX_PROFILES:
+        raise HTTPException(409, f"At most {MAX_PROFILES} profiles: delete one first")
     p = FilterProfileRow(**body.model_dump(mode="json"), user_id=user.id, is_active=False)
     _sync(p)
     db.add(p)

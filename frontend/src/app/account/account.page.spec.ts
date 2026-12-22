@@ -21,6 +21,7 @@ describe('AccountPage', () => {
       fixture.detectChanges();
     };
     await settle();
+    http.expectOne('/api/profiles/telegram'); // the Telegram card has its own spec
     const input = (id: string) => el.querySelector<HTMLInputElement>('#' + id)!;
     const submit = async (next: string, confirm = next) => {
       input('current-password').value = 'the old phrase';

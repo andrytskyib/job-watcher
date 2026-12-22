@@ -5,7 +5,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { Profile } from '../api.service';
+import { Profile, TelegramStatus } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { toProfile } from '../vacancies/profile-params';
 import { ProfilesPage, summary } from './profiles.page';
 
@@ -93,8 +94,9 @@ describe('ProfilesPage', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    const load = async (list: Profile[], telegram = true) => {
-      for (const r of http.match('/api/profiles/telegram')) r.flush({ configured: telegram });
+    const load = async (list: Profile[], telegram: Partial<TelegramStatus> = {}) => {
+      for (const r of http.match('/api/profiles/telegram'))
+        r.flush({ configured: true, bot_username: 'jw_bot', chat_id: 42, ...telegram });
       http.expectOne('/api/profiles').flush(list);
       await settle();
     };
@@ -115,15 +117,36 @@ describe('ProfilesPage', () => {
     return { http, el, settle, load, reload, button, snack };
   }
 
-  it('shows the Telegram notice only when the bot is not configured', async () => {
-    for (const configured of [false, true]) {
-      TestBed.resetTestingModule();
-      const { el, load } = await render();
-      await load([profile(1)], configured);
-      const note = el.querySelector('[data-testid="telegram-off"]');
-      expect(note === null).toBe(configured);
-      if (note) expect(note.textContent).toContain('TELEGRAM_BOT_TOKEN');
-    }
+  it('says where Telegram messages go, or why none are sent', async () => {
+    const { el, load } = await render();
+    const note = () => el.querySelector('[data-testid="telegram-note"]')!;
+    const lines = () => [...el.querySelectorAll('.tg .small')].map((x) => x.textContent);
+    await load([profile(1), profile(2, { notify: true })]);
+    expect(note().textContent).toContain('go to your chat 42');
+    expect(note().querySelector('a')!.getAttribute('href')).toBe('/account');
+    expect(lines()).toEqual(['one message per run', 'one message per run']);
+  });
+
+  it.each(['admin', 'user'] as const)('without a bot, as %s', async (role) => {
+    const { el, load } = await render();
+    TestBed.inject(AuthStore).me.set({ id: 1, email: 'ann@x.io', role });
+    await load([profile(1), profile(2, { notify: true })], { configured: false });
+    const note = el.querySelector('[data-testid="telegram-note"]')!.textContent!;
+    expect(note.includes('TELEGRAM_BOT_TOKEN')).toBe(role === 'admin');
+    expect(note.includes('Ask your admin.')).toBe(role === 'user');
+    const lines = [...el.querySelectorAll('.tg .small')].map((x) => x.textContent);
+    expect(lines).toEqual(['one message per run', 'on, but Telegram is off']);
+  });
+
+  it('without a chat: the switch works and says that nothing is sent', async () => {
+    const { el, load } = await render();
+    await load([profile(1, { notify: true })], { chat_id: null });
+    expect(el.querySelector('[data-testid="telegram-note"]')!.textContent).toContain(
+      'Set chat on Account',
+    );
+    const toggle = el.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.getAttribute('aria-label')).toBe('Telegram for P1, on, but no chat set');
   });
 
   it('lists profiles with the active one checked, rules, stats and an Edit link', async () => {
@@ -179,6 +202,16 @@ describe('ProfilesPage', () => {
     dup.flush(profile(4));
   });
 
+  it('says so when the profile limit is reached', async () => {
+    const { http, load, button, snack } = await render();
+    await load([profile(1)]);
+    button('Duplicate P1').click();
+    const detail = 'At most 20 profiles: delete one first';
+    const full = { status: 409, statusText: 'Conflict' };
+    http.expectOne((r) => r.method === 'POST').flush({ detail }, full);
+    await vi.waitFor(() => expect(snack).toHaveBeenCalledWith(detail, 'OK', expect.anything()));
+  });
+
   it('creates a profile named in the dialog', async () => {
     const { http, load, reload, button } = await render('Python jobs');
     await load([]);
@@ -225,7 +258,9 @@ describe('ProfilesPage', () => {
 
   it('shows the error state and retries', async () => {
     const { http, el, settle, reload, button } = await render();
-    http.expectOne('/api/profiles/telegram').flush({ configured: true });
+    http
+      .expectOne('/api/profiles/telegram')
+      .flush({ configured: true, bot_username: null, chat_id: null });
     http.expectOne('/api/profiles').flush('boom', { status: 500, statusText: 'err' });
     await settle();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not load');

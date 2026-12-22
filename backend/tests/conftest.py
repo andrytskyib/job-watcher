@@ -47,7 +47,6 @@ def _no_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.config import settings
 
     monkeypatch.setattr(settings, "telegram_bot_token", None)
-    monkeypatch.setattr(settings, "telegram_chat_id", None)
 
 
 @pytest.fixture(autouse=True)

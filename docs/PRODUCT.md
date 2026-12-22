@@ -71,7 +71,6 @@ Full semantics: [FILTERS.md](FILTERS.md). Rationale: [ADR 0001](decisions/0001-u
 ## Future features
 
 - **CV parser** that fills a `FilterProfile` automatically from an uploaded CV.
-- **Telegram notifications** per user and saved profile, batched per run (one message per run, not per vacancy).
 - **Multiple saved profiles**, e.g. "Angular remote" and "Fullstack Kyiv hybrid".
 - **"Filtered out" view** listing dropped vacancies with their `MISMATCH` reasons.
 - **Repost detection**: same content under a new id keeps the original `first_seen_at`, when the

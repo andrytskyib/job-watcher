@@ -81,20 +81,19 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   trace ([DATA_MODEL.md](DATA_MODEL.md)).
 - **Notifier** (`app/services/notifier.py`): last step of `run_once`. For each active user with
   a Telegram chat id, for each of their profiles with `notify = true` (active or not)
-  ([ADR 0010](decisions/0010-multi-user.md) §9, #27; until then one global chat), it
+  ([ADR 0010](decisions/0010-multi-user.md) §9), it
   evaluates the run's new jobs and sends one plain-text
   Telegram message listing those it shows, http(s) links only, cut with "+N more" at 4096
   chars; no message when none. Per profile, a job is listed once (the first same-key row it
   shows), and not at all when it already showed an earlier row with that `dedupe_key` seen
   within the repost window (the same job on another source, or a repost).
   Messages go 1 s apart; one failed message never stops the others. Off without
-  `TELEGRAM_BOT_TOKEN` (one log line; `TELEGRAM_CHAT_ID` until #27), in `APP_ENV=e2e` and for
+  `TELEGRAM_BOT_TOKEN` (one log line), in `APP_ENV=e2e` and for
   fixture runs (`run-once --fixtures`: its throwaway DB makes every row new). A failure is
   logged by type only, and the `httpx` loggers are kept at WARNING process-wide (scraper
   request lines too): the request URL holds the token. A failure never fails the run.
-  `GET /api/profiles/telegram` tells the UI whether the bot is configured; the Profiles page
-  shows a notice when it is not. Until #27 there is one chat, the first admin's: only their
-  profiles send, and everyone else sees "not configured".
+  `GET /api/profiles/telegram` tells the UI whether the bot is configured, its `@username`
+  (`getMe`, cached) and the user's chat id; `PUT` sets or removes the chat id (`/account`).
 - **API** (`app/api/`): FastAPI routers under `/api`: vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
   makes it the one active profile of that user, list items carry stats from the

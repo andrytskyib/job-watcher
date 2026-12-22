@@ -84,7 +84,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_login_at: Mapped[datetime | None]
-    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)  # used from #27
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)  # null = no messages
 
 
 class UserSession(Base):

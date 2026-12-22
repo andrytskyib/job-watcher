@@ -1,9 +1,11 @@
-"""Telegram notifications (#11): after a run, one message per profile with `notify = true`,
-listing the run's new vacancies that profile shows. Off without TELEGRAM_BOT_TOKEN /
-TELEGRAM_CHAT_ID; a failure is logged and never fails the run."""
+"""Telegram notifications (#11, #27): after a run, one message per profile with `notify = true`
+to its owner's chat, listing the run's new vacancies that profile shows. Off without
+TELEGRAM_BOT_TOKEN; a failure is logged and never fails the run."""
 
 import asyncio
 import logging
+import re
+import time
 from collections.abc import Sequence
 from datetime import datetime
 
@@ -12,11 +14,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import first_admin
 from app.config import settings
 from app.filters.engine import evaluate
 from app.filters.profile import FilterProfile
-from app.models import FilterProfileRow, Vacancy, utcnow
+from app.models import FilterProfileRow, User, Vacancy, utcnow
 from app.services.decision_cache import row_dto
 from app.text import safe_line
 
@@ -33,9 +34,33 @@ _logged_off = False
 
 
 def configured() -> bool:
-    return bool(
-        settings.app_env != "e2e" and settings.telegram_bot_token and settings.telegram_chat_id
-    )
+    return bool(settings.telegram_bot_token)
+
+
+API = "https://api.telegram.org/bot"
+BOT_RETRY = 300.0  # seconds before asking again after a failure
+_bot: tuple[str | None, float] = (None, float("-inf"))  # (username, when it was asked)
+
+
+def bot_username(transport: httpx.BaseTransport | None = None) -> str | None:
+    """From getMe, kept for the life of the process. None: not known (no bot, or no answer)."""
+    global _bot
+    name, asked = _bot
+    token = settings.telegram_bot_token
+    if name or not token or settings.app_env == "e2e" or time.monotonic() - asked < BOT_RETRY:
+        return name
+    _bot = (None, time.monotonic())  # first: calls that arrive meanwhile don't ask too
+    try:
+        with httpx.Client(transport=transport, timeout=5) as client:
+            r = client.get(f"{API}{token.get_secret_value()}/getMe")
+        r.raise_for_status()
+        found = str(r.json()["result"]["username"])
+        if re.fullmatch(r"\w{1,64}", found, re.ASCII):  # it goes into a URL
+            name = found
+            _bot = (name, time.monotonic())
+    except Exception as exc:  # not str(exc): it carries the URL, and the URL holds the token
+        log.error("Telegram getMe failed: %s", type(exc).__name__)
+    return name
 
 
 def message(profile: str, rows: Sequence[Vacancy]) -> str:
@@ -76,11 +101,9 @@ async def notify(
     token = settings.telegram_bot_token
     if not new:
         return
-    if not configured() or token is None:
+    if settings.app_env == "e2e" or not token:
         if not _logged_off:
-            why = (
-                "e2e mode" if settings.app_env == "e2e" else "TELEGRAM_BOT_TOKEN / _CHAT_ID not set"
-            )
+            why = "e2e mode" if settings.app_env == "e2e" else "TELEGRAM_BOT_TOKEN not set"
             log.info("Telegram notifications off: %s", why)
             _logged_off = True
         return
@@ -89,13 +112,13 @@ async def notify(
     except Exception:
         log.exception("Telegram notification: building the messages failed")
         return
-    url = f"https://api.telegram.org/bot{token.get_secret_value()}/sendMessage"
+    url = f"{API}{token.get_secret_value()}/sendMessage"
     async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT) as client:
-        for i, (name, text) in enumerate(texts):
+        for i, (chat_id, name, text) in enumerate(texts):
             if i:
                 await asyncio.sleep(SEND_GAP)  # Telegram: about 1 message per second per chat
             try:
-                body = {"chat_id": settings.telegram_chat_id, "text": text}
+                body = {"chat_id": chat_id, "text": text}
                 r = await client.post(url, json=body | {"disable_web_page_preview": True})
                 r.raise_for_status()
             except Exception as exc:
@@ -105,26 +128,28 @@ async def notify(
 
 def _messages(
     db: Session, new: Sequence[Vacancy], seen_since: datetime | None
-) -> list[tuple[str, str]]:
-    now, out = utcnow(), []
+) -> list[tuple[int, str, str]]:
+    """(chat id, profile name, text)"""
+    now = utcnow()
+    out: list[tuple[int, str, str]] = []
     earlier: dict[str, list[Vacancy]] = {}  # dedupe_key -> rows from before this run
     if seen_since is not None:
-        q = select(Vacancy).where(
+        twins = select(Vacancy).where(
             Vacancy.dedupe_key.in_({v.dedupe_key for v in new}),
             Vacancy.id.not_in({v.id for v in new}),
             Vacancy.last_seen_at >= seen_since,
         )
-        for o in db.scalars(q):
+        for o in db.scalars(twins):
             earlier.setdefault(o.dedupe_key, []).append(o)
-    # TELEGRAM_CHAT_ID is one chat for the whole server: the first admin's. #27 gives each user
-    # their own chat and loops over the users here.
-    owner = first_admin(db)
-    if owner is None or not owner.is_active:
-        return []
-    mine = select(FilterProfileRow).where(
-        FilterProfileRow.notify, FilterProfileRow.user_id == owner.id
+    q = (
+        select(FilterProfileRow, User.telegram_chat_id)
+        .join(User, User.id == FilterProfileRow.user_id)
+        .where(FilterProfileRow.notify, User.is_active)
+        .order_by(User.id, FilterProfileRow.name)
     )
-    for p in db.scalars(mine):
+    for p, chat_id in db.execute(q):
+        if chat_id is None:
+            continue
         try:
             profile = FilterProfile.model_validate(p.profile)
         except ValidationError:
@@ -143,5 +168,5 @@ def _messages(
             if k not in shown and not any(map(shows, earlier.get(k, []))) and shows(v):
                 shown[k] = v
         if shown:
-            out.append((p.name, message(p.name, list(shown.values()))))
+            out.append((chat_id, p.name, message(p.name, list(shown.values()))))
     return out
