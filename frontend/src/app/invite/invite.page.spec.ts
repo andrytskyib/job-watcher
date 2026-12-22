@@ -44,7 +44,7 @@ describe('InvitePage', () => {
       await settle();
     };
     const h1 = () => el.querySelector('h1')?.textContent;
-    const alert = () => el.querySelector('[role="alert"]')?.textContent;
+    const alert = () => el.querySelector('[role="alert"]')?.textContent?.trim();
     return { el, http, go, settle, lookup, submit, h1, alert };
   }
 
@@ -61,6 +61,7 @@ describe('InvitePage', () => {
     await t.submit('a long enough phrase');
     const req = t.http.expectOne('/api/invites/accept');
     expect(req.request.body).toEqual({ token: 't0k', password: 'a long enough phrase' });
+    expect(t.el.querySelector('form button')!.textContent).toContain('Saving…');
     req.flush(null);
     await t.settle();
     t.http.expectOne('/api/auth/me').flush({ id: 2, email: 'bob@x.io', role: 'user' });

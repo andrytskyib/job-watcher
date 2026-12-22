@@ -63,6 +63,7 @@ describe('AccountPage', () => {
 
   it('checks length and match before sending', async () => {
     const { el, http, submit, post } = await render();
+    expect(el.querySelector('.bad')).toBeNull(); // nothing typed yet
     await submit('short');
     expect(el.querySelector('.bad')!.textContent).toContain('12 to 128 characters (5 now)');
     await submit('a new long phrase', 'another phrase');

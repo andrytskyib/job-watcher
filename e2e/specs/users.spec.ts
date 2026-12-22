@@ -5,7 +5,7 @@ import { LoginPage } from '../pages/login-page';
 const ANN = 'ann@example.com';
 const PASSWORD = 'a long enough phrase';
 
-const link = (page: Page) => page.getByLabel('Link', { exact: true });
+const link = (page: Page) => page.getByLabel(/^(Invite|Reset) link$/);
 
 async function setPassword(page: Page, password: string, button: string) {
   await page.getByLabel('New password').fill(password);
@@ -16,13 +16,14 @@ async function setPassword(page: Page, password: string, button: string) {
 
 test('invite, set up, deactivate @users', async ({ page, newContext }) => {
   await page.goto('/admin/users');
-  await expect(page.getByLabel(`Role for ${ADMIN}`)).toBeDisabled();
+  await expect(page.getByText('Only you so far.')).toBeVisible();
   await page.getByRole('button', { name: 'Invite user' }).first().click();
   await page.getByRole('dialog').getByLabel('Email').fill(ANN);
   await page.getByRole('button', { name: 'Create invite link' }).click();
   const url = await link(page).inputValue();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('row', { name: ANN })).toContainText('invite pending');
+  await expect(page.getByLabel(`Role for ${ADMIN}`)).toBeDisabled();
 
   const ann = await (await newContext()).newPage();
   await ann.goto(url);
@@ -45,6 +46,21 @@ test('invite, set up, deactivate @users', async ({ page, newContext }) => {
   await expect(ann).toHaveURL(/\/login\?next=%2Fpipeline&reason=expired$/);
   await new LoginPage(ann).signIn(ANN, PASSWORD);
   await expect(ann.getByRole('alert')).toContainText('This account is deactivated');
+});
+
+test('the nav shows the current page, also in the scrolling bar of a phone @users', async ({
+  page,
+}) => {
+  await page.goto('/admin/users');
+  const item = page.getByRole('link', { name: 'Users', exact: true });
+  await expect(item).toHaveAttribute('aria-current', 'page');
+  // What is on top at the item's centre: neither off screen nor under the sticky footer.
+  const onTop = () =>
+    item.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+  await expect.poll(onTop).toBe(true);
 });
 
 test('a reset link sets a new password @users', async ({ api, page, newContext }) => {

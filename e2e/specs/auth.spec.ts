@@ -37,8 +37,8 @@ test.describe('sign-in @auth', () => {
     await page.goto('/account');
     await new LoginPage(page).signIn(ANN.email, ANN.password);
     await page.getByLabel('Current password').fill(ANN.password);
-    await page.getByLabel('New password').fill('another long phrase');
-    await page.getByLabel('Confirm password').fill('another long phrase');
+    await page.getByLabel('New password', { exact: true }).fill('another long phrase');
+    await page.getByLabel('Confirm new password').fill('another long phrase');
     await page.getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByText('Password changed.')).toBeVisible();
     await page.reload();

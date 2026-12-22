@@ -12,6 +12,7 @@ import { tooMany } from './retry-after';
 interface Message {
   kind: 'err' | 'warn';
   text: string;
+  icon: string;
   /** The credentials were wrong: mark the fields too. */
   invalid?: boolean;
 }
@@ -20,17 +21,25 @@ export function loginError(e: unknown): Message {
   if (e instanceof HttpErrorResponse) {
     // 422: the server's email rules are stricter than the browser's; nobody has such an email.
     if (e.status === 401 || e.status === 422)
-      return { kind: 'err', text: 'Email or password is incorrect.', invalid: true };
-    if (e.status === 429) return { kind: 'warn', text: tooMany('sign-in attempts', e) };
+      return {
+        kind: 'err',
+        text: 'Email or password is incorrect.',
+        icon: 'error',
+        invalid: true,
+      };
+    if (e.status === 429)
+      return { kind: 'warn', text: tooMany('sign-in attempts', e), icon: 'lock_clock' };
     if (e.status === 403 && e.error?.detail === 'account_deactivated')
       return {
         kind: 'err',
         text: 'This account is deactivated. Ask your admin to reactivate it.',
+        icon: 'person_off',
       };
   }
   return {
     kind: 'err',
     text: 'Could not reach the server. Check your connection and try again.',
+    icon: 'cloud_off',
   };
 }
 
@@ -44,12 +53,14 @@ export function loginError(e: unknown): Message {
       <div class="card authcard">
         <h1>Sign in</h1>
         @if (reason() === 'expired') {
-          <p class="note info" role="status">
-            Your session expired. Sign in to go back to {{ page() }}.
+          <p class="note info" data-icon="schedule" role="status">
+            Your session expired. Sign in to go back to <strong>{{ page() }}</strong>.
           </p>
         }
         @if (message(); as m) {
-          <p id="login-msg" [class]="'note ' + m.kind" role="alert">{{ m.text }}</p>
+          <p id="login-msg" [class]="'note ' + m.kind" [attr.data-icon]="m.icon" role="alert">
+            {{ m.text }}
+          </p>
         }
         <form (submit)="$event.preventDefault(); submit(email.value, password.value)">
           <div class="field">
@@ -110,8 +121,15 @@ export function loginError(e: unknown): Message {
       display: contents;
     }
     .pw {
-      display: flex;
-      gap: 4px;
+      position: relative;
+    }
+    .pw input {
+      padding-right: 48px;
+    }
+    .pw button {
+      position: absolute;
+      right: 2px;
+      top: 2px;
     }
   `,
 })

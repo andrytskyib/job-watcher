@@ -170,26 +170,31 @@ export function summary(p: FilterProfile): string[] {
             }
           </div>
           @if (telegram(); as t) {
-            <p
-              [class]="'note small ' + (t.configured && t.chat_id !== null ? 'info' : 'warn')"
-              data-testid="telegram-note"
-            >
+            <div class="card tg-note" data-testid="telegram-note">
+              <mat-icon class="muted" aria-hidden="true">send</mat-icon>
               @if (!t.configured) {
-                Telegram is not set up on this server, so no messages are sent.
-                @if (admin()) {
-                  Set <code>TELEGRAM_BOT_TOKEN</code> in <code>backend/.env</code>, then restart the
-                  backend.
-                } @else {
-                  Ask your admin.
-                }
+                <span class="say"
+                  >Telegram is not set up on this server, so no messages are sent.
+                  @if (admin()) {
+                    Set <code>TELEGRAM_BOT_TOKEN</code> in <code>backend/.env</code>, then restart
+                    the backend.
+                  } @else {
+                    Ask your admin.
+                  }
+                </span>
               } @else if (t.chat_id !== null) {
-                Telegram messages go to your chat {{ t.chat_id }}.
-                <a routerLink="/account">Change on Account</a>
+                <span class="say"
+                  >Telegram messages go to your chat <strong>{{ t.chat_id }}</strong>.</span
+                >
+                <a class="btn-t" routerLink="/account">Change on Account</a>
               } @else {
-                Your Telegram chat is not set, so no messages are sent.
-                <a routerLink="/account">Set chat on Account</a>
+                <span class="say"
+                  >Your Telegram chat is <strong>not set</strong>, so no messages are sent. The
+                  switches keep your choice for when you add it.</span
+                >
+                <a class="btn-tonal" routerLink="/account">Set chat on Account</a>
               }
-            </p>
+            </div>
           }
         }
       }
@@ -209,18 +214,20 @@ export function summary(p: FilterProfile): string[] {
       margin: 0;
       max-width: 760px;
     }
-    .note {
-      margin-top: 16px;
+    .tg-note {
+      flex-flow: row wrap;
+      align-items: center;
+      gap: 12px;
       max-width: 960px;
     }
-    .note a {
-      color: inherit;
+    .say {
+      flex: 1 1 300px;
     }
     .tg-warn {
       color: var(--on-warn-c);
       background: var(--warn-c);
-      border-radius: 4px;
-      padding: 0 4px;
+      border-radius: 6px;
+      padding: 0 6px;
     }
     .pl {
       display: flex;

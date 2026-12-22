@@ -105,9 +105,9 @@ test.describe('a11y @a11y', () => {
       expect(await seriousViolations(page)).toEqual([]);
       await page.getByRole('dialog').getByLabel('Email').fill('bob@example.com');
       await page.getByRole('button', { name: 'Create invite link' }).click();
-      await expect(page.getByLabel('Link', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Invite link', { exact: true })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
-      const link = await page.getByLabel('Link', { exact: true }).inputValue();
+      const link = await page.getByLabel('Invite link', { exact: true }).inputValue();
       await page.goto(link);
       await expect(page.getByRole('heading', { name: 'Set up your account' })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);

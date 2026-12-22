@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AccountUser, PendingInvite } from '../api.service';
 import { authInterceptor } from '../auth/auth.interceptor';
 import { AuthStore } from '../auth/auth.store';
-import { UsersPage } from './users.page';
+import { UsersPage, lastSignIn } from './users.page';
 
 const user = (id: number, email: string, over: Partial<AccountUser> = {}): AccountUser => ({
   id,
@@ -30,6 +30,18 @@ const BOB: PendingInvite = {
 };
 const LINK = { email: 'bob@x.io', kind: 'invite', token: 't0k', expires_at: '2026-12-08T12:00:00' };
 const no = (status: number, detail = '') => [{ detail }, { status, statusText: 'x' }] as const;
+
+describe('lastSignIn', () => {
+  const now = new Date(2026, 0, 1, 12);
+  it.each([
+    [new Date(2026, 0, 1, 9, 12), 'Today 09:12'],
+    [new Date(2025, 11, 31, 18, 40), 'Yesterday 18:40'],
+    [new Date(2025, 11, 14), '14 Dec 2025'],
+    [null, '—'],
+  ])('%s', (at, text) => expect(lastSignIn(at && at.toISOString().slice(0, 19), now)).toBe(text));
+  it('leaves out the current year', () =>
+    expect(lastSignIn('2026-03-03T12:00:00', new Date(2026, 5, 1))).toBe('3 Mar'));
+});
 
 describe('UsersPage', () => {
   afterEach(() => TestBed.inject(MatDialog).closeAll());
@@ -110,6 +122,7 @@ describe('UsersPage', () => {
     await t.click('Retry');
     await t.load();
     expect(t.el.textContent).toContain('Only you so far.');
+    expect(t.el.querySelector('table')).toBeNull();
   });
 
   it('a role change applies at once and goes back when it fails', async () => {
@@ -205,6 +218,7 @@ describe('UsersPage', () => {
       .flush({ ...LINK, kind: 'reset', email: 'ann@x.io' });
     await t.load();
     expect(document.body.textContent).toContain('Reset link for ann@x.io');
+    expect(document.body.textContent).toContain('to get another, use Reset password.');
   });
 
   it('deactivate and reactivate; new link and revoke', async () => {

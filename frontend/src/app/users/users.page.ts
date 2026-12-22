@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,18 @@ import { StatePanel } from '../shared/state-panel';
 import { utc } from '../vacancies/vacancy-card';
 import { askInvite, showLink } from './dialogs';
 import { UsersStore } from './users.store';
+
+/** "Today 09:12", "Yesterday 18:40", "14 Dec" (with the year when it is another one). */
+export function lastSignIn(at: string | null, now = new Date()): string {
+  if (!at) return '—';
+  const d = new Date(utc(at));
+  const ago = (days: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toDateString() ===
+    d.toDateString();
+  const year = d.getFullYear() === now.getFullYear() ? '' : ' y';
+  const format = ago(0) ? "'Today' HH:mm" : ago(1) ? "'Yesterday' HH:mm" : `d MMM${year}`;
+  return formatDate(d, format, 'en-US');
+}
 
 /** MU-4 of docs/UI_DESIGN.md. */
 @Component({
@@ -24,8 +36,9 @@ import { UsersStore } from './users.store';
         </button>
       </div>
       <p class="muted intro">
-        Invite only: you create a link and send it yourself, no email is sent. Vacancies and sources
-        are shared; statuses, notes and filter profiles are each person's own.
+        Invite only. No email is sent: an invite or reset link is shown once, and you send it
+        yourself. Sources and vacancies are shared; each person has their own statuses, notes,
+        pipeline, profiles and Telegram chat.
       </p>
 
       @if (store.data.isLoading() || store.busy()) {
@@ -40,6 +53,14 @@ import { UsersStore } from './users.store';
       @if (store.data.error()) {
         <app-state-panel [error]="true" text="Could not load users.">
           <button class="btn" type="button" (click)="store.data.reload()">Retry</button>
+        </app-state-panel>
+      } @else if (store.users().length === 1 && !store.invites().length) {
+        <app-state-panel
+          icon="group_add"
+          text="Only you so far."
+          detail="Invite someone to share the sources; they get their own pipeline and profiles."
+        >
+          <button class="btn" type="button" (click)="invite()">Invite user</button>
         </app-state-panel>
       } @else if (store.data.hasValue()) {
         <div class="scroll">
@@ -78,18 +99,19 @@ import { UsersStore } from './users.store';
                     </select>
                   </td>
                   <td>
-                    <span class="chip" [class.ok]="u.is_active">{{
-                      u.is_active ? 'active' : 'deactivated'
-                    }}</span>
+                    <span class="chip" [class.ok]="u.is_active"
+                      ><mat-icon aria-hidden="true">{{
+                        u.is_active ? 'check_circle' : 'block'
+                      }}</mat-icon
+                      >{{ u.is_active ? 'active' : 'deactivated' }}</span
+                    >
                     @if (last) {
                       <span class="small muted why" id="last-admin"
                         >Only active admin: can't demote or deactivate</span
                       >
                     }
                   </td>
-                  <td>
-                    {{ u.last_login_at ? (utc(u.last_login_at) | date: 'd MMM y') : '—' }}
-                  </td>
+                  <td>{{ lastSignIn(u.last_login_at) }}</td>
                   <td>
                     @if (!u.is_active) {
                       <button
@@ -132,9 +154,10 @@ import { UsersStore } from './users.store';
                   </th>
                   <td>{{ i.role }}</td>
                   <td>
-                    <span class="chip" [class.unv]="!i.expired">{{
-                      i.expired ? 'invite expired' : 'invite pending'
-                    }}</span>
+                    <span class="chip" [class.unv]="!i.expired"
+                      ><mat-icon aria-hidden="true">schedule</mat-icon
+                      >{{ i.expired ? 'invite expired' : 'invite pending' }}</span
+                    >
                     <span class="small muted why"
                       >{{ i.expired ? 'expired' : 'link expires' }}
                       {{ utc(i.expires_at) | date: 'd MMM' }}</span
@@ -164,17 +187,12 @@ import { UsersStore } from './users.store';
             </tbody>
           </table>
         </div>
-        @if (store.users().length === 1 && !store.invites().length) {
-          <app-state-panel
-            icon="group"
-            text="Only you so far."
-            detail="Invite someone to share the sources; statuses, notes and filters stay separate."
-          >
-            <button class="btn-o" type="button" (click)="invite()">Invite user</button>
-          </app-state-panel>
-        }
       } @else {
-        <div class="skel load" aria-hidden="true"></div>
+        <div class="loading" aria-hidden="true">
+          <div class="skel"></div>
+          <div class="skel"></div>
+          <div class="skel"></div>
+        </div>
       }
     </main>
   `,
@@ -184,9 +202,15 @@ import { UsersStore } from './users.store';
     }
     .intro {
       margin: 0;
+      max-width: 760px;
     }
-    .load {
-      height: 160px;
+    .loading {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .loading .skel {
+      height: 56px;
     }
     .t {
       min-width: 940px;
@@ -199,6 +223,10 @@ import { UsersStore } from './users.store';
     }
     .t td.field {
       display: table-cell;
+    }
+    .t select {
+      height: 36px;
+      padding: 0 8px;
     }
     .t tr.off > * {
       background: var(--sc-low);
@@ -217,6 +245,7 @@ export class UsersPage {
   protected readonly store = inject(UsersStore);
   private readonly dialog = inject(MatDialog);
   protected readonly utc = utc;
+  protected readonly lastSignIn = lastSignIn;
 
   protected async invite(): Promise<void> {
     const link = await firstValueFrom(askInvite(this.dialog));
@@ -232,8 +261,8 @@ export class UsersPage {
   protected async reset(u: AccountUser): Promise<void> {
     const ok = await firstValueFrom(
       prompt<true>(this.dialog, {
-        title: `Reset the password of ${u.email}?`,
-        text: 'They are signed out everywhere now, and you get a single-use link to send them. Their old password works until they set a new one.',
+        title: `Reset password for ${u.email}?`,
+        text: 'They are signed out everywhere now, and you get a single-use link to send them. Their profiles, statuses and notes are kept. Their old password works until they set a new one.',
         confirm: 'Reset and create link',
         alert: true,
       }),
@@ -251,7 +280,9 @@ export class UsersPage {
     const ok = await firstValueFrom(
       prompt<true>(this.dialog, {
         title: `Deactivate ${u.email}?`,
-        text: 'They are signed out at once, their links stop working and they get no Telegram messages. Their data is kept, and you can reactivate them. Unused links an admin created are deleted.',
+        text:
+          'They are signed out at once and can’t sign in. Their profiles, statuses and notes are kept, and Telegram messages stop. Reactivate to restore access.' +
+          (u.role === 'admin' ? ' Unused links they created stop working.' : ''),
         confirm: 'Deactivate',
         alert: true,
         danger: true,

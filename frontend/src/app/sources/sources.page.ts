@@ -62,7 +62,8 @@ export function when(s: SourceRow, now = new Date()): string {
           Declared in <code>config/sources.yaml</code> and run on a schedule with random jitter.
           Toggling here does not edit the YAML.
         } @else {
-          Shared by every user and managed by your admin. They run on a schedule with random jitter.
+          Shared by every user and managed by your admin. Vacancies from all enabled sources reach
+          your list; they run on a schedule with random jitter.
         }
       </p>
 
@@ -108,7 +109,7 @@ export function when(s: SourceRow, now = new Date()): string {
         } @else {
           <span class="sr" id="yaml-off">Disabled in sources.yaml</span>
           <div class="scroll">
-            <table class="t">
+            <table class="t" [class.user]="!admin()">
               <thead>
                 <tr>
                   <th scope="col" style="width: 24%">Source</th>
@@ -208,6 +209,9 @@ export function when(s: SourceRow, now = new Date()): string {
     }
     .t {
       min-width: 760px;
+    }
+    .t.user {
+      min-width: 640px;
     }
     .t th[scope='row'] {
       font-size: inherit;

@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -14,44 +15,52 @@ export function parseChatId(text: string): number | null {
 /** MU-6 of docs/UI_DESIGN.md: your chat id. */
 @Component({
   selector: 'app-telegram-card',
-  imports: [RouterLink],
+  imports: [MatIconModule, RouterLink],
   template: `
-    <h2 id="telegram-h">Telegram notifications</h2>
+    <h2 id="telegram-h"><mat-icon aria-hidden="true">send</mat-icon>Telegram notifications</h2>
     @if (status.isLoading()) {
       <div class="bar" role="progressbar" aria-label="Loading Telegram status"><i></i></div>
     }
     @if (status.error()) {
-      <p class="note err" role="alert">
+      <p class="note err" data-icon="error" role="alert">
         Could not load the Telegram status.
         <button class="btn-t" type="button" (click)="status.reload()">Retry</button>
       </p>
     } @else if (status.hasValue()) {
       @let s = status.value();
       @if (!s.configured) {
-        <p class="note warn">
+        <p class="note warn" data-icon="warning">
           Telegram is not set up on this server, so no messages are sent. Ask your admin to set the
           bot token.
         </p>
       } @else {
-        <p class="state" role="status">
+        <p class="row" role="status">
           @if (s.chat_id !== null) {
-            <span class="chip ok">Connected</span> Messages go to chat {{ s.chat_id }}.
+            <span class="chip ok"
+              ><mat-icon aria-hidden="true">check_circle</mat-icon>Connected</span
+            >
+            <span class="small muted">Messages go to chat {{ s.chat_id }}.</span>
           } @else {
-            <span class="chip">Not set</span> No messages are sent until you add your chat id.
+            <span class="chip unv"><mat-icon aria-hidden="true">help</mat-icon>Not set</span>
+            <span class="small muted">No messages are sent until you add your chat id.</span>
           }
         </p>
         <ol>
           <li>
-            Open
+            In Telegram, open
             @if (s.bot_username; as bot) {
+              the bot
               <a [href]="'https://t.me/' + bot" target="_blank" rel="noreferrer">&#64;{{ bot }}</a>
             } @else {
               the bot your admin named
             }
-            in Telegram and press <em>Start</em>.
+            and press <em>Start</em>, so the bot may message you.
           </li>
-          <li>Find your chat id: a bot such as &#64;userinfobot replies with it.</li>
-          <li>Paste it below.</li>
+          <li>
+            Find your chat id: Telegram doesn't show it, but a bot such as &#64;userinfobot replies
+            with it.
+          </li>
+          <li>Paste it below and save.</li>
         </ol>
         <form novalidate (submit)="$event.preventDefault(); save(chat.value)">
           <div class="field">
@@ -67,13 +76,13 @@ export function parseChatId(text: string): number | null {
             />
             @if (invalid()) {
               <span class="ferr" id="chat-hint" role="alert"
-                >A chat id is a number, like 418552907, or -1001234567890 for a group.</span
+                >A chat id is a number, like 418552907 (group chats start with -).</span
               >
             } @else {
               <span class="small muted" id="chat-hint">A number; group chats start with -.</span>
             }
           </div>
-          <div class="row">
+          <div class="row acts">
             <button class="btn" type="submit" [disabled]="busy()">Save</button>
             @if (s.chat_id !== null) {
               <button class="btn-t" type="button" [disabled]="busy()" (click)="set(null)">
@@ -82,11 +91,11 @@ export function parseChatId(text: string): number | null {
             }
           </div>
         </form>
-        <p class="small muted">
-          One message per run for each profile with Telegram on: choose them in
-          <a routerLink="/profiles">Filter profiles</a>.
-        </p>
       }
+      <p class="small muted">
+        Which profiles send a message after each run is set per profile on
+        <a routerLink="/profiles">Filter profiles</a>.
+      </p>
     }
   `,
   styles: `
@@ -95,6 +104,9 @@ export function parseChatId(text: string): number | null {
       margin: 0;
     }
     h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-size: 18px;
       line-height: 24px;
       font-weight: 500;
@@ -102,16 +114,23 @@ export function parseChatId(text: string): number | null {
     ol {
       margin: 0;
       padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     form {
       display: flex;
-      flex-direction: column;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .field {
-      max-width: 320px;
+      flex: 0 1 260px;
     }
-    .state,
+    /* Level with the input, under its label. */
+    .acts {
+      align-self: flex-start;
+      padding-top: 22px;
+    }
     .row {
       display: flex;
       flex-wrap: wrap;

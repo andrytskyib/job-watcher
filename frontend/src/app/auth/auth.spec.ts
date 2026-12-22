@@ -228,7 +228,7 @@ describe('LoginPage', () => {
       await s.settle();
       return s.http.expectOne({ url: '/api/auth/login', method: 'POST' });
     };
-    const alert = () => s.el().querySelector('[role="alert"]')?.textContent;
+    const alert = () => s.el().querySelector('[role="alert"]')?.textContent?.trim();
     await s.settle();
     return { ...s, input, submit, alert };
   }

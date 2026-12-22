@@ -39,7 +39,7 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
   template: `
     <div class="shell">
       @if (user(); as me) {
-        <nav class="nav" aria-label="Main">
+        <nav #bar class="nav" aria-label="Main">
           <a class="brand" routerLink="/vacancies" aria-label="Job Watcher"
             ><mat-icon aria-hidden="true">work_history</mat-icon><span>Job Watcher</span></a
           >
@@ -52,6 +52,8 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
               [routerLink]="n.path"
               routerLinkActive="on"
               #rla="routerLinkActive"
+              #link
+              (isActiveChange)="$event && center(bar, link)"
               [attr.aria-current]="rla.isActive ? 'page' : null"
               ><mat-icon aria-hidden="true">{{ n.icon }}</mat-icon
               >{{ n.label }}</a
@@ -59,7 +61,9 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
           }
           <div class="foot small muted">
             @if (nextRun() !== null) {
-              <span class="lbl" data-testid="next-run">Next run in {{ nextRun() }} min</span>
+              <span class="lbl next" data-icon="schedule" data-testid="next-run"
+                >Next run in {{ nextRun() }} min</span
+              >
             }
             <app-theme-button />
             <button
@@ -74,6 +78,7 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
                 ><span class="mail">{{ me.email }}</span
                 >&ngsp;<span class="small muted">{{ me.role }}</span></span
               >
+              <mat-icon class="more" aria-hidden="true">unfold_more</mat-icon>
             </button>
             <mat-menu #menu="matMenu" yPosition="above">
               <div class="menu-h">
@@ -92,8 +97,11 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
       }
       @if (auth.state() === 'loading') {
         <div class="auth">
-          <div class="authcard">
+          <div class="card authcard">
             <div class="bar" role="progressbar" aria-label="Loading"><i></i></div>
+            <div class="skel boot h"></div>
+            <div class="skel boot"></div>
+            <div class="skel boot"></div>
             <div class="skel boot"></div>
           </div>
         </div>
@@ -164,7 +172,19 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
       flex-direction: column;
       gap: 8px;
     }
+    .next {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .next::before {
+      font-size: 16px;
+    }
+    .acct {
+      width: 100%;
+    }
     .who {
+      flex: 1;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -180,12 +200,17 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
     .menu-h {
       display: flex;
       flex-direction: column;
-      padding: 8px 16px 12px;
+      padding: 4px 16px 8px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--outline-v);
       overflow-wrap: anywhere;
     }
     .boot {
-      height: 280px;
-      margin-top: 16px;
+      height: 44px;
+    }
+    .boot.h {
+      width: 40%;
+      height: 36px;
     }
     @media (max-width: 720px) {
       /* Wrapped rows: without this a short page shares its spare height with the top bar. */
@@ -239,10 +264,12 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
       }
       .admin,
       .foot .lbl,
+      .more,
       .who {
         display: none;
       }
       .acct {
+        width: auto;
         padding: 4px;
       }
     }
@@ -282,5 +309,11 @@ export class App {
 
   constructor() {
     inject(ThemeStore);
+  }
+
+  /** On a phone the top bar scrolls: bring the current page's item into view. Only the bar moves;
+   * the side nav has nothing to scroll sideways. */
+  protected center(bar: HTMLElement, link: HTMLElement): void {
+    bar.scrollLeft = link.offsetLeft - (bar.clientWidth - link.offsetWidth) / 2;
   }
 }

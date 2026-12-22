@@ -19,9 +19,9 @@ const status = (e: unknown) => (e instanceof HttpErrorResponse ? e.status : 0);
   template: `
     <main class="auth">
       <p class="authbrand"><mat-icon aria-hidden="true">work_history</mat-icon>Job Watcher</p>
-      <div class="card authcard">
+      <div class="card authcard wide" [class.dead]="dead()">
         @if (dead()) {
-          <mat-icon class="muted" aria-hidden="true">link_off</mat-icon>
+          <mat-icon aria-hidden="true">link_off</mat-icon>
           <h1>This link doesn't work</h1>
           <p>
             It may have expired, been used already, or been replaced by a newer link. Ask your admin
@@ -34,13 +34,15 @@ const status = (e: unknown) => (e instanceof HttpErrorResponse ? e.status : 0);
           <h1>{{ reset ? 'Set a new password' : 'Set up your account' }}</h1>
           <p class="muted">
             @if (reset) {
-              Your admin issued this reset link. It works once.
+              Your admin issued this reset link. After you set a password you are signed in here;
+              any other sessions were already signed out.
             } @else {
               You were invited to Job Watcher as {{ i.role === 'admin' ? 'an admin' : 'a user' }}.
+              Choose a password to finish.
             }
           </p>
           @if (message(); as m) {
-            <p [class]="'note ' + m.kind" role="alert">{{ m.text }}</p>
+            <p [class]="'note ' + m.kind" [attr.data-icon]="m.icon" role="alert">{{ m.text }}</p>
           }
           <form (submit)="$event.preventDefault(); submit()">
             <div class="field">
@@ -49,12 +51,18 @@ const status = (e: unknown) => (e instanceof HttpErrorResponse ? e.status : 0);
             </div>
             <app-password-fields />
             <button class="btn" type="submit" [disabled]="busy()">
-              {{ reset ? 'Set password and sign in' : 'Create account and sign in' }}
+              @if (busy()) {
+                <mat-icon class="spin" aria-hidden="true">progress_activity</mat-icon>Saving…
+              } @else {
+                {{ reset ? 'Set password and sign in' : 'Create account and sign in' }}
+              }
             </button>
           </form>
         } @else if (info.error()) {
           <h1>Your link</h1>
-          <p [class]="'note ' + loadError().kind" role="alert">{{ loadError().text }}</p>
+          <p [class]="'note ' + loadError().kind" [attr.data-icon]="loadError().icon" role="alert">
+            {{ loadError().text }}
+          </p>
           <button class="btn-o" type="button" (click)="info.reload()">Retry</button>
         } @else {
           <div class="bar" role="progressbar" aria-label="Checking the link"><i></i></div>
@@ -71,6 +79,16 @@ const status = (e: unknown) => (e instanceof HttpErrorResponse ? e.status : 0);
     .load {
       height: 280px;
     }
+    .dead {
+      align-items: center;
+      text-align: center;
+    }
+    .dead > .mat-icon {
+      font-size: 40px;
+      width: 40px;
+      height: 40px;
+      color: var(--on-sv);
+    }
   `,
 })
 export class InvitePage {
@@ -86,7 +104,7 @@ export class InvitePage {
   });
   private readonly fields = viewChild(PasswordFields);
   protected readonly busy = signal(false);
-  protected readonly message = signal<{ kind: 'err' | 'warn'; text: string } | null>(null);
+  protected readonly message = signal<Failure | null>(null);
   private readonly used = signal(false);
   /** 422: not even the shape of a token. */
   protected readonly dead = computed(
@@ -107,7 +125,10 @@ export class InvitePage {
       });
     } catch (e) {
       if (status(e) === 404) this.used.set(true);
-      else this.message.set(failure(e, 'Could not set your password. Try again.'));
+      else
+        this.message.set(
+          failure(e, 'Could not set your password. Check your connection and try again.'),
+        );
       this.busy.set(false);
       return;
     }
@@ -118,8 +139,14 @@ export class InvitePage {
   }
 }
 
-function failure(e: unknown, text: string): { kind: 'err' | 'warn'; text: string } {
+interface Failure {
+  kind: 'err' | 'warn';
+  text: string;
+  icon: string;
+}
+
+function failure(e: unknown, text: string): Failure {
   return e instanceof HttpErrorResponse && e.status === 429
-    ? { kind: 'warn', text: tooMany('attempts', e) }
-    : { kind: 'err', text };
+    ? { kind: 'warn', text: tooMany('attempts', e), icon: 'lock_clock' }
+    : { kind: 'err', text, icon: 'cloud_off' };
 }

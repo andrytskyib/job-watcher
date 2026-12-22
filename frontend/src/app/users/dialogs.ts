@@ -48,7 +48,7 @@ import { utc } from '../vacancies/vacancy-card';
                 (change)="role.set(r.role)"
               />
               <span
-                >{{ r.label }} <span class="small muted">{{ r.text }}</span></span
+                >{{ r.label }}<span class="small muted what">{{ r.text }}</span></span
               >
             </label>
           }
@@ -66,14 +66,25 @@ import { utc } from '../vacancies/vacancy-card';
       padding: 0;
       border: 0;
     }
+    .chk {
+      align-items: flex-start;
+      padding: 6px 0;
+    }
+    .what {
+      display: block;
+    }
   `,
 })
 export class InviteDialog {
   private readonly api = inject(ApiService);
   private readonly ref = inject<MatDialogRef<InviteDialog, InviteLink>>(MatDialogRef);
   protected readonly roles: { role: Role; label: string; text: string }[] = [
-    { role: 'user', label: 'User', text: 'own statuses, notes and filter profiles' },
-    { role: 'admin', label: 'Admin', text: 'also manages users and sources' },
+    {
+      role: 'user',
+      label: 'User',
+      text: 'Own statuses, pipeline, profiles and Telegram. Sees sources read-only.',
+    },
+    { role: 'admin', label: 'Admin', text: 'Also manages users, sources and runs.' },
   ];
   protected readonly role = signal<Role>('user');
   protected readonly error = signal('');
@@ -111,23 +122,32 @@ function inviteError(email: string, e: unknown): string {
   selector: 'app-link-dialog',
   imports: [DatePipe, MatDialogModule, MatIconModule],
   template: `
-    <h2 mat-dialog-title>
-      {{ data.kind === 'reset' ? 'Reset' : 'Invite' }} link for {{ data.email }}
-    </h2>
+    <h2 mat-dialog-title>{{ label }} for {{ data.email }}</h2>
     <mat-dialog-content class="dlg">
-      <div class="field">
-        <label for="link">Link</label>
-        <input #field id="link" readonly [value]="link" (focus)="field.select()" />
-      </div>
-      <button class="btn-tonal" type="button" cdkFocusInitial (click)="copy()">
-        <mat-icon aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{
-          copied() ? 'Copied' : 'Copy link'
+      <p>
+        Send this link to {{ data.email.split('@')[0] }}.
+        {{
+          reset
+            ? 'It lets them set a new password and signs them in.'
+            : 'It shows their email and lets them set a password.'
         }}
-      </button>
-      <span class="small" role="status">{{ status() }}</span>
-      <p class="note warn">
-        Expires {{ expires | date: 'd MMM, HH:mm' }} (in 7 days) and works once. This is the only
-        time the link is shown: send it to them yourself, no email is sent.
+      </p>
+      <div class="linkrow">
+        <div class="field">
+          <label for="link">{{ label }}</label>
+          <input #field id="link" readonly [value]="link" (focus)="field.select()" />
+        </div>
+        <button class="btn-tonal" type="button" cdkFocusInitial (click)="copy()">
+          <mat-icon aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{
+            copied() ? 'Copied' : 'Copy link'
+          }}
+        </button>
+      </div>
+      <span class="small muted" role="status">{{ status() }}</span>
+      <p class="note warn" data-icon="visibility_off">
+        Expires <strong>{{ expires | date: 'd MMM y, HH:mm' }}</strong> (in 7 days) and works once.
+        This is the only time the link is shown; to get another, use
+        <em>{{ reset ? 'Reset password' : 'New link' }}</em>.
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -135,6 +155,18 @@ function inviteError(email: string, e: unknown): string {
     </mat-dialog-actions>
   `,
   styles: `
+    p {
+      margin: 0;
+    }
+    .linkrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .linkrow .field {
+      flex: 1 1 240px;
+    }
     #link {
       font-family: monospace;
     }
@@ -143,6 +175,8 @@ function inviteError(email: string, e: unknown): string {
 export class LinkDialog {
   private readonly clipboard = inject(Clipboard);
   protected readonly data = inject<InviteLink>(MAT_DIALOG_DATA);
+  protected readonly reset = this.data.kind === 'reset';
+  protected readonly label = this.reset ? 'Reset link' : 'Invite link';
   protected readonly link = `${location.origin}/invite/${this.data.token}`;
   protected readonly expires = utc(this.data.expires_at);
   protected readonly copied = signal(false);
@@ -159,7 +193,7 @@ export class LinkDialog {
 }
 
 export function askInvite(dialog: MatDialog): Observable<InviteLink | undefined> {
-  return dialog.open(InviteDialog, { width: '440px' }).afterClosed();
+  return dialog.open(InviteDialog, { width: '520px' }).afterClosed();
 }
 
 export function showLink(dialog: MatDialog, data: InviteLink): void {

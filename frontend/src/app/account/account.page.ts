@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal, viewChild } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../api.service';
@@ -11,31 +12,36 @@ import { TelegramCard } from './telegram-card';
 /** MU-7 of docs/UI_DESIGN.md. */
 @Component({
   selector: 'app-account-page',
-  imports: [PasswordFields, TelegramCard],
+  imports: [MatIconModule, PasswordFields, TelegramCard],
   template: `
     <main class="main">
       <div class="page-h"><h1>Account</h1></div>
       @if (auth.me(); as me) {
         <section class="card" aria-labelledby="profile-h">
-          <h2 id="profile-h">Profile</h2>
-          <div class="field">
-            <label for="account-email">Email</label>
-            <input id="account-email" readonly [value]="me.email" />
+          <h2 id="profile-h"><mat-icon aria-hidden="true">badge</mat-icon>Profile</h2>
+          <div class="two">
+            <div class="field">
+              <label for="account-email">Email</label>
+              <input id="account-email" readonly [value]="me.email" />
+            </div>
+            <div class="field">
+              <span class="lbl">Role</span>
+              <p class="role">
+                <span class="chip">{{ me.role }}</span>
+                <span class="small muted">Set by your admin.</span>
+              </p>
+            </div>
           </div>
-          <p class="role">
-            Role <span class="chip match">{{ me.role }}</span>
-            <span class="small muted">Set by your admin.</span>
-          </p>
         </section>
 
         <section class="card" aria-labelledby="password-h">
-          <h2 id="password-h">Change password</h2>
+          <h2 id="password-h"><mat-icon aria-hidden="true">password</mat-icon>Change password</h2>
           @if (limited(); as text) {
-            <p class="note warn" role="alert">{{ text }}</p>
+            <p class="note warn" data-icon="lock_clock" role="alert">{{ text }}</p>
           }
           <form (submit)="$event.preventDefault(); changePassword(current)">
             <input class="hide" autocomplete="username" readonly tabindex="-1" [value]="me.email" />
-            <div class="field">
+            <div class="field current">
               <label for="current-password">Current password</label>
               <input
                 #current
@@ -52,13 +58,16 @@ import { TelegramCard } from './telegram-card';
                 >
               }
             </div>
-            <app-password-fields />
-            <p class="small muted">
-              Your other sessions are signed out; this one stays.
-              @if (auth.isAdmin()) {
-                Unused links you created for others stop working.
-              }
-            </p>
+            <app-password-fields confirmLabel="Confirm new password">
+              <li>
+                <mat-icon aria-hidden="true">devices</mat-icon>Your other sessions are signed out;
+                this one stays.
+              </li>
+              <li [hidden]="!auth.isAdmin()">
+                <mat-icon aria-hidden="true">link_off</mat-icon>Unused links you created for others
+                stop working.
+              </li>
+            </app-password-fields>
             <button class="btn" type="submit" [disabled]="busy()">Change password</button>
           </form>
         </section>
@@ -73,8 +82,24 @@ import { TelegramCard } from './telegram-card';
     }
     .card {
       max-width: 720px;
+      padding: 20px;
+      gap: 16px;
+    }
+    .two {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      gap: 16px;
+    }
+    .current {
+      max-width: 340px;
+    }
+    li[hidden] {
+      display: none;
     }
     h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       margin: 0;
       font-size: 18px;
       line-height: 24px;
@@ -87,11 +112,12 @@ import { TelegramCard } from './telegram-card';
       display: flex;
       align-items: center;
       gap: 8px;
+      min-height: 44px;
     }
     form {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
     .btn {
       align-self: flex-start;

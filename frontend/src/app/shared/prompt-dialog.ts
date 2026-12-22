@@ -79,5 +79,7 @@ export function prompt<T extends string | true>(
   data: PromptData,
 ): Observable<T | undefined> {
   const role = data.alert ? 'alertdialog' : 'dialog';
-  return dialog.open(PromptDialog, { data, role, width: '400px' }).afterClosed();
+  return dialog
+    .open(PromptDialog, { data, role, width: data.alert ? '520px' : '400px' })
+    .afterClosed();
 }

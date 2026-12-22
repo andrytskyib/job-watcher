@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 /** New password + Confirm with the live rules list (MU-2, MU-7). The parent calls `check()`. */
@@ -20,7 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
         />
       </div>
       <div class="field">
-        <label for="confirm-password">Confirm password</label>
+        <label for="confirm-password">{{ confirmLabel() }}</label>
         <input
           id="confirm-password"
           type="password"
@@ -35,43 +35,54 @@ import { MatIconModule } from '@angular/material/icon';
         }
       </div>
     </div>
-    <ul class="rules small" id="pw-rules">
-      <li [class.bad]="checked() && !lengthOk()">
-        <mat-icon aria-hidden="true">{{ lengthOk() ? 'check' : 'remove' }}</mat-icon>12 to 128
-        characters ({{ length() }} now)
+    <ul class="rules small" id="pw-rules" aria-label="Password rules">
+      <li [class.ok]="lengthOk()" [class.bad]="lengthBad()">
+        <mat-icon aria-hidden="true">{{ icon(lengthOk()) }}</mat-icon>12 to 128 characters ({{
+          length()
+        }}
+        now)
       </li>
-      <li>
-        <mat-icon aria-hidden="true">{{ same() ? 'check' : 'remove' }}</mat-icon>Both fields match
+      <li [class.ok]="same()" [class.bad]="!same() && (checked() || confirm())">
+        <mat-icon aria-hidden="true">{{ icon(same()) }}</mat-icon>Both fields match
       </li>
       <li>
         <mat-icon aria-hidden="true">info</mat-icon>A long phrase is fine; no symbol or digit rules.
       </li>
+      <ng-content select="li" />
     </ul>
   `,
   styles: `
     :host {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
     .two {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-      gap: 12px;
+      gap: 16px;
     }
   `,
 })
 export class PasswordFields {
+  readonly confirmLabel = input('Confirm password');
   protected readonly password = signal('');
   protected readonly confirm = signal('');
   protected readonly checked = signal(false);
   /** Code points, as the server counts them. */
   protected readonly length = computed(() => [...this.password()].length);
   protected readonly lengthOk = computed(() => this.length() >= 12 && this.length() <= 128);
+  protected readonly lengthBad = computed(
+    () => !this.lengthOk() && (this.checked() || !!this.password()),
+  );
   protected readonly same = computed(() => !!this.password() && this.password() === this.confirm());
   protected readonly mismatch = computed(
     () => this.checked() && this.password() !== this.confirm(),
   );
+
+  protected icon(ok: boolean): string {
+    return ok ? 'check_circle' : 'radio_button_unchecked';
+  }
 
   /** On submit: the new password, or null with the errors shown. */
   check(): string | null {

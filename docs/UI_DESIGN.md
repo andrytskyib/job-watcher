@@ -359,8 +359,8 @@ in `e2e/specs/a11y.spec.ts` must pass in light and dark.
 ## Multi-user (#19)
 
 Approved by the user on 2026-12-21. The UI parts of #23, #25, #26 and #27 build from it. Architecture,
-data model and auth rules: `docs/decisions/0010-multi-user.md` (written in #20; until it lands,
-*Security requirements (multi-user)* below is the minimum it must meet).
+data model and auth rules: `docs/decisions/0010-multi-user.md`. The canvas also fixes the copy,
+icons and layout; where it and this text differ, this text wins.
 
 **Design:** the same canvas, rows *Multi-user (#19)* and *Multi-user · mobile* (artboards `Mu*`).
 Each desktop artboard has *Theme* and *State* tweaks, plus *role* / *dialog* / *telegram* where the
@@ -608,9 +608,9 @@ The *Security requirements* above still hold; ADR 0010 (#20) fixes the details. 
   redact `/invite/*`.
 - Passwords are stored with the stdlib's scrypt ([ADR 0010](decisions/0010-multi-user.md) §2),
   and a login for an unknown email runs a dummy verify so timing doesn't reveal which emails exist.
-- Exposure: the API keeps today's loopback-only binding and `Host` allow-list until ADR 0010
-  defines how other people reach it (TLS only, the exact `Host` / `Origin` names, trusted proxy
-  headers). On any non-loopback deployment `Secure` is mandatory.
+- Exposure ([ADR 0010](decisions/0010-multi-user.md) §8, [DEPLOY.md](DEPLOY.md)): the app port
+  stays on loopback; other people reach it only over TLS through the proxy, with the exact `Host` /
+  `Origin` names. On any non-loopback deployment `Secure` is mandatory.
 - The chat id is validated as a signed integer on the server (#27). No test message on save
   (decision 4 of the single-user design). Saving someone else's chat id is an accepted risk
   (invite-only users; the bot can only write to chats that started it); verification through the
