@@ -2,7 +2,7 @@
 
 - Per-worker Postgres DB `<test db>_e2e_w<N>` (TEST_DATABASE_URL's role; ADR 0011 §9), chosen
   by the `x-e2e-worker` header (missing = worker "0").
-- /__test__/reset, /__test__/seed, /__test__/clock, /__test__/fake-source.
+- /__test__/reset, /__test__/seed, /__test__/user, /__test__/clock, /__test__/fake-source.
 - /__fake_sources__/<path>: static pages from e2e/fixtures/sources/ (config/sources.e2e.yaml).
   Runs fetch them as /__fake_sources__/w<worker>/<path> through a fetcher of their own worker,
   and the run lock is per worker: parallel workers never see each other's failures or runs.
@@ -30,12 +30,16 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import models
 from app.api.runs import get_fetcher
+from app.auth import cookie_name, new_session
 from app.config import settings
 from app.db import SessionLocal, create_database, get_db, make_engine, scratch_url
 from app.fetchers import PoliteFetcher
-from app.models import Base, Source, Vacancy
+from app.models import Base, Role, Source, User, Vacancy
+from app.schemas import Email, NewPassword
 from app.services import decision_cache, scheduler
 from app.services.dedupe import dedupe_key
+from app.services.passwords import hash_password
+from app.services.rate_limit import limiter
 from app.services.scheduler import RunInProgress
 from app.sources_config import load_sources
 
@@ -169,6 +173,12 @@ class SeedIn(BaseModel):
     sources: list[dict[str, Any]] = []
 
 
+class UserIn(BaseModel):
+    email: Email
+    role: Role = Role.user
+    password: NewPassword | None = None  # None = can't sign in with one; skips the slow hash
+
+
 class ClockIn(BaseModel):
     now: datetime | None = None  # None = back to FAKE_NOW / real time
 
@@ -225,6 +235,7 @@ def mount_e2e(app: FastAPI) -> None:
         _clocks.pop(w, None)
         # Same DB, same ids, frozen clock: cached decisions would describe old rows.
         decision_cache.clear()
+        limiter.reset()  # process-wide, and every worker is the same IP
         # A crashed test can't poison this worker's later ones.
         for key in [k for k in _failing if k[0] == w]:
             del _failing[key]
@@ -242,6 +253,21 @@ def mount_e2e(app: FastAPI) -> None:
             db.add_all(rows)
             db.commit()
         return {"rows": len(rows)}
+
+    @app.post("/__test__/user")
+    def user(body: UserIn) -> dict[str, Any]:
+        """Creates a user already signed in: the session cookie for Playwright's contexts."""
+        with Session(_engine(), expire_on_commit=False) as db:
+            u = User(
+                email=body.email,
+                role=body.role,
+                password_hash=hash_password(body.password) if body.password else "",
+            )
+            db.add(u)
+            db.flush()
+            token = new_session(db, u)
+            db.commit()
+            return {"id": u.id, "cookie": {"name": cookie_name(), "value": token}}
 
     @app.post("/__test__/clock")
     def clock(body: ClockIn) -> dict[str, str | None]:

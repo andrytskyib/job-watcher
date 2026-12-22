@@ -19,6 +19,7 @@ export type SourceStatus = Schemas['SourceStatusOut'];
 export type ScrapeRun = Schemas['ScrapeRunOut'];
 export type RunSummary = Schemas['RunSummaryOut'];
 export type Summary = Schemas['Summary'];
+export type Me = Schemas['MeOut'];
 
 type ListParams = NonNullable<
   operations['list_vacancies_api_vacancies_get']['parameters']['query']
@@ -49,6 +50,22 @@ const params = (q: object) =>
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
+
+  me(): Observable<Me> {
+    return this.http.get<Me>('/api/auth/me');
+  }
+
+  login(email: string, password: string): Observable<void> {
+    return this.http.post<void>('/api/auth/login', { email, password });
+  }
+
+  logout(): Observable<void> {
+    return this.http.post<void>('/api/auth/logout', null);
+  }
+
+  changePassword(current_password: string, new_password: string): Observable<void> {
+    return this.http.post<void>('/api/auth/password', { current_password, new_password });
+  }
 
   listVacancies(q: VacancyQuery): Observable<VacancyPage> {
     return this.http.get<VacancyPage>('/api/vacancies', { params: params(q) });

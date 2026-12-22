@@ -24,7 +24,8 @@ Requires Docker with Compose v2.
 git clone https://github.com/andrytskyib/job-watcher.git && cd job-watcher
 cp db.env.example db.env         # set the three passwords: openssl rand -hex 24
 docker compose --env-file db.env up -d --build   # http://localhost:8000
-docker compose logs -f app       # migrations, then uvicorn
+docker compose --env-file db.env logs -f app    # migrations, then uvicorn
+docker compose --env-file db.env exec app python -m app.cli create-admin you@example.com
 ```
 
 - One image: an Angular production build, served by uvicorn. Runs as a non-root user.
@@ -39,8 +40,8 @@ docker compose logs -f app       # migrations, then uvicorn
   once, when the volume is created; compose also puts `APP_DB_PASSWORD` into the app's
   `DATABASE_URL` on every `up`, so don't change them afterwards. The app never sees the
   superuser password.
-- The port is bound to `127.0.0.1` only: no login until #23, and off loopback only behind the
-  HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
+- `create-admin` asks for a password; sign in with it. There is no sign-up page.
+- The port is bound to `127.0.0.1` only; off loopback only behind the HTTPS proxy from #28 ([ADR 0010](docs/decisions/0010-multi-user.md) §8).
 - Config: `backend/.env` is used if it exists (see [Configuration](#configuration)).
   Compose always sets `APP_ENV=prod`, `DATABASE_URL` and `FRONTEND_DIST`, so a local-dev
   `.env` won't break the container. No secrets are baked into the image, but every key in
@@ -58,6 +59,7 @@ make install                      # uv sync, npm ci, git hooks, Playwright chrom
 cp db.env.example db.env          # three passwords: openssl rand -hex 24
 cp backend/.env.example backend/.env   # the same app/test passwords in the two URLs
 make migrate                      # start Postgres (make db-up), alembic upgrade head
+make create-admin EMAIL=you@example.com   # your account; asks for a password
 make seed                         # optional: ~20 fake vacancies
 make dev                          # Postgres, backend :8000 (API docs: /docs), frontend :4200
 ```
@@ -95,9 +97,10 @@ the app's. `make db-down` stops Postgres; the data stays in the volume.
   `docker compose --env-file db.env up -d --build` after editing it.
 - **Filter profiles**: in the UI (stored in the DB).
 
-Until #23 the app has no login and its API can change data. Keep it on localhost. From #28,
-reach it from elsewhere only through the TLS reverse proxy of ADR 0010 §8 (`docs/DEPLOY.md`);
-until then, a VPN. Never publish the port on `0.0.0.0`.
+Every page and API route needs a sign-in, but plain HTTP doesn't protect the password. Keep the
+app on localhost; from #28, reach it from elsewhere only through the TLS reverse proxy of ADR 0010
+§8 (`docs/DEPLOY.md`). Never publish the port on `0.0.0.0`: with a public name in
+`ALLOWED_HOSTS` the app refuses to start unless `APP_ENV=prod`.
 
 ## Sources and politeness
 

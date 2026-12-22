@@ -17,6 +17,7 @@ a CV parser fills the filter profile.
 | Path | What |
 |---|---|
 | `backend/app/` | FastAPI app: `main.py` (lifespan starts the scheduler), `models.py`, `schemas.py`, `api/` routers (vacancies, profiles, runs) |
+| `backend/app/auth.py`, `middleware.py` | sessions + `current_user` / `require_admin`; Origin check and security headers (ADR 0010) |
 | `backend/app/scrapers/` | `base.py` (`VacancyDTO`, `BaseScraper`, `Fetcher`), `registry.py`, one module per source |
 | `backend/app/filters/` | `profile.py` (`FilterProfile`, `Verdict`, `Decision`), `engine.py` (`evaluate`) |
 | `backend/app/pipeline.py`, `cli.py` | one full run; `run-once` / `scrape` entry points |
@@ -40,11 +41,11 @@ a CV parser fills the filter profile.
 | Task | Command |
 |---|---|
 | install | `make install` |
-| run backend / frontend / both | `cd backend && uv run uvicorn app.main:app --reload` · `cd frontend && npm start` · `make dev` |
+| run backend / frontend / both | `cd backend && uv run uvicorn app.main:app --reload --no-proxy-headers` · `cd frontend && npm start` · `make dev` |
 | tests | `make test` (one backend test: `cd backend && uv run pytest tests/path::name`) |
 | lint / format / types | `make lint` · `make format` · `make typecheck` |
 | before finishing | `make check-fast` (also runs on every stop) · `make check` (lint, types, unit + coverage) |
-| DB | `make db-up` · `make db-down` · `make migrate` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
+| DB | `make db-up` · `make db-down` · `make migrate` · `make create-admin EMAIL=…` · `make seed` · new migration: `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | one scraper | `make scrape SOURCE=dou-frontend [FIXTURES=1]` |
 | full pipeline once | `make run-once` (fixtures, no network) |
 | why a vacancy is visible/hidden | `cd backend && uv run python -m app.cli explain ID` |

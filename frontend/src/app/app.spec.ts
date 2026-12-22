@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
+import { AuthStore } from './auth/auth.store';
 
 @Component({ template: '' })
 class Blank {}
@@ -11,7 +12,7 @@ class Blank {}
 describe('App', () => {
   beforeEach(() => localStorage.clear());
 
-  async function render() {
+  async function render(url = '/vacancies') {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -20,8 +21,11 @@ describe('App', () => {
         provideHttpClientTesting(),
       ],
     });
+    const auth = TestBed.inject(AuthStore);
+    auth.me.set({ id: 1, email: 'ann@x.io', role: 'admin' });
+    auth.state.set('ready');
     const fixture = TestBed.createComponent(App);
-    await TestBed.inject(Router).navigateByUrl('/vacancies');
+    await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     TestBed.tick();
     await fixture.whenStable();
@@ -41,7 +45,7 @@ describe('App', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { el, fixture, toggle, click, sources };
+    return { el, fixture, auth, toggle, click, sources };
   }
 
   it('restores the saved theme', async () => {
@@ -126,6 +130,40 @@ describe('App', () => {
     const { el, sources } = await render();
     await sources([new Date(Date.now() - 5 * 60000).toISOString()]);
     expect(el.querySelector('[data-testid="next-run"]')?.textContent).toBe('Next run in 1 min');
+  });
+
+  it('has no nav and polls nothing on the signed-out pages', async () => {
+    const { el } = await render('/login?next=%2Fpipeline');
+    await new Promise((r) => setTimeout(r));
+    expect(el.querySelector('nav')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone('/api/sources');
+  });
+
+  it('account menu: who is signed in, Account, Sign out', async () => {
+    const { el, fixture, auth } = await render();
+    const button = el.querySelector<HTMLButtonElement>('.acct')!;
+    expect(button.getAttribute('aria-label')).toBe('Account: ann@x.io, admin');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    button.click();
+    fixture.detectChanges();
+    const menu = document.querySelector<HTMLElement>('.mat-mdc-menu-panel')!;
+    expect(menu.textContent).toContain('Signed in as admin');
+    expect(menu.querySelector('a')!.getAttribute('href')).toBe('/account');
+    const signOut = vi.spyOn(auth, 'signOut').mockResolvedValue();
+    menu.querySelector<HTMLButtonElement>('button')!.click();
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it('shows progress until /me answers, and an error with Retry when it fails', async () => {
+    const { el, fixture, auth } = await render('/login');
+    auth.state.set('loading');
+    fixture.detectChanges();
+    expect(el.querySelector('[role="progressbar"]')).not.toBeNull();
+    auth.state.set('error');
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Could not reach the server');
+    expect(el.querySelector('[role="alert"] button')!.textContent).toContain('Retry');
+    expect(el.querySelector('router-outlet')).toBeNull(); // never next to the sign-in page
   });
 
   it('hides the next run on an API error', async () => {

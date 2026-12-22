@@ -24,3 +24,11 @@ def test_rates_must_be_positive_and_finite(rate: float) -> None:
 def test_schedule_minutes_are_bounded(bad: Callable[[], object]) -> None:
     with pytest.raises(ValidationError):
         bad()
+
+
+def test_a_public_host_needs_prod() -> None:
+    """Only prod cookies are Secure (ADR 0010 §3)."""
+    with pytest.raises(ValidationError, match=r"jobs\.example.*needs APP_ENV=prod"):
+        Settings(app_env="dev", allowed_hosts=["localhost", "jobs.example"])
+    assert Settings(app_env="prod", allowed_hosts=["jobs.example"]).app_env == "prod"
+    assert Settings(app_env="dev", allowed_hosts=["localhost", "[::1]"]).app_env == "dev"

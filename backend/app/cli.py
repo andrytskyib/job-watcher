@@ -1,15 +1,17 @@
 """Dev entry points: `python -m app.cli run-once [--fixtures]`, `scrape NAME`, `explain ID`,
-`import-sqlite PATH`."""
+`import-sqlite PATH`, `create-admin EMAIL`."""
 
 import argparse
 import asyncio
+import getpass
 import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
-from sqlalchemy import select
-from sqlalchemy.exc import DBAPIError
+from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import column, insert, select, table
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import db as app_db
@@ -17,10 +19,12 @@ from app.db import SessionLocal, create_database, make_engine, scratch_url
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
 from app.import_sqlite import ImportRefused, import_sqlite
-from app.models import Base, FilterDecision, FilterProfileRow, Vacancy
+from app.models import Base, FilterDecision, FilterProfileRow, Vacancy, utcnow
 from app.pipeline import run_once
+from app.schemas import Email, NewPassword
 from app.scrapers.base import Fetcher
 from app.scrapers.registry import all_scrapers
+from app.services.passwords import hash_password
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 from app.text import safe_line
 
@@ -123,8 +127,47 @@ def _import_sqlite(path: Path, force: bool) -> int:
         msg = getattr(getattr(e.orig, "diag", None), "message_primary", None) or str(e.orig)
         print(f"failed, nothing imported: {safe_line(msg)}", file=sys.stderr)
         return 1
-    for table, n in counts.items():
-        print(f"{table}: {n} in SQLite, {n} in Postgres")
+    for name, n in counts.items():
+        print(f"{name}: {n} in SQLite, {n} in Postgres")
+    return 0
+
+
+# #23's columns by name, never the ORM model: create-admin also runs while the database is still
+# at #23's revision, before #24's migration can move data to the admin (ADR 0010 §10).
+_USERS = table("users", *map(column, ("email", "password_hash", "role", "is_active", "created_at")))
+
+
+def _create_admin(raw_email: str) -> int:
+    try:
+        email = TypeAdapter(Email).validate_python(raw_email)
+    except ValidationError:
+        print(f"not an email address: {safe_line(raw_email)}", file=sys.stderr)
+        return 1
+    password = getpass.getpass(f"Password for {email} (12 to 128 characters): ")
+    try:
+        TypeAdapter(NewPassword).validate_python(password)
+    except ValidationError:
+        print("the password must be 12 to 128 characters", file=sys.stderr)
+        return 1
+    if getpass.getpass("Repeat it: ") != password:
+        print("the passwords don't match", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        try:
+            db.execute(
+                insert(_USERS).values(
+                    email=email,
+                    password_hash=hash_password(password),
+                    role="admin",
+                    is_active=True,
+                    created_at=utcnow(),
+                )
+            )
+            db.commit()
+        except IntegrityError:
+            print(f"{email} already has an account", file=sys.stderr)
+            return 1
+    print(f"admin {email} created")
     return 0
 
 
@@ -143,7 +186,11 @@ def main(argv: list[str] | None = None) -> int:
     imp = sub.add_parser("import-sqlite", help="copy the old SQLite file into Postgres, once")
     imp.add_argument("path", type=Path, help="e.g. jobwatcher.db")
     imp.add_argument("--force", action="store_true", help="DELETE the rows Postgres has first")
+    admin = sub.add_parser("create-admin", help="create an admin account; asks for the password")
+    admin.add_argument("email")
     args = p.parse_args(argv)
+    if args.cmd == "create-admin":
+        return _create_admin(args.email)
     if args.cmd == "import-sqlite":
         return _import_sqlite(args.path, args.force)
     if args.cmd == "explain":

@@ -122,14 +122,21 @@ def test_refuses_a_used_target_unless_forced(engine: sa.Engine, old: Path) -> No
         assert c.scalars(sa.text("SELECT name FROM sources")).all() == ["dou-frontend"]
 
 
-def test_a_failed_import_keeps_the_old_rows(engine: sa.Engine, old: Path) -> None:
+def test_a_failed_import_keeps_the_old_rows(
+    engine: sa.Engine,
+    old: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     import_sqlite(old, engine)
     lite = sa.create_engine(f"sqlite:///{old}")
     with lite.begin() as c:
         c.execute(sa.text("UPDATE sources SET kind = :k"), {"k": "x" * 60})  # over the PG limit
     lite.dispose()
-    with pytest.raises(sa.exc.DataError):
-        import_sqlite(old, engine, force=True)
+    monkeypatch.setattr(cli.app_db, "engine", engine)
+    assert cli.main(["import-sqlite", str(old), "--force"]) == 1
+    err = capsys.readouterr().err
+    assert "failed, nothing imported: value too long" in err and "xxx" not in err
     with engine.connect() as c:
         assert c.scalar(sa.text("SELECT count(*) FROM vacancies")) == 2
 

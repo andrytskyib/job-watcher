@@ -18,9 +18,12 @@ You review a diff for security. You never edit files; only read-only git command
   parsed without external entities, size limits on fetched pages.
 - **Secrets**: none in code, fixtures, logs, error messages or URLs; config via .env;
   `.env.example` has placeholders only. IMAP credentials never logged or echoed.
-- **CORS / auth**: CORS origins explicit (no `*` with credentials); the app is single-user
-  and unauthenticated — flag anything that exposes it beyond localhost or adds
-  state-changing GET endpoints. Test-only routes (`/__test__/*`) must be mounted only when
+- **CORS / auth**: CORS origins explicit (no `*` with credentials). Rules in
+  `docs/decisions/0010-multi-user.md`: every `/api` route needs the session cookie except the
+  listed public ones; every non-GET/HEAD/OPTIONS request passes the strict `Origin` check;
+  admin actions check the role on the server; per-user rows are scoped to the session user and
+  a foreign id is 404; no secrets or tokens in URLs, logs or API paths; loopback only until
+  #28. Flag any exception, and any state-changing GET. Test-only routes (`/__test__/*`) must be mounted only when
   APP_ENV=e2e.
 - **Dependencies**: every new package justified (stdlib or an existing dep can't do it),
   maintained, not typosquatted.

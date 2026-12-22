@@ -221,19 +221,6 @@ export function when(s: SourceRow, now = new Date()): string {
       color: var(--error);
       overflow-wrap: anywhere;
     }
-    .spin {
-      animation: jwspin 1s linear infinite;
-    }
-    @keyframes jwspin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .spin {
-        animation: none;
-      }
-    }
   `,
 })
 export class SourcesPage {

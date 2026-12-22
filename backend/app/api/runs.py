@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 
-from app.config import settings
+from app.auth import current_user
 from app.db import DB
 from app.models import ScrapeRun, Source
 from app.pipeline import RunSummary, switched_off
@@ -19,20 +19,11 @@ from app.scrapers.registry import all_scrapers
 from app.services.scheduler import RunInProgress, next_run_at, run_sources, shared_fetcher
 from app.sources_config import SourceConfig, SourcesFile, load_sources
 
-router = APIRouter(prefix="/api", tags=["runs"])
+router = APIRouter(prefix="/api", tags=["runs"], dependencies=[Depends(current_user)])
 
 
 def get_fetcher() -> Fetcher:
     return shared_fetcher()  # process-wide, so politeness delays and caches hold across runs
-
-
-def same_origin_or_allowed(request: Request) -> None:
-    """Guards the run POSTs and the source toggle PATCH. Bodiless POSTs are CORS "simple
-    requests": any page could start a run without a preflight. A browser sends Origin; no
-    Origin (curl, server-to-server) is allowed."""
-    origin = request.headers.get("origin")
-    if origin and origin not in {*settings.cors_origins, str(request.base_url).rstrip("/")}:
-        raise HTTPException(403, "Cross-origin write requests are not allowed")
 
 
 FetcherDep = Annotated[Fetcher, Depends(get_fetcher)]
@@ -53,7 +44,7 @@ async def _run(db: DB, cfg: SourcesFile, fetcher: Fetcher, only: set[str] | None
     )
 
 
-@router.post("/runs", response_model=RunSummaryOut, dependencies=[Depends(same_origin_or_allowed)])
+@router.post("/runs", response_model=RunSummaryOut)
 async def run_all(db: DB, fetcher: FetcherDep) -> RunSummaryOut:
     return await _run(db, load_sources(), fetcher, None)
 
@@ -61,7 +52,6 @@ async def run_all(db: DB, fetcher: FetcherDep) -> RunSummaryOut:
 @router.post(
     "/sources/{name}/run",
     response_model=RunSummaryOut,
-    dependencies=[Depends(same_origin_or_allowed)],
 )
 async def run_source(name: str, db: DB, fetcher: FetcherDep) -> RunSummaryOut:
     cfg = load_sources()
@@ -120,7 +110,6 @@ def list_sources(db: DB) -> list[SourceStatusOut]:
 @router.patch(
     "/sources/{name}",
     response_model=SourceStatusOut,
-    dependencies=[Depends(same_origin_or_allowed)],
 )
 def update_source(name: str, patch: SourcePatch, db: DB) -> SourceStatusOut:
     src = next((s for s in load_sources().sources if s.name == name), None)

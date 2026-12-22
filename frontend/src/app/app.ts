@@ -1,13 +1,15 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { catchError, of, switchMap, timer } from 'rxjs';
+import { MatMenuModule } from '@angular/material/menu';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { catchError, filter, map, of, switchMap, timer } from 'rxjs';
 import { ApiService } from './api.service';
+import { AuthStore } from './auth/auth.store';
+import { isSignedOutUrl } from './auth/next';
+import { StatePanel } from './shared/state-panel';
+import { ThemeButton, ThemeStore } from './shared/theme';
 import { utc } from './vacancies/vacancy-card';
-
-type Theme = 'system' | 'light' | 'dark';
-const NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
 
 /** Screen 8 of docs/UI_DESIGN.md. Each page's ticket adds its item with its route. */
 const NAV = [
@@ -24,42 +26,82 @@ const NAV = [
  */
 @Component({
   selector: 'app-root',
-  imports: [MatIconModule, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    MatIconModule,
+    MatMenuModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    StatePanel,
+    ThemeButton,
+  ],
   template: `
     <div class="shell">
-      <nav class="nav" aria-label="Main">
-        <a class="brand" routerLink="/vacancies" aria-label="Job Watcher"
-          ><mat-icon aria-hidden="true">work_history</mat-icon><span>Job Watcher</span></a
-        >
-        @for (n of nav; track n.path) {
-          <a
-            class="navitem"
-            [routerLink]="n.path"
-            routerLinkActive="on"
-            #rla="routerLinkActive"
-            [attr.aria-current]="rla.isActive ? 'page' : null"
-            ><mat-icon aria-hidden="true">{{ n.icon }}</mat-icon
-            >{{ n.label }}</a
+      @if (user(); as me) {
+        <nav class="nav" aria-label="Main">
+          <a class="brand" routerLink="/vacancies" aria-label="Job Watcher"
+            ><mat-icon aria-hidden="true">work_history</mat-icon><span>Job Watcher</span></a
           >
-        }
-        <div class="foot small muted">
-          @if (nextRun() !== null) {
-            <span class="lbl" data-testid="next-run">Next run in {{ nextRun() }} min</span>
-          }
-          <button
-            class="btn-t theme"
-            type="button"
-            [attr.aria-label]="'Theme: ' + theme()"
-            [title]="'Theme: ' + theme()"
-            (click)="cycleTheme()"
-          >
-            <mat-icon aria-hidden="true">{{ icon() }}</mat-icon><span class="lbl"
-              >Theme: {{ theme() }}</span
+          @for (n of nav; track n.path) {
+            <a
+              class="navitem"
+              [routerLink]="n.path"
+              routerLinkActive="on"
+              #rla="routerLinkActive"
+              [attr.aria-current]="rla.isActive ? 'page' : null"
+              ><mat-icon aria-hidden="true">{{ n.icon }}</mat-icon
+              >{{ n.label }}</a
             >
-          </button>
+          }
+          <div class="foot small muted">
+            @if (nextRun() !== null) {
+              <span class="lbl" data-testid="next-run">Next run in {{ nextRun() }} min</span>
+            }
+            <app-theme-button />
+            <button
+              class="acct"
+              type="button"
+              [class.on]="url().startsWith('/account')"
+              [matMenuTriggerFor]="menu"
+              [attr.aria-label]="'Account: ' + me.email + ', ' + me.role"
+            >
+              <span class="av" [attr.data-initial]="me.email[0]"></span>
+              <span class="who"
+                ><span class="mail">{{ me.email }}</span
+                >&ngsp;<span class="small muted">{{ me.role }}</span></span
+              >
+            </button>
+            <mat-menu #menu="matMenu" yPosition="above">
+              <div class="menu-h">
+                <strong>{{ me.email }}</strong>
+                <span class="small muted">Signed in as {{ me.role }}</span>
+              </div>
+              <a mat-menu-item routerLink="/account"
+                ><mat-icon aria-hidden="true">manage_accounts</mat-icon>Account</a
+              >
+              <button mat-menu-item type="button" (click)="auth.signOut()">
+                <mat-icon aria-hidden="true">logout</mat-icon>Sign out
+              </button>
+            </mat-menu>
+          </div>
+        </nav>
+      }
+      @if (auth.state() === 'loading') {
+        <div class="auth">
+          <div class="authcard">
+            <div class="bar" role="progressbar" aria-label="Loading"><i></i></div>
+            <div class="skel boot"></div>
+          </div>
         </div>
-      </nav>
-      <router-outlet />
+      } @else if (auth.state() === 'error') {
+        <main class="auth">
+          <app-state-panel [error]="true" text="Could not reach the server.">
+            <button class="btn" type="button" (click)="auth.retry()">Retry</button>
+          </app-state-panel>
+        </main>
+      } @else {
+        <router-outlet />
+      }
     </div>
   `,
   styles: `
@@ -115,9 +157,28 @@ const NAV = [
       flex-direction: column;
       gap: 8px;
     }
-    .theme {
-      justify-content: flex-start;
-      padding: 0 4px;
+    .who {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .mail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+    .acct.on .muted {
+      color: inherit;
+    }
+    .menu-h {
+      display: flex;
+      flex-direction: column;
+      padding: 8px 16px 12px;
+      overflow-wrap: anywhere;
+    }
+    .boot {
+      height: 280px;
+      margin-top: 16px;
     }
     @media (max-width: 720px) {
       /* Wrapped rows: without this a short page shares its spare height with the top bar. */
@@ -157,20 +218,24 @@ const NAV = [
         font-size: 11px;
         line-height: 14px;
       }
-      /* The design hides the footer on mobile; keep the theme button as an icon. */
       .foot {
         margin: 0 0 0 auto;
         padding: 0;
         border: 0;
-        justify-content: center;
+        /* Always in view while the items scroll under it. */
+        position: sticky;
+        right: -8px;
+        background: var(--sc-low);
+        flex-direction: row;
+        align-items: center;
+        gap: 0;
       }
-      .foot .lbl {
+      .foot .lbl,
+      .who {
         display: none;
       }
-      .theme {
-        width: 40px;
-        padding: 0;
-        justify-content: center;
+      .acct {
+        padding: 4px;
       }
     }
   `,
@@ -178,9 +243,25 @@ const NAV = [
 export class App {
   protected readonly nav = NAV;
   private readonly api = inject(ApiService);
-  /** Polled each minute; an error just hides the line until the next poll. */
+  protected readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
+  protected readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: '/login' }, // no nav until the first page is known
+  );
+  /** Null on the signed-out pages too: they have no nav. */
+  protected readonly user = computed(() => (isSignedOutUrl(this.url()) ? null : this.auth.me()));
+  /** Polled each minute while signed in; an error just hides the line until the next poll. */
   private readonly sources = toSignal(
-    timer(0, 60_000).pipe(switchMap(() => this.api.listSources().pipe(catchError(() => of([]))))),
+    toObservable(computed(() => !!this.user())).pipe(
+      switchMap((on) => (on ? timer(0, 60_000) : of(null))),
+      switchMap((tick) =>
+        tick === null ? of([]) : this.api.listSources().pipe(catchError(() => of([]))),
+      ),
+    ),
     { initialValue: [] },
   );
   /** Minutes to the earliest scheduled run; null when the scheduler has nothing scheduled. */
@@ -190,27 +271,8 @@ export class App {
     );
     return due.length ? Math.max(1, Math.ceil((Math.min(...due) - Date.now()) / 60000)) : null;
   });
-  /** "system" = follow the OS (no localStorage key). */
-  protected readonly theme = signal<Theme>(savedTheme());
-  protected readonly icon = computed(
-    () => ({ system: 'brightness_auto', light: 'light_mode', dark: 'dark_mode' })[this.theme()],
-  );
 
   constructor() {
-    effect(() => {
-      const t = this.theme();
-      document.body.style.colorScheme = t === 'system' ? 'light dark' : t;
-      if (t === 'system') localStorage.removeItem('theme');
-      else localStorage.setItem('theme', t);
-    });
+    inject(ThemeStore);
   }
-
-  protected cycleTheme(): void {
-    this.theme.update((t) => NEXT[t]);
-  }
-}
-
-function savedTheme(): Theme {
-  const t = localStorage.getItem('theme');
-  return t === 'light' || t === 'dark' ? t : 'system';
 }

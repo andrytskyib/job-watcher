@@ -1,17 +1,18 @@
 import logging
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
 
+from app.auth import current_user
 from app.db import DB
 from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, Vacancy, utcnow
 from app.schemas import ProfileIn, ProfileOut, ProfilePatch, ProfileStats, TelegramStatus
 from app.services import notifier
 
-router = APIRouter(prefix="/api/profiles", tags=["profiles"])
+router = APIRouter(prefix="/api/profiles", tags=["profiles"], dependencies=[Depends(current_user)])
 log = logging.getLogger(__name__)
 
 

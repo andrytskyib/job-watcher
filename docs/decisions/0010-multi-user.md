@@ -103,7 +103,9 @@ profile share an entry.
   never `async def`. **At most 2 hashes run at once** (a process-wide semaphore around every
   hash and verify, the dummy verify included), so parallel unauthenticated logins can't pin
   40 × 128 MiB. A request that waits more than 2 s for a slot gets 503 with `Retry-After: 5`.
-  Rate limits are checked before a slot is taken (§7).
+  Rate limits are checked before a slot is taken (§7). **Accepted risk:** a flood from many
+  addresses can keep both slots busy, so sign-ins and password changes answer 503 while it lasts.
+  It never locks an account and ends with the flood.
 
 ### 3. Sessions
 
@@ -116,10 +118,11 @@ profile share an entry.
   `SameSite=Lax`, `Path=/`, no `Domain`, `Max-Age` = time to the absolute expiry. `Secure`
   whenever `APP_ENV=prod`, off in `dev` and `e2e` (plain HTTP on loopback). The app (#23)
   refuses to start when `ALLOWED_HOSTS` holds any name other than `localhost`, `127.0.0.1`,
-  `[::1]` (the spelling of `UI_DESIGN.md`; #23's Host check parses bracketed IPv6) and
-  `testserver` (the TestClient) and `APP_ENV` is not `prod`, so a dev-mode instance can't serve cookies over plain HTTP to the network. Today's local Docker
-  run (`prod` over `http://localhost`) works in Chrome and Firefox: browsers
-  treat `localhost` as a secure origin. On any non-loopback deployment it is mandatory (§8).
+  `[::1]` (the spelling of `UI_DESIGN.md`; the Host check parses bracketed IPv6) and
+  `testserver` (the TestClient) and `APP_ENV` is not `prod`, so a dev-mode instance can't serve
+  cookies over plain HTTP to the network. Today's local Docker run (`prod` over
+  `http://localhost`) works in Chrome and Firefox: browsers treat `localhost` as a secure
+  origin. On any non-loopback deployment it is mandatory (§8).
 - Expiry: **idle 7 days** (since `last_seen_at`), **absolute 30 days** (`expires_at`). Every
   authenticated request loads the session joined to its user in one query; expired, unknown or
   inactive → 401 and the row is deleted. `last_seen_at` is bumped at most once an hour (no write
@@ -186,7 +189,8 @@ any, lists exact origins with credentials, never `*`.
 - Login, invite accept and password change: no free hashing slot within 2 s (§2) → 503 with
   `Retry-After: 5`. The frontend shows each page's existing error state: sign-in (MU-1)
   "Could not reach the server…", accept (MU-2) "Could not set your password…", password
-  change (MU-7) its error banner. A dedicated message can come with the design if needed.
+  change (MU-7) the usual error snackbar (MU-8). A dedicated message can come
+  with the design if needed.
 
 ### 7. Invites, resets and rate limits
 
@@ -235,7 +239,8 @@ any, lists exact origins with credentials, never `*`.
   12-character minimum and the slow hash); an account is never locked.
   `# ponytail:` in-memory counters: lost on restart and per process; a shared store if the app
   ever runs more than one process.
-- Client IP = the socket peer. Behind the reverse proxy (#28) uvicorn trusts
+- Client IP = the socket peer: uvicorn runs with `--no-proxy-headers` (by default it believes
+  `X-Forwarded-For` from loopback). Behind the reverse proxy (#28) it trusts
   `X-Forwarded-For` from that proxy only (`--proxy-headers --forwarded-allow-ips=<proxy>`).
 
 ### 8. Exposure

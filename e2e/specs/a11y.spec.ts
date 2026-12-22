@@ -6,6 +6,10 @@ const THEMES = ['light', 'dark'] as const;
 
 /** WCAG 2.x A/AA scan; fails only on serious/critical violations. */
 async function seriousViolations(page: Page) {
+  // The page itself, not the sign-in check before it; and until the icon font is there, axe
+  // takes ligature names for visible text.
+  await expect(page.locator('h1').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -67,6 +71,30 @@ test.describe('a11y @a11y', () => {
       await setTheme(page, theme);
       await dashboard.goto();
       expect(await seriousViolations(page)).toEqual([]);
+    });
+
+    test(`account page and menu have no serious violations (${theme}) @a11y`, async ({ page }) => {
+      await setTheme(page, theme);
+      await page.goto('/account');
+      await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.getByRole('button', { name: /^Account:/ }).click();
+      await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
+    test.describe('signed out', () => {
+      test.use({ signedIn: false });
+
+      test(`sign-in page has no serious violations (${theme}) @a11y`, async ({ page }) => {
+        await setTheme(page, theme);
+        await page.goto('/login?reason=expired&next=/pipeline');
+        await page.getByLabel('Email').fill('nobody@example.com');
+        await page.getByLabel('Password', { exact: true }).fill('not the password');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        expect(await seriousViolations(page)).toEqual([]);
+      });
     });
   }
 });

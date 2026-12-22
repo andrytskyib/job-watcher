@@ -111,11 +111,9 @@ def test_foreign_origin_403(api, db: Session, url):
     assert db.scalars(select(ScrapeRun)).all() == []
 
 
-@pytest.mark.parametrize(
-    "headers", [{"Origin": "http://localhost:4200"}, {"Origin": "http://testserver"}, {}]
-)
-def test_allowed_same_or_no_origin_200(api, headers):
-    assert api.post("/api/runs", headers=headers).status_code == 200
+@pytest.mark.parametrize("origin", ["http://localhost:4200", "http://testserver"])
+def test_allowed_or_same_origin_200(api, origin):
+    assert api.post("/api/runs", headers={"Origin": origin}).status_code == 200
 
 
 def test_rebinding_host_is_rejected(api, db: Session):

@@ -8,4 +8,4 @@ if [[ "${SKIP_BUILD:-}" != "1" ]]; then
   (cd frontend && npx ng build)
 fi
 cd backend
-exec uv run uvicorn app.main:app --host 127.0.0.1 --port 8100
+exec uv run uvicorn app.main:app --no-proxy-headers --host 127.0.0.1 --port 8100

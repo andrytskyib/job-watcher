@@ -16,7 +16,8 @@ _UTC = "-c timezone=UTC"  # server-side now() agrees with the app clock (ADR 001
 
 
 def make_engine(url: str | URL, **kw: Any) -> Engine:
-    return create_engine(url, connect_args={"options": _UTC}, **kw)
+    # hide_parameters: errors and tracebacks must not print hashes, emails or session digests.
+    return create_engine(url, connect_args={"options": _UTC}, hide_parameters=True, **kw)
 
 
 engine = make_engine(settings.database_url)

@@ -24,7 +24,7 @@ services:
   app:
     build: .
     ports:
-      - '127.0.0.1:8000:8000' # no auth: keep it on this machine
+      - '127.0.0.1:8000:8000' # plain HTTP: keep it on this machine
     env_file:
       - path: backend/.env
         required: false

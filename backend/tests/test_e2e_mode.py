@@ -9,15 +9,17 @@ from sqlalchemy import Engine, make_url
 
 from app import db, e2e, models
 from app.api import vacancies
+from app.auth import current_user
 from app.config import settings
 from app.main import app as dev_app
 from app.services import scheduler
+from app.services.rate_limit import limiter
 from app.sources_config import CONFIG_PATH, load_sources
 
 
 def test_test_routes_absent_in_dev_mode():
     assert settings.app_env == "dev"
-    c = TestClient(dev_app)
+    c = TestClient(dev_app, headers={"Origin": "http://testserver"})
     assert c.post("/__test__/reset").status_code == 404
     assert c.get("/__fake_sources__/dou/feed.xml").status_code == 404
 
@@ -37,6 +39,8 @@ def client(monkeypatch: pytest.MonkeyPatch):
     app = FastAPI()
     app.include_router(vacancies.router)
     e2e.mount_e2e(app)
+    # These tests are about the wiring: any worker, signed in. test_user_route covers sessions.
+    app.dependency_overrides[current_user] = lambda: models.User(id=1, role=models.Role.admin)
     yield TestClient(app, headers={"x-e2e-worker": "0"})
     for engine in engines.values():
         engine.dispose()
@@ -61,6 +65,21 @@ def test_reset_seed_and_worker_isolation(client: TestClient):
     assert client.get("/api/vacancies").json()["total"] == 0
     client.post("/__test__/reset", headers=w1)
     assert client.get("/api/vacancies", headers=w1).json()["total"] == 0
+
+
+def test_user_route_returns_a_working_session(client: TestClient):
+    client.app.dependency_overrides.pop(current_user)
+    client.post("/__test__/reset")
+    assert client.get("/api/vacancies").status_code == 401
+    body = {"email": "Ann@X.io", "role": "user", "password": "a long password"}
+    r = client.post("/__test__/user", json=body)
+    cookie = r.json()["cookie"]
+    signed_in = {"Cookie": f"{cookie['name']}={cookie['value']}"}
+    assert client.get("/api/vacancies", headers=signed_in).status_code == 200
+    other_worker = signed_in | {"x-e2e-worker": "1"}
+    assert client.get("/api/vacancies", headers=other_worker).status_code == 401
+    client.post("/__test__/reset")
+    assert client.get("/api/vacancies", headers=signed_in).status_code == 401
 
 
 def test_seed_inline_computes_dedupe_key(client: TestClient):
@@ -90,6 +109,12 @@ def test_clock_is_per_worker(client: TestClient):
     [v] = client.get("/api/vacancies", headers={"x-e2e-worker": "3"}).json()["items"]
     assert v["first_seen_at"] == "2030-01-01T12:00:00"
     assert models.utcnow().year != 2030  # outside a request: real clock
+
+
+def test_reset_clears_the_rate_limits(client: TestClient):
+    limiter.hit("login", ("nobody@x.io", 1))
+    client.post("/__test__/reset")
+    limiter.hit("login", ("nobody@x.io", 1))  # no TooManyAttempts
 
 
 def test_list_cache_never_crosses_workers_or_resets(client: TestClient):

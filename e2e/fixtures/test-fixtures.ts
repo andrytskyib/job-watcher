@@ -1,4 +1,9 @@
-import { test as base, expect, type APIRequestContext } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type BrowserContext,
+} from '@playwright/test';
 import { DashboardPage } from '../pages/dashboard-page';
 import { FilterPanel } from '../pages/filter-panel';
 import { PipelinePage } from '../pages/pipeline-page';
@@ -10,9 +15,33 @@ export interface SeedData {
   sources?: Record<string, unknown>[];
 }
 
+export interface NewUser {
+  email: string;
+  role?: 'admin' | 'user';
+  /** At least 12 characters; without one the user can't use the sign-in form. */
+  password?: string;
+}
+
+/** A session cookie, as contexts and storageState take it. */
+type Session = Awaited<ReturnType<BrowserContext['cookies']>>[number];
+
+/** Every request of `context` to the app goes to this worker's database. */
+async function useWorker(context: BrowserContext, baseURL: string, worker: string): Promise<void> {
+  // A route on our origin only: extraHTTPHeaders would also go to any other origin.
+  await context.route(`${baseURL}/**`, async (route) =>
+    route.continue({
+      headers: { ...(await route.request().allHeaders()), 'x-e2e-worker': worker },
+    }),
+  );
+}
+
 /** Test-only backend API (backend/app/e2e.py). Every call carries this worker's DB header. */
 export class TestApi {
-  constructor(readonly request: APIRequestContext) {}
+  constructor(
+    readonly request: APIRequestContext,
+    /** The session of the admin that `request` and `page` are signed in as. */
+    readonly admin?: Session,
+  ) {}
 
   async reset(): Promise<void> {
     expect((await this.request.post('/__test__/reset')).ok()).toBe(true);
@@ -23,6 +52,22 @@ export class TestApi {
     const data = typeof fileOrData === 'string' ? { file: fileOrData } : fileOrData;
     const res = await this.request.post('/__test__/seed', { data });
     expect(res.ok(), await res.text()).toBe(true);
+  }
+
+  /** Creates a user who is already signed in: `context.addCookies([await api.createUser(…)])`. */
+  async createUser(user: NewUser): Promise<Session> {
+    const res = await this.request.post('/__test__/user', { data: user });
+    expect(res.ok(), await res.text()).toBe(true);
+    const { cookie } = await res.json();
+    return {
+      ...cookie,
+      domain: '127.0.0.1',
+      path: '/',
+      expires: -1,
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax',
+    };
   }
 
   async setClock(iso: string | null): Promise<void> {
@@ -37,6 +82,10 @@ export class TestApi {
 }
 
 interface Fixtures {
+  /** false: `page` starts signed out (test.use). */
+  signedIn: boolean;
+  /** A browser context of its own on this worker's database, signed out. */
+  newContext: () => Promise<BrowserContext>;
   api: TestApi;
   seeded: void;
   vacancies: VacanciesPage;
@@ -47,28 +96,45 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // One Postgres DB per worker, picked by the x-e2e-worker header. Page requests get it via a
-  // route on our origin only: a global extraHTTPHeaders would also hit fonts.gstatic.com and
-  // break its CORS preflight (icons then render as ligature text).
+  // One Postgres DB per worker, picked by the x-e2e-worker header.
   context: async ({ context, baseURL }, use, testInfo) => {
-    const worker = String(testInfo.workerIndex);
-    await context.route(`${baseURL}/**`, (route) =>
-      route.continue({ headers: { ...route.request().headers(), 'x-e2e-worker': worker } }),
-    );
+    await useWorker(context, baseURL!, String(testInfo.workerIndex));
     await use(context);
   },
   api: async ({ playwright, baseURL }, use, testInfo) => {
+    // Origin: the API refuses writes without one (ADR 0010 §4).
+    const extraHTTPHeaders = {
+      'x-e2e-worker': String(testInfo.workerIndex),
+      Origin: baseURL!,
+    };
+    const bare = await playwright.request.newContext({ baseURL, extraHTTPHeaders });
+    const setup = new TestApi(bare);
+    await setup.reset();
+    const admin = await setup.createUser({ email: ADMIN, role: 'admin' });
     const request = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { 'x-e2e-worker': String(testInfo.workerIndex) },
+      extraHTTPHeaders,
+      storageState: { cookies: [admin], origins: [] },
     });
-    await use(new TestApi(request));
+    await use(new TestApi(request, admin));
     await request.dispose();
+    await bare.dispose();
+  },
+  signedIn: [true, { option: true }],
+  newContext: async ({ browser, baseURL }, use, testInfo) => {
+    const open: BrowserContext[] = [];
+    await use(async () => {
+      const context = await browser.newContext({ baseURL });
+      open.push(context);
+      await useWorker(context, baseURL!, String(testInfo.workerIndex));
+      return context;
+    });
+    for (const c of open) await c.close();
   },
   seeded: [
-    async ({ api }, use) => {
-      await api.reset();
+    async ({ api, context, signedIn }, use) => {
       await api.seed('base');
+      if (signedIn) await context.addCookies([api.admin!]);
       await use();
     },
     { auto: true },
@@ -91,6 +157,8 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect };
+
+export const ADMIN = 'admin@example.com';
 
 /** Counts in e2e/fixtures/seed/base.json (keep in sync when editing the seed). */
 export const BASE = {

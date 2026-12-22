@@ -18,7 +18,8 @@ from app.filters.profile import (
     TimezonePrefs,
     WorkFormatPrefs,
 )
-from app.models import Status, check_scraper_name
+from app.models import Role, Status, check_scraper_name
+from app.services.passwords import MAX_LENGTH, MIN_LENGTH
 
 Text = Annotated[str, StringConstraints(max_length=200)]
 Kw = Annotated[str, StringConstraints(max_length=100)]
@@ -31,6 +32,34 @@ def _no_blanks(v: list[str]) -> list[str]:
 
 # bounded: per-request engine work and the cache grow with these
 Kws = Annotated[list[Kw], Field(max_length=50), AfterValidator(_no_blanks)]
+
+
+# Printable ASCII only: Python and Postgres then agree on lower(), and no look-alike letters.
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=320, pattern=r"^[!-?A-~]+@[!-?A-~]+$"
+    ),
+]
+NewPassword = Annotated[str, StringConstraints(min_length=MIN_LENGTH, max_length=MAX_LENGTH)]
+AnyPassword = Annotated[str, StringConstraints(max_length=1000)]  # one to check, not to set
+
+
+class LoginIn(BaseModel):
+    email: Email
+    password: AnyPassword
+
+
+class PasswordChange(BaseModel):
+    current_password: AnyPassword
+    new_password: NewPassword
+
+
+class MeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: str
+    role: Role
 
 
 class ProfileQuery(BaseModel):

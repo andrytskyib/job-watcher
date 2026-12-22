@@ -585,8 +585,8 @@ spacing), `.rules` (password rules), `.ferr` (field error). No new colour roles.
 The *Security requirements* above still hold; ADR 0010 (#20) fixes the details. The minimum:
 
 - Session cookie `HttpOnly`, `SameSite=Lax`, `Secure` outside dev. Only POST / PATCH / DELETE
-  change state, and every one of them passes the CSRF check (the strict `Origin` allow-list
-  above, with no exemption for cookie-authenticated requests, or a token: ADR 0010 chooses).
+  change state, and every one of them passes the strict `Origin` check above, with no exemption
+  and no CSRF token ([ADR 0010](decisions/0010-multi-user.md) §4).
   CORS, if any, lists exact origins with credentials, never `*`.
 - Roles are enforced by the API: every admin action (users, invites, resets, role changes,
   source toggles and runs) returns 403 for a `user`. Hiding controls is convenience only.
@@ -606,8 +606,8 @@ The *Security requirements* above still hold; ADR 0010 (#20) fixes the details. 
   7-day expiry. No API route carries a token in its path or query (body only). `/invite/*` is
   served with `Referrer-Policy: no-referrer` and loads no third-party resources; access logs
   redact `/invite/*`.
-- Passwords are stored with a slow hash (argon2id or scrypt; ADR 0010 chooses), and a login for
-  an unknown email runs a dummy verify so timing doesn't reveal which emails exist.
+- Passwords are stored with the stdlib's scrypt ([ADR 0010](decisions/0010-multi-user.md) §2),
+  and a login for an unknown email runs a dummy verify so timing doesn't reveal which emails exist.
 - Exposure: the API keeps today's loopback-only binding and `Host` allow-list until ADR 0010
   defines how other people reach it (TLS only, the exact `Host` / `Origin` names, trusted proxy
   headers). On any non-loopback deployment `Secure` is mandatory.

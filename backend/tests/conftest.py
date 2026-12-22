@@ -8,10 +8,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.auth import cookie_name, new_session
 from app.db import create_database, get_db, make_engine, scratch_url
 from app.main import app
-from app.models import Base, Vacancy
+from app.models import Base, Role, User, Vacancy
+from app.services import passwords
 from app.services.dedupe import dedupe_key
+from app.services.rate_limit import limiter
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -55,6 +58,13 @@ def _fresh_list_cache() -> None:
     decision_cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def _fast_auth(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cheap scrypt, and no attempts counted by an earlier test."""
+    monkeypatch.setattr(passwords, "N", 16)
+    limiter.reset()
+
+
 @pytest.fixture(scope="session")
 def _engine() -> Iterator[Engine]:
     """One test database per session (ADR 0011 §8), schema rebuilt so it matches the models."""
@@ -81,11 +91,53 @@ def db(_engine: Engine) -> Iterator[Session]:
         outer.rollback()
 
 
+ORIGIN = {"Origin": "http://testserver"}  # what a browser sends with every write
+
+
 @pytest.fixture
-def client(db: Session) -> Iterator[TestClient]:
+def make_user(db: Session) -> Callable[..., User]:
+    def _make(email: str = "admin@x.io", role: Role = Role.admin, **kw) -> User:
+        kw.setdefault("password_hash", "")
+        user = User(email=email, role=role, **kw)
+        db.add(user)
+        db.commit()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def anon(db: Session) -> Iterator[TestClient]:
+    """Not signed in."""
     app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
+    yield TestClient(app, headers=ORIGIN)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def sign_in(db: Session, anon: TestClient) -> Callable[[User], TestClient]:
+    """A client of its own for each user."""
+
+    def _sign_in(user: User) -> TestClient:
+        token = new_session(db, user)
+        db.commit()
+        c = TestClient(app, headers=ORIGIN)
+        # The domain the client files the app's own cookies under, so those replace this one.
+        c.cookies.set(cookie_name(), token, domain="testserver.local")
+        return c
+
+    return _sign_in
+
+
+@pytest.fixture
+def user(make_user: Callable[..., User]) -> User:
+    """Who `client` is: the first admin."""
+    return make_user()
+
+
+@pytest.fixture
+def client(user: User, sign_in: Callable[[User], TestClient]) -> TestClient:
+    return sign_in(user)
 
 
 @pytest.fixture

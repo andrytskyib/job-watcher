@@ -3,7 +3,17 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, get_args
 
-from sqlalchemy import Enum, ForeignKey, String, Text, UniqueConstraint, false
+from sqlalchemy import (
+    CHAR,
+    BigInteger,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
@@ -31,6 +41,11 @@ class Status(enum.StrEnum):
     hidden = "hidden"
 
 
+class Role(enum.StrEnum):
+    admin = "admin"
+    user = "user"
+
+
 def _enum(e: type[enum.Enum]) -> Enum:
     return Enum(e, native_enum=False, length=20)
 
@@ -48,6 +63,32 @@ _CHOICES = {  # None = unknown, always allowed
     "english_level": {"A1", "A2", "B1", "B2", "C1", "C2", "none"},  # none = not required
     "salary_period": set(get_args(SalaryPeriod)),
 }
+
+
+class User(Base):
+    __tablename__ = "users"
+    # With the check, the unique index is case-insensitive.
+    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True)  # schemas.Email normalizes it
+    password_hash: Mapped[str] = mapped_column(String(255))  # services/passwords.py
+    role: Mapped[Role] = mapped_column(_enum(Role))
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_login_at: Mapped[datetime | None]
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)  # used from #27
+
+
+class UserSession(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(CHAR(64), primary_key=True)  # SHA-256 of the cookie token
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]  # absolute
+    last_seen_at: Mapped[datetime]  # idle expiry counts from here
+    user_agent: Mapped[str | None] = mapped_column(String(300))
 
 
 class Vacancy(Base):

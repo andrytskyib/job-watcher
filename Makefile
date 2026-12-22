@@ -4,7 +4,7 @@ G := scripts/gates
 
 .PHONY: help install dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
 	e2e e2e-smoke e2e-ui e2e-report e2e-update-snapshots gate-commit gate-push check-fast check \
-	openapi migrate seed run-once scrape refresh-fixtures db-up db-down import-sqlite
+	openapi migrate seed run-once scrape refresh-fixtures db-up db-down import-sqlite create-admin
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -28,7 +28,7 @@ db-down: ## Stop Postgres (data stays in the pgdata volume)
 
 dev: db-up ## Start Postgres, then backend :8000 and frontend :4200 together
 	trap 'kill 0' EXIT; \
-	(cd backend && uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) & \
+	(cd backend && uv run uvicorn app.main:app --reload --no-proxy-headers --host 127.0.0.1 --port 8000) & \
 	(cd frontend && npm start)
 
 # ---- gates (same scripts as git hooks, Claude Code hooks and CI) ----
@@ -98,6 +98,10 @@ migrate: db-up ## Start Postgres, alembic upgrade head
 import-sqlite: db-up ## Copy the old SQLite file into Postgres: make import-sqlite FILE=<path> [FORCE=1]
 	@test -n "$(FILE)" || { echo "error: FILE=<path> is required (see docs/MIGRATE_TO_POSTGRES.md)" >&2; exit 1; }
 	f="$$(realpath "$(FILE)")" && cd backend && uv run python -m app.cli import-sqlite "$$f" $(if $(filter 1,$(FORCE)),--force)
+
+create-admin: db-up ## Create an admin account, prompts for the password: make create-admin EMAIL=<email>
+	@test -n "$(EMAIL)" || { echo "error: EMAIL=<email> is required" >&2; exit 1; }
+	cd backend && uv run python -m app.cli create-admin "$(EMAIL)"
 
 seed: migrate ## Migrate then insert fake vacancies
 	cd backend && uv run python -m app.seed

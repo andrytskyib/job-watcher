@@ -3,13 +3,15 @@ import contextlib
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import profiles, runs, vacancies
+from app.api import auth, profiles, runs, vacancies
 from app.config import settings
+from app.middleware import OriginMiddleware, SecurityHeadersMiddleware
 from app.services import scheduler
 
 
@@ -54,26 +56,51 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await scheduler.close_shared_fetcher()
 
 
-app = FastAPI(title="Job Watcher", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"]
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-app.include_router(vacancies.router)
-app.include_router(profiles.router)
-app.include_router(runs.router)
+async def _invalid(_: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's default 422 echoes the rejected input, passwords included."""
+    assert isinstance(exc, RequestValidationError)
+    keep = ("type", "loc", "msg")
+    return JSONResponse({"detail": [{k: e[k] for k in keep} for e in exc.errors()]}, 422)
 
 
-@app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def create_app() -> FastAPI:
+    docs = settings.app_env != "prod"
+    app = FastAPI(
+        title="Job Watcher",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.add_exception_handler(RequestValidationError, _invalid)
+    # The last one added runs first.
+    app.add_middleware(OriginMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False
+    )
+    app.add_middleware(SecurityHeadersMiddleware)
+    # Every router but auth carries current_user; tests/test_auth_api.py checks each route.
+    for router in (auth.router, vacancies.router, profiles.router, runs.router):
+        app.include_router(router)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    if settings.app_env == "e2e":  # test-only routes; in any other mode they don't exist (404)
+        from app.e2e import mount_e2e
+
+        mount_e2e(app)
+
+    if settings.frontend_dist:  # Docker and e2e; last, since it is a catch-all
+        mount_spa(app, settings.frontend_dist)
+    return app
 
 
-if settings.app_env == "e2e":  # test-only routes; in any other mode they don't exist (404)
-    from app.e2e import mount_e2e
-
-    mount_e2e(app)
-
-
-if settings.frontend_dist:  # Docker and e2e; last, since it is a catch-all
-    mount_spa(app, settings.frontend_dist)
+app = create_app()

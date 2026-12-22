@@ -11,7 +11,8 @@ from app import cli
 from app.cli import main
 from app.db import make_engine
 from app.fetchers import FixtureFetcher
-from app.models import FilterDecision, FilterProfileRow, Vacancy
+from app.models import FilterDecision, FilterProfileRow, User, Vacancy
+from app.services.passwords import verify
 from app.sources_config import SourcesFile
 
 
@@ -166,3 +167,44 @@ def test_explain_strips_terminal_control_chars(
     out = capsys.readouterr().out
     assert not {"\x1b", "\x07", "\u202e", "\r"} & set(out)
     assert f"#{v.id} Dev ]8;;evil link — Acme Fake line" in out
+
+
+def _type_passwords(monkeypatch: pytest.MonkeyPatch, *typed: str) -> None:
+    answers = iter(typed)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(answers))
+
+
+def test_create_admin(
+    dev_db: Session, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _type_passwords(monkeypatch, "a long password", "a long password")
+    assert main(["create-admin", " Me@X.io "]) == 0
+    assert "admin me@x.io created" in capsys.readouterr().out
+    u = dev_db.query(User).one()
+    assert (u.email, u.role, u.is_active) == ("me@x.io", "admin", True)
+    assert verify("a long password", u.password_hash)
+    _type_passwords(monkeypatch, "a long password", "a long password")
+    assert main(["create-admin", "me@x.io"]) == 1
+    assert "already has an account" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("email", "typed", "error"),
+    [
+        ("nope", [], "not an email address"),
+        ("a@x.io", ["short"], "12 to 128 characters"),
+        ("a@x.io", ["a long password", "another password"], "don't match"),
+    ],
+)
+def test_create_admin_refuses(
+    dev_db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    email: str,
+    typed: list[str],
+    error: str,
+) -> None:
+    _type_passwords(monkeypatch, *typed)
+    assert main(["create-admin", email]) == 1
+    assert error in capsys.readouterr().err
+    assert dev_db.query(User).count() == 0

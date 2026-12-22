@@ -5,9 +5,10 @@ from collections import defaultdict
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import ColumnElement, func, or_, select
 
+from app.auth import current_user
 from app.config import settings
 from app.db import DB
 from app.filters.engine import TO_MONTH, evaluate
@@ -27,7 +28,9 @@ from app.schemas import (
 )
 from app.services import decision_cache
 
-router = APIRouter(prefix="/api/vacancies", tags=["vacancies"])
+router = APIRouter(
+    prefix="/api/vacancies", tags=["vacancies"], dependencies=[Depends(current_user)]
+)
 
 _posted = func.coalesce(Vacancy.published_at, Vacancy.first_seen_at)
 
