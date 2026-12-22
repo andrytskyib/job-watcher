@@ -39,8 +39,6 @@ async def _run(db: DB, cfg: SourcesFile, fetcher: Fetcher, only: set[str] | None
             n: SourceCounts(found=found, new=new) for n, (found, new) in summary.per_source.items()
         },
         errors=summary.errors,
-        visible=summary.visible,
-        hidden=summary.hidden,
     )
 
 

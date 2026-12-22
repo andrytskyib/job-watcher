@@ -33,8 +33,6 @@ const run = (source: string, over: Partial<ScrapeRun> = {}): ScrapeRun => ({
 const summary = (errors: Record<string, string> = {}) => ({
   per_source: { ok: { found: 3, new: 1 } },
   errors,
-  visible: 1,
-  hidden: 0,
 });
 
 describe('SourcesPage', () => {

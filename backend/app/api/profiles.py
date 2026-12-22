@@ -95,10 +95,12 @@ def create_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
 
 @router.patch("/{profile_id}", response_model=ProfileOut)
 def update_profile(profile_id: int, body: ProfilePatch, user: CurrentUser, db: DB) -> ProfileOut:
+    if body.is_active:
+        # The user's row is the lock: two activations at once run one after the other, and the
+        # second reads the profile as the first left it.
+        db.execute(select(User.id).where(User.id == user.id).with_for_update())
     p = _get(db, user, profile_id)
     if body.is_active:  # one active per user (unique index): clear the others before setting it
-        # The user's row is the lock: two activations at once run one after the other.
-        db.execute(select(User.id).where(User.id == user.id).with_for_update())
         others = (FilterProfileRow.user_id == user.id) & (FilterProfileRow.id != p.id)
         db.execute(update(FilterProfileRow).where(others).values(is_active=False))
     for k, v in body.model_dump(mode="json", exclude_none=True).items():

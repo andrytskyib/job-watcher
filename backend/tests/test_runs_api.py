@@ -28,7 +28,7 @@ def test_run_all(api, db: Session):
     assert set(body["per_source"]) == {"dou-frontend", "djinni-javascript"}
     assert body["per_source"]["dou-frontend"]["found"] > 0
     assert body["errors"] == {}
-    assert body["visible"] + body["hidden"] > 0
+    assert body.keys() == {"per_source", "errors"}  # nothing about anyone's profile
     assert len(db.scalars(select(ScrapeRun)).all()) == 2
 
 

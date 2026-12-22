@@ -219,7 +219,10 @@ def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
     visible count: visible under at least one active profile, or every seen vacancy when none is
     active."""
     parsed: list[tuple[int, FilterProfile]] = []
-    for p in db.scalars(select(FilterProfileRow).where(FilterProfileRow.is_active)):
+    # Locked against deletion until the commit: one user's delete must not fail the foreign key
+    # and with it everyone's decisions and notifications.
+    active = select(FilterProfileRow).where(FilterProfileRow.is_active)
+    for p in db.scalars(active.with_for_update(read=True, key_share=True)):
         try:
             parsed.append((p.id, FilterProfile.model_validate(p.profile)))
         except ValidationError:

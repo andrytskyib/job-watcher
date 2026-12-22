@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import event, select, update
+from sqlalchemy.orm import ORMExecuteState, Session
 
 from app.models import FilterDecision, FilterProfileRow, utcnow
 
@@ -133,3 +133,27 @@ def test_telegram_status(client, monkeypatch):
     monkeypatch.setattr(settings, "telegram_bot_token", SecretStr("1:x"))
     monkeypatch.setattr(settings, "telegram_chat_id", "42")
     assert client.get("/api/profiles/telegram").json() == {"configured": True}
+
+
+def test_reactivating_wins_over_an_activation_that_just_finished(client, db: Session):
+    a, b = (client.post("/api/profiles", json={"name": n}).json()["id"] for n in "ab")
+    client.patch(f"/api/profiles/{a}", json={"is_active": True})
+    db.expunge_all()  # the next request reads the rows itself, as with its own session
+
+    waited: list[bool] = []
+
+    def other_request(state: ORMExecuteState) -> None:
+        """While this one waits for the lock, another request activates b."""
+        if state.is_select and "FOR UPDATE" in str(state.statement):
+            waited.append(True)
+            for pid in (a, b):
+                db.connection().execute(
+                    update(FilterProfileRow)
+                    .where(FilterProfileRow.id == pid)
+                    .values(is_active=pid == b)
+                )
+
+    event.listen(db, "do_orm_execute", other_request)
+    assert client.patch(f"/api/profiles/{a}", json={"is_active": True}).json()["is_active"]
+    active = select(FilterProfileRow.id).where(FilterProfileRow.is_active)
+    assert waited and db.scalars(active).all() == [a]

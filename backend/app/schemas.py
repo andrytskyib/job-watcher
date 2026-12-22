@@ -304,8 +304,7 @@ class SourceCounts(BaseModel):
 class RunSummaryOut(BaseModel):
     per_source: dict[str, SourceCounts]
     errors: dict[str, str]  # untrusted page text: render as text, never innerHTML
-    visible: int
-    hidden: int
+    # Not visible/hidden: they come from every user's active profile.
 
 
 class ScrapeRunOut(BaseModel):

@@ -568,14 +568,10 @@ export interface components {
       errors: {
         [key: string]: string;
       };
-      /** Hidden */
-      hidden: number;
       /** Per Source */
       per_source: {
         [key: string]: components['schemas']['SourceCounts'];
       };
-      /** Visible */
-      visible: number;
     };
     /** SalaryPrefs */
     SalaryPrefs: {
