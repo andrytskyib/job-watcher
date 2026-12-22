@@ -8,6 +8,7 @@
 **/.*_cache
 **/.coverage
 **/*.db
+**/*.dump
 **/dist
 **/.angular
 **/coverage

@@ -37,7 +37,7 @@ def scratch_url(name: str = "") -> URL:
     - (none): the pytest session (tests/conftest.py)
     - e2e_w<N>: Playwright worker N (app/e2e.py); e2e_unit_w<N>: its unit tests
     - runonce: `make run-once` (app/cli.py); runonce_unit: its unit tests
-    - migrations: tests/test_migrations.py; drop_unit: tests/test_db.py
+    - migrations: tests/test_migrations.py, test_import_sqlite.py; drop_unit: tests/test_db.py
     - gate_schema, gate_smoke: scripts/gates/schema.sh, smoke.sh"""
     if not settings.test_database_url:
         raise RuntimeError("TEST_DATABASE_URL is not set (see backend/.env.example)")

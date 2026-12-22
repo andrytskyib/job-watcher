@@ -4,7 +4,7 @@ G := scripts/gates
 
 .PHONY: help install dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
 	e2e e2e-smoke e2e-ui e2e-report e2e-update-snapshots gate-commit gate-push check-fast check \
-	openapi migrate seed run-once scrape refresh-fixtures db-up db-down
+	openapi migrate seed run-once scrape refresh-fixtures db-up db-down import-sqlite
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -94,6 +94,10 @@ e2e-update-snapshots: ## Update visual baselines (chromium, VISUAL=1 specs)
 # ---- app ----
 migrate: db-up ## Start Postgres, alembic upgrade head
 	cd backend && uv run alembic upgrade head
+
+import-sqlite: db-up ## Copy the old SQLite file into Postgres: make import-sqlite FILE=<path> [FORCE=1]
+	@test -n "$(FILE)" || { echo "error: FILE=<path> is required (see docs/MIGRATE_TO_POSTGRES.md)" >&2; exit 1; }
+	f="$$(realpath "$(FILE)")" && cd backend && uv run python -m app.cli import-sqlite "$$f" $(if $(filter 1,$(FORCE)),--force)
 
 seed: migrate ## Migrate then insert fake vacancies
 	cd backend && uv run python -m app.seed

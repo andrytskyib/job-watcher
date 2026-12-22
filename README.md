@@ -138,4 +138,5 @@ the cause. Reviewed waivers live in [`security/allowlist.yaml`](security/allowli
 
 [PRODUCT](docs/PRODUCT.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) ·
 [FILTERS](docs/FILTERS.md) · [SOURCES](docs/SOURCES.md) · [DATA_MODEL](docs/DATA_MODEL.md) ·
-[UI_DESIGN](docs/UI_DESIGN.md) · [decisions](docs/decisions/)
+[UI_DESIGN](docs/UI_DESIGN.md) · [MIGRATE_TO_POSTGRES](docs/MIGRATE_TO_POSTGRES.md) ·
+[decisions](docs/decisions/)

@@ -1,6 +1,7 @@
 .env
 db.env
 *.db
+*.dump
 .venv/
 __pycache__/
 node_modules/

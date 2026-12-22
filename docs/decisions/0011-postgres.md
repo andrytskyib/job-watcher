@@ -87,7 +87,8 @@
 12. **Import of the old SQLite file** (#22): `python -m app.cli import-sqlite PATH` copies every
    table in FK order, in one transaction, keeping ids, then sets each sequence to `max(id)`;
    it converts JSON, booleans and datetimes where the types differ and compares row counts per
-   table at the end. It requires the target to be empty and at the **same Alembic revision as
+   table at the end. It requires the target to be empty (or `--force`, which
+    deletes its rows in the same transaction; user, 2026-12-22) and at the **same Alembic revision as
    the SQLite file** (`alembic upgrade <that revision>` first); `make migrate` then carries the
    data through later migrations: it stops at #24 until `create-admin` has run, then moves
    statuses and profiles to the first admin ([ADR 0010](0010-multi-user.md) §10). The SQLite

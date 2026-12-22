@@ -1,17 +1,22 @@
-"""Dev entry points: `python -m app.cli run-once [--fixtures]`, `scrape NAME`, `explain ID`."""
+"""Dev entry points: `python -m app.cli run-once [--fixtures]`, `scrape NAME`, `explain ID`,
+`import-sqlite PATH`."""
 
 import argparse
 import asyncio
 import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import db as app_db
 from app.db import SessionLocal, create_database, make_engine, scratch_url
 from app.fetchers import FixtureFetcher, PoliteFetcher
 from app.filters.profile import Verdict
+from app.import_sqlite import ImportRefused, import_sqlite
 from app.models import Base, FilterDecision, FilterProfileRow, Vacancy
 from app.pipeline import run_once
 from app.scrapers.base import Fetcher
@@ -108,6 +113,21 @@ def _explain(vacancy_id: int) -> int:
     return 0
 
 
+def _import_sqlite(path: Path, force: bool) -> int:
+    try:
+        counts = import_sqlite(path, app_db.engine, force=force)
+    except ImportRefused as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    except DBAPIError as e:  # not str(e): it carries the row's values
+        msg = getattr(getattr(e.orig, "diag", None), "message_primary", None) or str(e.orig)
+        print(f"failed, nothing imported: {safe_line(msg)}", file=sys.stderr)
+        return 1
+    for table, n in counts.items():
+        print(f"{table}: {n} in SQLite, {n} in Postgres")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="app.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -120,7 +140,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     explain = sub.add_parser("explain", help="print the stored filter decisions of one vacancy")
     explain.add_argument("id", type=int, help="vacancy id")
+    imp = sub.add_parser("import-sqlite", help="copy the old SQLite file into Postgres, once")
+    imp.add_argument("path", type=Path, help="e.g. jobwatcher.db")
+    imp.add_argument("--force", action="store_true", help="DELETE the rows Postgres has first")
     args = p.parse_args(argv)
+    if args.cmd == "import-sqlite":
+        return _import_sqlite(args.path, args.force)
     if args.cmd == "explain":
         return _explain(args.id)
     cfg = load_sources()
