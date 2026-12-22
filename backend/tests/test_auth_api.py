@@ -8,7 +8,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app import auth as auth_mod
@@ -378,6 +378,21 @@ def test_password_change_loses_to_a_concurrent_one(
     c = sign_in(ann)
     assert change(c).status_code == 401
     assert db.scalar(select(User.password_hash)) == change_during_verify
+
+
+def test_password_change_loses_to_a_concurrent_sign_out(
+    ann: User, sign_in: SignIn, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c, verify, before = sign_in(ann), passwords.verify, ann.password_hash
+
+    def slow(password: str, stored: str | None) -> bool:
+        db.execute(delete(UserSession))
+        return verify(password, stored)
+
+    monkeypatch.setattr(passwords, "verify", slow)
+    assert change(c).status_code == 401
+    assert db.scalar(select(User.password_hash)) == before
+    assert sessions(db) == 0
 
 
 def test_validation_errors_do_not_echo_passwords(ann: User, sign_in: SignIn) -> None:

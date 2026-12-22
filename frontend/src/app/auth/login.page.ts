@@ -136,7 +136,8 @@ export class LoginPage {
     try {
       await firstValueFrom(this.api.login(email, password), { defaultValue: undefined });
       await this.auth.load();
-      if (!this.auth.me()) throw new Error('signed in, but /me failed');
+      if (this.auth.failed(safeNext(this.next()))) return; // the shell shows Retry
+      if (!this.auth.me()) throw new Error('signed in, but no session');
       await this.router.navigateByUrl(safeNext(this.next()));
     } catch (e) {
       this.message.set(loginError(e));

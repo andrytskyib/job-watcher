@@ -237,6 +237,19 @@ describe('LoginPage', () => {
     expect(router.url).toBe('/pipeline');
   });
 
+  it('signed in, but /me fails: Retry still opens the original page', async () => {
+    const { submit, answer, auth, router } = await open('/login?next=%2Fpipeline');
+    (await submit()).flush(null);
+    await tick();
+    answer(500);
+    await tick();
+    expect(auth.state()).toBe('error');
+    const done = auth.retry();
+    answer(ANN);
+    await done;
+    expect(router.url).toBe('/pipeline');
+  });
+
   it('an unknown reason shows no notice', async () => {
     const { el } = await open('/login?reason=other');
     expect(el().querySelector('[role="status"]')).toBeNull();

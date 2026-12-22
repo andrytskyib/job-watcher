@@ -40,6 +40,7 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> None:
     new_hash = (
         passwords.hash_password(body.password) if passwords.outdated(user.password_hash) else None
     )
+    # Also when two sign-ins rehash at once: the second gets this 401 and can just try again.
     if not lock_verified(db, user):
         raise HTTPException(401, "Email or password is incorrect.")
     if not user.is_active:  # only after a correct password: reveals nothing to a stranger
