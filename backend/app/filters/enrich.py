@@ -119,6 +119,12 @@ _SYNONYMS["js"] = _SYNONYMS["javascript"]
 _SYNONYMS["ts"] = _SYNONYMS["typescript"]
 
 
+def _mentions(text: str, cues: tuple[str, ...]) -> bool:
+    """Substring check that lets a scan be skipped: far cheaper than a regex of alternatives."""
+    folded = text.casefold()
+    return any(c in folded for c in cues)
+
+
 @lru_cache(maxsize=1024)
 def token_re(keyword: str) -> re.Pattern[str]:
     kw = keyword.strip().casefold()
@@ -220,6 +226,7 @@ def _levels(text: str) -> set[Seniority]:
 
 
 _N = r"\d{1,2}(?:[.,]\d)?(?!\d)"  # bounded: a long digit run never matches its tail
+_DIGIT = re.compile(r"\d")
 _MAX_YEARS = 50
 _YEARS = r"(?:years?|yrs?|рок\w*|рік|лет|года?)"
 _YEARS_RE = re.compile(
@@ -241,6 +248,8 @@ _COMPANY_AGE = re.compile(
 def _min_years(text: str) -> float | None:
     """Smallest stated requirement: the lower bound that drops the fewest vacancies.
     A skip must never raise the result: a skipped value below the kept ones → None."""
+    if not _DIGIT.search(text):
+        return None  # skip the scan
     kept: list[float] = []
     skipped: list[float] = []
     for m in _YEARS_RE.finditer(text):
@@ -260,6 +269,7 @@ _CURRENCIES: dict[str, str] = {
     "₴": "UAH", "uah": "UAH", "грн": "UAH", "pln": "PLN", "zł": "PLN",
 }  # fmt: skip
 _CUR = r"\$|€|£|₴|usd|eur|gbp|uah|pln|грн\.?|zł"
+_CURRENCY_CUES = tuple(_CURRENCIES)
 # Bounded digits; the (?<!…) before `lo` and (?!\d) in _AMOUNT_END stop a long run matching
 # its tail, so "$" + "9" * 400 gives no match.
 _AMOUNT = r"\d{1,3}(?:[ ,]\d{3}){1,3}|\d{1,9}(?:[.,]\d{1,2})?(?: ?[kк](?!\w))?"
@@ -316,6 +326,8 @@ def _text_salary(
 ) -> tuple[int | None, int | None, str, SalaryPeriod, bool | None] | None:
     """First amount with a currency and a salary cue in its clause (or, in a title, at the
     very start). Period and gross/net come from the same clause only."""
+    if not _DIGIT.search(text) or not _mentions(text, _CURRENCY_CUES):
+        return None  # skip the scan
     for m in _SALARY_RE.finditer(text):
         cur = m["c1"] or m["c2"] or m["c3"] or m["c4"]
         before, after = _before(text, m.start()), _after(text, m.end())
@@ -387,10 +399,17 @@ _EMPLOYMENT: tuple[tuple[EmploymentType, re.Pattern[str]], ...] = (
 )
 
 
+# Every _EMPLOYMENT branch needs one.
+_EMPLOYMENT_CUES = (
+    "full", "part", "повн", "частк", "b2b", "фоп", "fop", "sole", "private", "contract",
+    "freelanc", "фріланс", "фриланс",
+)  # fmt: skip
 _NOT_ONLY = word_re(r"not (?:only|just)|не (?:тільки|лише|только)")
 
 
 def _employment(text: str) -> set[EmploymentType]:
+    if not _mentions(text, _EMPLOYMENT_CUES):
+        return set()  # skip the scans
     kinds = {kind for kind, rx in _EMPLOYMENT if rx.search(text)}
     if "freelance" not in kinds:
         return kinds

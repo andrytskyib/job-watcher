@@ -169,7 +169,7 @@ any, lists exact origins with credentials, never `*`.
   and the change run in one transaction that locks the active admin rows
   (`SELECT … FOR UPDATE`), so two admins demoting each other at once can't leave none.
 - **Scoped to the session user**, never to a user id from the client: statuses, notes, pipeline,
-  filter profiles (and their stats and decisions), the Telegram chat. Every query on a per-user
+  filter profiles (and their decisions), the Telegram chat. Every query on a per-user
   table filters by the current user; **a foreign id returns 404**, not 403, so ids can't be
   probed. Vacancies are shared, so a vacancy id is never foreign; its status and notes are
   always the caller's own.
