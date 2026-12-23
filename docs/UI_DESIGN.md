@@ -487,7 +487,9 @@ See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, ac
     clipboard."), a warn note "Expires <date, time> (in 7 days) and works once. This is the only
     time the link is shown…", *Done*.
   - **Reset password?** (`alertdialog`): "They are signed out everywhere now, and you get a
-    single-use link…" → *Reset and create link* opens the link dialog.
+    single-use link…" → *Reset and create link* opens the link dialog. Unlike the canvas, the text
+    also says that the old password works until they set a new one: the admin must know that a
+    reset alone doesn't lock anyone out.
   - **Deactivate <email>?** (`alertdialog`): signed out at once, data kept, Telegram stops,
     *Deactivate* in error-container colours.
 - Role change: applies on select (decision 4), snackbar "Saved"; on error the select reverts and
@@ -499,7 +501,8 @@ See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, ac
 - User: no *Run all enabled*, no *Action* column; *Enabled* shows "Yes" / "No" text instead of
   the switch. Intro: "Shared by every user and managed by your admin…". Disabled rows tinted as
   for the admin. Empty: "No sources yet. Your admin adds them." Any other run button (dashboard)
-  is hidden for users the same way.
+  is hidden for users the same way. Unlike the canvas, the intro says "on a schedule", not
+  "every 60 min": the interval is configurable.
 
 #### MU-6 · Telegram per user
 - **On `/account`** (decision 2), section *Telegram notifications*:
@@ -528,8 +531,10 @@ See *App shell changes*. Component artboard `MuNav` (tweaks: role, menu open, ac
   - **Change password**: Current password, New password, Confirm (two columns, stacked on
     mobile), rules "12 to 128 characters…" and "Your other sessions are signed out; this one
     stays.", *Change password*. Errors under the field: "Current password is incorrect.",
-    "Passwords don't match." Rate limited (429): warn banner "Too many attempts. Try again in N
-    minutes." Success snackbar: "Password changed. Your other sessions were signed out."
+    "Passwords don't match." Unlike the canvas, which has one fixed line here, the rules update
+    as you type, as on the invite page (one shared component). Rate limited (429): warn banner
+    "Too many attempts. Try again in N minutes." Success snackbar: "Password changed. Your other
+    sessions were signed out."
   - **Telegram notifications** (MU-6).
 - Loading (skeleton cards) and error (*Retry*) states; there is no empty state.
 
