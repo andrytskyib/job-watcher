@@ -85,6 +85,27 @@ def _last_words(text: str, i: int, n: int = 4) -> str:
     return " ".join(re.split(r"[.;,\n]", text[max(0, i - 50) : i])[-1].split()[-n:])
 
 
+_NEGATORS = frozenset({"no", "not", "without", "never", "не", "без", "немає", "нет"})
+
+
+_CONTRACTIONS = (
+    (re.compile(r"won['’]t", re.I), "will not"),
+    (re.compile(r"can['’]t", re.I), "can not"),
+    (re.compile(r"n['’]t(?!\w)", re.I), " not"),
+)
+
+
+def negated(text: str, start: int) -> bool:
+    """A negator within 5 words before `start`, in the same sentence: "No gambling or betting",
+    "we don't work with gambling or betting". For an exclusion filter, over-negating
+    only ever keeps a vacancy."""
+    before = re.split(r"[.!?;\n]", text[max(0, start - 80) : start])[-1]
+    if "'" in before or "’" in before:  # every contraction has one
+        for rx, repl in _CONTRACTIONS:
+            before = rx.sub(repl, before)
+    return any(w in _NEGATORS for w in re.findall(r"\w+", before.casefold())[-5:])
+
+
 # ---- shared whole-token matcher (engine: must_have, nice_to_have, category, exclude, domain)
 
 _SYNONYMS: dict[str, str] = {
@@ -356,17 +377,32 @@ def _text_english(text: str) -> English | None:
 
 # ---- employment type
 
+_FREELANCE = word_re(r"(?<!non-)(?:freelanc\w*|фріланс\w*|фриланс\w*)")
 _EMPLOYMENT: tuple[tuple[EmploymentType, re.Pattern[str]], ...] = (
     ("full-time", word_re(r"full[- ]?time|повн\w* зайнят\w*|повний (?:робочий )?день")),
     ("part-time", word_re(r"part[- ]?time|часткова зайнятість|неповн\w* (?:робоч\w* )?день")),
     ("b2b", word_re(r"b2b|фоп|fop|sole proprietor\w*|private entrepreneur")),
     ("contract", word_re(r"(?<!smart )contract(?:or)?")),
-    ("freelance", word_re(r"freelanc\w*|фріланс\w*|фриланс\w*")),
+    ("freelance", _FREELANCE),
 )
 
 
+_NOT_ONLY = word_re(r"not (?:only|just)|не (?:тільки|лише|только)")
+
+
 def _employment(text: str) -> set[EmploymentType]:
-    return {kind for kind, rx in _EMPLOYMENT if rx.search(text)}
+    kinds = {kind for kind, rx in _EMPLOYMENT if rx.search(text)}
+    if "freelance" not in kinds:
+        return kinds
+    unclear = False
+    for m in _FREELANCE.finditer(text):
+        if not negated(text, m.start()):
+            return kinds
+        clause = text[max(0, m.start() - 80) : m.start()].rpartition(",")[2]
+        unclear |= not negated(clause, len(clause)) or bool(_NOT_ONLY.search(clause))
+    # Every mention is negated: "not applicable for freelancers". When the "not" may belong to
+    # something else ("Not only B2B, freelance is fine too"), a guess could hide the job: unknown.
+    return set() if unclear else kinds - {"freelance"}
 
 
 # ---- entry point

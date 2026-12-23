@@ -603,6 +603,55 @@ cases:
     expected_result: dropped
     expected_reasons: { employment_type: MISMATCH }
 
+  - id: emp-not-for-freelancers
+    note: Real DOU footnote under a list of benefits; it doesn't say this job is freelance.
+    profile: { employment_types: [full-time] }
+    vacancy: { description: "Corporate events\n*not applicable for freelancers" }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-not-freelance
+    profile: { employment_types: [full-time] }
+    vacancy: { description: 'This is not a freelance position.' }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-non-freelance
+    profile: { employment_types: [full-time] }
+    vacancy: { description: 'A non-freelance role.' }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-freelancers-on-b2b
+    profile: { employment_types: [freelance] }
+    vacancy: { description: 'We work with freelancers on a B2B basis.' }
+    expected_result: kept
+    expected_reasons: { employment_type: MATCH }
+
+  - id: emp-not-only-b2b-freelance-too
+    profile: { employment_types: [freelance] }
+    vacancy: { description: 'Not only B2B, freelance is fine too.' }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-not-only-b2b-but-freelance
+    profile: { employment_types: [freelance] }
+    vacancy: { description: 'Not only B2B but also freelance.' }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-not-for-a-list-with-freelancers
+    profile: { employment_types: [full-time] }
+    vacancy: { description: 'Not applicable for interns, freelancers.' }
+    expected_result: kept
+    expected_reasons: { employment_type: UNKNOWN }
+
+  - id: emp-freelance-stated
+    profile: { employment_types: [full-time] }
+    vacancy: { description: 'Шукаємо розробника на фріланс.' }
+    expected_result: dropped
+    expected_reasons: { employment_type: MISMATCH }
+
   # ---------------------------------------------------------------- english
   - id: en-c1-meets-c1
     note: A C1 profile meets a C1 requirement.

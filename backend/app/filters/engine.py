@@ -22,6 +22,7 @@ from app.filters.enrich import (
     clean_text,
     enrich,
     has_token,
+    negated,
     regions_in,
     token_re,
     word_re,
@@ -41,26 +42,6 @@ def _r(f: FilterName, verdict: Verdict, reason: str, *, hard: bool = True) -> Fi
 def _clip(s: str, n: int = 120) -> str:
     """Untrusted text in a reason (UI, trace) stays short."""
     return s if len(s) <= n else s[: n - 1] + "…"
-
-
-_NEGATORS = frozenset({"no", "not", "without", "never", "не", "без", "немає", "нет"})
-
-
-_CONTRACTIONS = (
-    (re.compile(r"won['’]t", re.I), "will not"),
-    (re.compile(r"can['’]t", re.I), "can not"),
-    (re.compile(r"n['’]t(?!\w)", re.I), " not"),
-)
-
-
-def _negated(text: str, start: int) -> bool:
-    """A negator within 5 words before `start`, in the same sentence: "No gambling or betting",
-    "we don't work with gambling or betting". Over-negating only ever keeps a vacancy."""
-    before = re.split(r"[.!?;\n]", text[max(0, start - 80) : start])[-1]
-    if "'" in before or "’" in before:  # every contraction has one
-        for rx, repl in _CONTRACTIONS:
-            before = rx.sub(repl, before)
-    return any(w in _NEGATORS for w in re.findall(r"\w+", before.casefold())[-5:])
 
 
 def _naive_utc(when: datetime | None) -> datetime | None:
@@ -471,7 +452,7 @@ def _relocation(p: FilterProfile, v: _V) -> FilterResult | None:
         rel, req = _RELOCATION.search(sentence), _REQUIRED.search(sentence)
         if not rel or not req or _OFFERED.search(sentence):
             continue
-        if _negated(sentence, rel.start()) or _negated(sentence, req.start()):
+        if negated(sentence, rel.start()) or negated(sentence, req.start()):
             continue  # "no relocation required", "relocation is not required"
         return _r(f, MISMATCH, f"relocation required: '{_clip(sentence.strip())}'")
     return _r(f, MATCH, "no relocation requirement found")
@@ -542,7 +523,7 @@ def _stated_windows(text: str) -> list[tuple[str, set[int]]]:
         found = False
         for m in _HOURS_ZONE.finditer(sentence):
             h1, h2 = int(m["h1"]), int(m["h2"])
-            if h1 > 24 or h2 > 24 or _negated(sentence, m.start()):
+            if h1 > 24 or h2 > 24 or negated(sentence, m.start()):
                 continue
             ap1, ap2 = m["h1ap"], m["h2ap"]
             if not ap1 and ap2:  # "9-5pm": 9 is am; "1-5pm": 1 is pm
@@ -555,7 +536,7 @@ def _stated_windows(text: str) -> list[tuple[str, set[int]]]:
         for rx in (_ZONE_AFTER_CUE, _ZONE_BEFORE_CUE):
             for m in rx.finditer(sentence):
                 z = m.start("zone")
-                if _negated(sentence, m.start()) or _NOT_MY_ZONE.search(
+                if negated(sentence, m.start()) or _NOT_MY_ZONE.search(
                     sentence[max(0, z - 40) : z]
                 ):
                     continue  # "No overlap with PST required", "clients in EST"
@@ -650,7 +631,7 @@ def _domain(p: FilterProfile, v: _V) -> FilterResult | None:
             if field == "industry" or phrases is None:
                 rxs.append(token_re(domain))
             for rx in rxs:
-                if m := next((m for m in rx.finditer(text) if not _negated(text, m.start())), None):
+                if m := next((m for m in rx.finditer(text) if not negated(text, m.start())), None):
                     where = _FIELD_NAMES.get(field, field)
                     return _r(f, MISMATCH, f"domain {domain}: '{_clip(m[0], 60)}' in {where}")
     return _r(f, MATCH, f"none of {', '.join(p.excluded_domains)} detected")

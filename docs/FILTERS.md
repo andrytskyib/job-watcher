@@ -130,7 +130,12 @@ whitelisted → `MATCH` + score boost [co-whitelisted-boost].
 
 ### Employment type: `employment_types: [full-time|part-time|contract|b2b|freelance]`
 Explicit field or text ("PARTTIME", "ФОП" = b2b) [emp-fop-is-b2b, emp-parttime-in-title].
-Unknown → `UNKNOWN` [emp-unknown].
+Unknown → `UNKNOWN` [emp-unknown]. "Freelance" and "freelancers"
+count [emp-freelance-stated, emp-freelancers-on-b2b] unless negated: "not applicable for
+freelancers", "not a freelance position" [emp-not-for-freelancers, emp-not-freelance,
+emp-non-freelance]. When it isn't clear what the "not" belongs to (a comma in between, "not
+only"), the whole type is unknown [emp-not-only-b2b-freelance-too,
+emp-not-only-b2b-but-freelance, emp-not-for-a-list-with-freelancers].
 
 ### English: `english_level` (mine)
 Required > mine → `MISMATCH` [en-required-higher]; required ≤ mine → `MATCH` [en-c1-meets-c1]. Parsed from text with CEFR mapping
