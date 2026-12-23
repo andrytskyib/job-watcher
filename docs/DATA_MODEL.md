@@ -148,7 +148,8 @@ Migration `70bda7258306` copied every `saved_filters` row here (inactive), mappe
 Served by `/api/profiles`, scoped to the session user (a foreign id is 404). At most one row
 **per user** has `is_active` (partial unique index `uq_filter_profiles_active` on `user_id WHERE
 is_active`): `PATCH {"is_active": true}` clears it on the user's other rows. `name`/`notify`
-are copied into the `profile` JSON on every write. A user has at most 20 profiles (409 above that):
+are copied into the `profile` JSON on every write. Names are unique per user: the API checks it
+under the user's row lock (409), no constraint does, so older rows may share one. A user has at most 20 profiles (409 above that):
 each can cost one Telegram message per run.
 
 ### `filter_decisions` (`FilterDecision`)

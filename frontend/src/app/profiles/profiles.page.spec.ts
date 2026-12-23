@@ -16,7 +16,6 @@ const profile = (id: number, extra: Partial<Profile> = {}): Profile => ({
   is_active: false,
   notify: false,
   profile: toProfile({}),
-  stats: { matches: 4, filtered_out: 2, new_24h: 1 },
   ...extra,
 });
 
@@ -90,15 +89,36 @@ describe('ProfilesPage', () => {
     const http = TestBed.inject(HttpTestingController);
     TestBed.tick();
     const el = fixture.nativeElement as HTMLElement;
-    const settle = async () => {
+    /** Answers the count requests (two per profile, one profile at a time) until none is left. */
+    const asked: string[] = [];
+    const settle = async (counts: 'ok' | 'fail' = 'ok') => {
+      for (let idle = 0; idle < 3; idle++) {
+        TestBed.tick();
+        await new Promise((r) => setTimeout(r));
+        for (const r of http.match((x) => x.url === '/api/vacancies')) {
+          idle = -1;
+          asked.push(r.request.params.toString());
+          if (r.cancelled) continue;
+          if (counts === 'fail') r.flush('x', { status: 500, statusText: 'err' });
+          else
+            r.flush({
+              items: [],
+              counts: { matches: r.request.params.has('days') ? 1 : 4, filtered: 2 },
+            });
+        }
+      }
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    const load = async (list: Profile[], telegram: Partial<TelegramStatus> = {}) => {
+    const load = async (
+      list: Profile[],
+      telegram: Partial<TelegramStatus> = {},
+      counts: 'ok' | 'fail' = 'ok',
+    ) => {
       for (const r of http.match('/api/profiles/telegram'))
         r.flush({ configured: true, bot_username: 'jw_bot', chat_id: 42, ...telegram });
       http.expectOne('/api/profiles').flush(list);
-      await settle();
+      await settle(counts);
     };
     const reload = async (list: Profile[]) => {
       const req = await vi.waitFor(() => {
@@ -114,7 +134,7 @@ describe('ProfilesPage', () => {
       [...el.querySelectorAll<HTMLElement>('button, a')].find(
         (b) => b.getAttribute('aria-label') === text || b.textContent!.trim().endsWith(text),
       )!;
-    return { http, el, settle, load, reload, button, snack };
+    return { http, el, settle, load, reload, button, snack, asked };
   }
 
   it('says where Telegram messages go, or why none are sent', async () => {
@@ -161,12 +181,32 @@ describe('ProfilesPage', () => {
     expect(el.textContent).toContain('must: angular');
     expect(el.textContent).toContain('No rules: shows everything');
     expect(el.querySelector('section.card.elev h2')!.textContent).toBe('P1');
-    expect(el.textContent).toContain('4 matches · 2 filtered out · 1 new in 24h');
     const edit = el.querySelector('a[aria-label="Edit P1"]')!;
     expect(edit.getAttribute('href')).toBe('/vacancies?profile=1&must=angular');
     const toggles = el.querySelectorAll<HTMLInputElement>('input[role="switch"]');
     expect(toggles[0].getAttribute('aria-label')).toBe('Telegram for P1, one message per run');
     expect([...toggles].map((t) => t.checked)).toEqual([false, true]);
+  });
+
+  it('counts every profile by its rules, active or not; a failure says so', async () => {
+    const a = await render();
+    await a.load([
+      profile(1, { is_active: true }),
+      profile(2, { profile: toProfile({ must: ['x'] }) }),
+    ]);
+    const lines = (el: HTMLElement) =>
+      [...el.querySelectorAll('[data-testid="counts"]')].map((x) =>
+        x.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const line = '4 matches · 2 filtered out · 1 new in 24h';
+    expect(lines(a.el)).toEqual([line, line]);
+    expect(a.asked.length).toBe(4);
+    expect(a.asked.filter((x) => x.includes('must=x')).length).toBe(2);
+    TestBed.resetTestingModule();
+
+    const b = await render();
+    await b.load([profile(1)], {}, 'fail');
+    expect(lines(b.el)).toEqual(['Could not count the matches']);
   });
 
   it('activates, toggles Telegram and duplicates through the API', async () => {

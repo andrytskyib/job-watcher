@@ -1,10 +1,8 @@
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import event, select, update
 from sqlalchemy.orm import ORMExecuteState, Session
 
-from app.models import FilterDecision, FilterProfileRow, utcnow
+from app.models import FilterDecision, FilterProfileRow, User
 
 
 def test_profiles_crud(client, db: Session):
@@ -15,7 +13,6 @@ def test_profiles_crud(client, db: Session):
     assert r.status_code == 201
     p = r.json()
     assert p["is_active"] is False and p["notify"] is False
-    assert p["stats"] == {"matches": 0, "filtered_out": 0, "new_24h": 0}
     assert p["profile"]["seniority"] == ["senior"]
     assert p["profile"]["name"] == "Angular remote"  # row name wins over the JSON copy
 
@@ -69,34 +66,33 @@ def test_single_active_profile(client, db: Session):
     assert active() == []
 
 
-def test_profile_stats(client, db: Session, add):
-    pid = client.post("/api/profiles", json={"name": "p"}).json()["id"]
-    other = client.post("/api/profiles", json={"name": "q"}).json()["id"]
-    old = utcnow() - timedelta(days=3)
-    vs = [
-        (add(), True),  # fresh match
-        (add(first_seen_at=old), True),  # old match
-        (add(), False),  # filtered out
-    ]
-    for v, visible in vs:
+def test_deleting_a_profile_deletes_its_decisions(client, db: Session, add):
+    pid, other = (client.post("/api/profiles", json={"name": n}).json()["id"] for n in "pq")
+    v = add()
+    for i in (pid, other):
         db.add(
-            FilterDecision(
-                vacancy_id=v.id, profile_id=pid, visible=visible, score=50, profile_version=1
-            )
+            FilterDecision(vacancy_id=v.id, profile_id=i, visible=True, score=50, profile_version=1)
         )
-    db.add(
-        FilterDecision(
-            vacancy_id=vs[0][0].id, profile_id=other, visible=False, score=0, profile_version=1
-        )
-    )
     db.commit()
-
-    stats = {p["name"]: p["stats"] for p in client.get("/api/profiles").json()}
-    assert stats["p"] == {"matches": 2, "filtered_out": 1, "new_24h": 1}
-    assert stats["q"] == {"matches": 0, "filtered_out": 1, "new_24h": 0}
-
     assert client.delete(f"/api/profiles/{pid}").status_code == 204
-    assert db.scalars(select(FilterDecision.profile_id)).all() == [other]  # cascade
+    assert db.scalars(select(FilterDecision.profile_id)).all() == [other]
+
+
+def test_profile_names_are_unique_per_user(user, client, db: Session):
+    a = client.post("/api/profiles", json={"name": "a"}).json()["id"]
+    b = client.post("/api/profiles", json={"name": "b"}).json()["id"]
+    taken = {"detail": 'You already have a profile named "a"'}
+    r = client.post("/api/profiles", json={"name": "a"})
+    assert (r.status_code, r.json()) == (409, taken)
+    r = client.patch(f"/api/profiles/{b}", json={"name": "a"})
+    assert (r.status_code, r.json()) == (409, taken)
+    assert client.patch(f"/api/profiles/{a}", json={"name": "a"}).status_code == 200  # its own
+    someone = User(email="other@example.com", password_hash="x", role="user")
+    db.add(someone)
+    db.flush()
+    db.add(FilterProfileRow(user_id=someone.id, name="theirs", profile={}))
+    db.commit()
+    assert client.patch(f"/api/profiles/{b}", json={"name": "theirs"}).status_code == 200
 
 
 def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session, caplog):

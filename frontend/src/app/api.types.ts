@@ -710,7 +710,6 @@ export interface components {
        *     }
        */
       profile: components['schemas']['FilterProfile'];
-      stats: components['schemas']['ProfileStats'];
     };
     /** ProfilePatch */
     ProfilePatch: {
@@ -724,31 +723,6 @@ export interface components {
       /** Notify */
       notify?: boolean | null;
       profile?: components['schemas']['FilterProfile'] | null;
-    };
-    /**
-     * ProfileStats
-     * @description From the stored decisions. Only the active profile is evaluated by each run, so an
-     *     inactive one shows the counts from the last run while it was active, and a profile edited
-     *     since then shows its old counts until the next run (the list is evaluated on the fly,
-     *     ADR 0007).
-     */
-    ProfileStats: {
-      /**
-       * Filtered Out
-       * @default 0
-       */
-      filtered_out: number;
-      /**
-       * Matches
-       * @default 0
-       */
-      matches: number;
-      /**
-       * New 24H
-       * @description Matches first seen in the last 24 hours
-       * @default 0
-       */
-      new_24h: number;
     };
     /**
      * Role

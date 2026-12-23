@@ -1,10 +1,28 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Observable, firstValueFrom } from 'rxjs';
-import { ApiService, Profile, conflictOr } from '../api.service';
+import {
+  Observable,
+  catchError,
+  concatMap,
+  firstValueFrom,
+  forkJoin,
+  from,
+  map,
+  of,
+  scan,
+  startWith,
+} from 'rxjs';
+import { ApiService, Profile, VacancyQuery, conflictOr } from '../api.service';
 import { prompt } from '../shared/prompt-dialog';
+import { fromProfile } from '../vacancies/profile-params';
+
+export interface Counts {
+  matches: number;
+  filtered: number;
+  fresh: number;
+}
 
 /** Screen 4: list, activate, duplicate and delete profiles; per-profile Telegram toggle. */
 @Injectable()
@@ -15,6 +33,38 @@ export class ProfilesStore {
 
   readonly profiles = rxResource({ stream: () => this.api.listProfiles() });
   readonly telegram = rxResource({ stream: () => this.api.telegramStatus() });
+
+  private readonly queries = computed<VacancyQuery[] | undefined>(
+    () =>
+      this.profiles.hasValue()
+        ? this.profiles.value().map((p) => ({ profile: p.id, ...fromProfile(p.profile) }))
+        : undefined,
+    // By value: a reload that changed no rules counts nothing again.
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+  /**
+   * Per profile id, from the list endpoint, so they agree with its Matches tab (as on the
+   * dashboard). One profile at a time: evaluating is slow on a cold cache. Null = it failed.
+   */
+  readonly counts = rxResource({
+    params: () => this.queries(),
+    stream: ({ params }) =>
+      from(params).pipe(
+        concatMap((q) =>
+          forkJoin([
+            this.api.listVacancies({ ...q, page_size: 1 }),
+            this.api.listVacancies({ ...q, days: 1, page_size: 1 }),
+          ]).pipe(
+            map(([all, day]): Counts | null => ({ ...all.counts, fresh: day.counts.matches })),
+            catchError(() => of(null)),
+            map((c) => ({ [q.profile!]: c })),
+          ),
+        ),
+        scan((all, one) => ({ ...all, ...one }), {} as Record<number, Counts | null>),
+        startWith<Record<number, Counts | null>>({}),
+      ),
+    defaultValue: {},
+  });
 
   async create(): Promise<void> {
     const name = await firstValueFrom(

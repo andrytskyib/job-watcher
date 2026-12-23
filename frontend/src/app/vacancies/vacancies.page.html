@@ -110,7 +110,15 @@
           }
         }
       }
-      @if (store.page.error()) {
+      @if (store.badFilter()) {
+        <app-state-panel
+          [error]="true"
+          text="A filter value in this link isn't valid."
+          detail="Reset the filters to see your vacancies again."
+        >
+          <button class="btn" type="button" (click)="store.resetFilters()">Reset filters</button>
+        </app-state-panel>
+      } @else if (store.page.error()) {
         <app-state-panel
           [error]="true"
           text="Could not load vacancies."
@@ -118,7 +126,7 @@
         >
           <button class="btn" type="button" (click)="store.page.reload()">Retry</button>
         </app-state-panel>
-      } @else if (store.page.hasValue() && !store.items().length) {
+      } @else if (store.page.hasValue() && !store.total()) {
         @if (filtered) {
           <app-state-panel icon="filter_alt_off" text="Nothing is filtered out." />
         } @else {

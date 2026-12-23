@@ -73,6 +73,7 @@ export class SourcesStore {
       this.snack.open(`Could not save the toggle of ${s.name}`, 'OK', { duration: 5000 });
     } finally {
       this.saving.update((n) => new Set([...n].filter((x) => x !== s.name)));
+      this.api.schedule.update((n) => n + 1);
     }
   }
 
@@ -100,6 +101,7 @@ export class SourcesStore {
       this.running.set(new Set());
       this.sources.reload();
       this.runs.reload();
+      this.api.schedule.update((n) => n + 1);
     }
   }
 }

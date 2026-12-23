@@ -120,7 +120,7 @@
             @if (store.unsaved()) {
               <span class="chip unv">unsaved changes</span>
             }
-            , evaluated {{ ago(d.evaluated_at) }}. Filters you did not configure are skipped and not
+            · evaluated {{ ago(d.evaluated_at) }}. Filters you did not configure are skipped and not
             listed.
           </p>
           @if (d.results.length) {
@@ -176,7 +176,7 @@
                 type="button"
                 [class]="actionCls[a.status]"
                 [attr.aria-pressed]="v.status === a.status"
-                (click)="store.update({ status: a.status })"
+                (click)="store.update({ status: toggled(v.status, a.status) })"
               >
                 <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon>{{ a.label }}
               </button>

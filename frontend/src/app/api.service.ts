@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import type { components, operations } from './api.types';
 import { toParams } from './vacancies/profile-params';
@@ -59,6 +59,8 @@ export const conflictOr = (e: unknown, fallback: string): string =>
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
+  /** Goes up when a run ends or a source is switched: the menu's "Next run" asks again. */
+  readonly schedule = signal(0);
 
   me(): Observable<Me> {
     return this.http.get<Me>('/api/auth/me');

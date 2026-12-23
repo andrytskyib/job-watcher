@@ -2,7 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+import { ApiService } from './api.service';
 import { App } from './app';
 import { AuthStore } from './auth/auth.store';
 
@@ -130,6 +132,16 @@ describe('App', () => {
     expect(el.querySelector('[data-testid="next-run"]')?.textContent).toBe('Next run in 8 min');
   });
 
+  it('asks for the next run again when a run ends', async () => {
+    const { el, sources } = await render();
+    const in_ = (min: number) => new Date(Date.now() + min * 60000).toISOString();
+    await sources([in_(1.5)]);
+    TestBed.inject(ApiService).schedule.update((n) => n + 1);
+    TestBed.tick();
+    await sources([in_(59.5)]);
+    expect(el.querySelector('[data-testid="next-run"]')?.textContent).toBe('Next run in 60 min');
+  });
+
   it('hides the next run when nothing is scheduled', async () => {
     const { el, sources } = await render();
     await sources([null, null]);
@@ -160,8 +172,15 @@ describe('App', () => {
     expect(menu.textContent).toContain('Signed in as admin');
     expect(menu.querySelector('a')!.getAttribute('href')).toBe('/account');
     const signOut = vi.spyOn(auth, 'signOut').mockResolvedValue();
-    menu.querySelector<HTMLButtonElement>('button')!.click();
-    expect(signOut).toHaveBeenCalled();
+    const page = fixture.debugElement.query(By.directive(Blank)).componentInstance;
+    page.canLeave = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const out = menu.querySelector<HTMLButtonElement>('button')!;
+    out.click(); // the page has something unsaved, and the user stays
+    await fixture.whenStable();
+    expect(page.canLeave).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
+    out.click();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalled());
   });
 
   it('shows progress until /me answers, and an error with Retry when it fails', async () => {

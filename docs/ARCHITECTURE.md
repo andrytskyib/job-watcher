@@ -96,8 +96,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   (`getMe`, cached) and the user's chat id; `PUT` sets or removes the chat id (`/account`).
 - **API** (`app/api/`): FastAPI routers under `/api`: auth, invites, users, vacancies, filter profiles and runs
   (`GET/POST /api/profiles`, `PATCH/DELETE /api/profiles/{id}`: `PATCH {"is_active": true}`
-  makes it the one active profile of that user, list items carry stats from the
-  stored decisions;
+  makes it the one active profile of that user; names are unique per user, 409 otherwise;
   `POST /api/runs` runs every enabled source, `POST /api/sources/{name}/run` one source,
   `GET /api/runs` the run history, `GET /api/sources` the YAML sources with their last run
   and `next_run_at` (null when the scheduler is not running or the source is off),
@@ -148,7 +147,7 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 - **Profile filters** (filter engine): evaluated per vacancy against a `FilterProfile` and
   decide visibility. Follow the core principle. `GET /api/vacancies` builds the profile from
   its query params and evaluates on the fly (ADR 0007); the pipeline stores decisions for
-  saved active profiles (Telegram, stats).
+  saved active profiles (`app.cli explain`).
 - **View filters**: `q`, `sources`, `status`, `show_duplicates`, `tab`, `sort`, `page`. They only
   narrow what the user is looking at right now; `q`, `sources`, `status` and `days` run in SQL
   before the engine.

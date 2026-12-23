@@ -17,7 +17,7 @@
    at least one hard MISMATCH, ignoring the default hidden exclusion. Counts for both are returned.
    Sort default `-score` on matches, `-date` on filtered; ties `-date`, `-id`.
 5. **Cache**: per process, per DB + profile + day (sha256 of the DB URL, the date and the profile
-   JSON; LRU of 8): vacancy id → decision, reused while the row's `last_seen_at` is unchanged (the pipeline bumps
+   JSON; LRU of 16): vacancy id → decision, reused while the row's `last_seen_at` is unchanged (the pipeline bumps
    it on every rewrite). Paging, tab and sort changes are warm. Scores are frozen per day: the
    freshness term drifts by at most a day within one entry. The DB URL is in the key because e2e
    workers have separate DBs with overlapping ids. The pipeline clears the cache after each
@@ -43,8 +43,10 @@
 
 - If the cold path gets in the way: next, cache the profile-independent enrichment per vacancy
   (about half the cost); then load light columns first. Stored decisions are the last resort.
-- Stored decisions stay for Telegram alerts (#11, new vacancies × saved profiles per scrape) and
-  profile stats. `profile_version` is not needed by the list; it stays `1` until #11 needs it.
+- Stored decisions stay for `app.cli explain`. (Amended 2026-12-23: the profile stats came from
+  them too, but only active profiles were evaluated, so every other one said "0 matches". The
+  Profiles page now asks the list for its counts, one profile at a time, like the dashboard.)
+  `profile_version` is not needed by the list; it stays `1` until #11 needs it.
 - The cache is per process: more than one uvicorn worker means one cache each. A clear from
   another process (CLI `run-once`, another worker) does not reach it, so there entries are
   invalidated only by `last_seen_at` moving, which the real clock always does.

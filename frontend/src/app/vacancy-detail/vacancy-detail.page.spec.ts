@@ -5,10 +5,13 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { Profile, VacancyDetail, FilterResult } from '../api.service';
+import { AuthStore } from '../auth/auth.store';
 import { toProfile } from '../vacancies/profile-params';
 import { VacancyDetailPage } from './vacancy-detail.page';
 
@@ -47,7 +50,6 @@ const profile = (id: number, q = {}): Profile => ({
   is_active: false,
   notify: false,
   profile: toProfile(q),
-  stats: { matches: 0, filtered_out: 0, new_24h: 0 },
 });
 
 describe('VacancyDetailPage', () => {
@@ -75,7 +77,8 @@ describe('VacancyDetailPage', () => {
       harness.fixture.detectChanges();
     };
     const el = harness.routeNativeElement!;
-    return { http, req, el, settle, snack };
+    const page = () => harness.routeDebugElement!.componentInstance as VacancyDetailPage;
+    return { http, req, el, settle, snack, page };
   }
 
   it('shows the vacancy, the decision trace and the description as text', async () => {
@@ -188,11 +191,44 @@ describe('VacancyDetailPage', () => {
     expect(save.getAttribute('aria-pressed')).toBe('true');
     expect(el.textContent).toContain('Why it is shown');
 
-    save.click();
-    http.expectOne('/api/vacancies/7').flush('no', { status: 500, statusText: 'err' });
+    save.click(); // a second click undoes it
+    const undo = http.expectOne('/api/vacancies/7');
+    expect(undo.request.body).toEqual({ status: 'new' });
+    undo.flush('no', { status: 500, statusText: 'err' });
     await vi.waitFor(() =>
       expect(snack).toHaveBeenCalledWith('Could not update the vacancy', 'OK', expect.anything()),
     );
+  });
+
+  it('asks before leaving with an unsaved note, and a status change keeps the text', async () => {
+    const { http, req, el, settle, page } = await render();
+    TestBed.inject(AuthStore).me.set({ id: 1, email: 'ann@x.io', role: 'user' });
+    req!.flush(detail());
+    await settle();
+    const closes = () => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect([await page().canLeave(), closes()]).toEqual([true, false]);
+
+    const notes = el.querySelector<HTMLTextAreaElement>('textarea')!;
+    notes.value = 'call back';
+    el.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
+    http.expectOne('/api/vacancies/7').flush({ ...detail(), status: 'saved' });
+    await settle();
+    expect(notes.value).toBe('call back');
+    expect(closes()).toBe(true);
+
+    const answers = [undefined, true];
+    const open = vi
+      .spyOn(TestBed.inject(MatDialog), 'open')
+      .mockImplementation(() => ({ afterClosed: () => of(answers.shift()) }) as never);
+    expect([await page().canLeave(), await page().canLeave()]).toEqual([false, true]);
+    expect(open).toHaveBeenCalledTimes(2);
+
+    TestBed.inject(AuthStore).me.set(null); // signed out: nothing to save it with
+    expect(await page().canLeave()).toBe(true);
   });
 
   it('a non-numeric id is not found without asking the API', async () => {

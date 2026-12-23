@@ -85,6 +85,13 @@ describe('VacanciesPage', () => {
     req.flush(vacancy(1, { status: 'saved' }));
     await settle();
     expect(save.getAttribute('aria-pressed')).toBe('true');
+
+    save.click(); // a second click undoes it
+    const undo = http.expectOne('/api/vacancies/1');
+    expect(undo.request.body).toEqual({ status: 'new' });
+    undo.flush(vacancy(1));
+    await settle();
+    expect(save.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('the filtered tab shows mismatch reasons and no status actions', async () => {
@@ -141,7 +148,7 @@ describe('VacanciesPage', () => {
     const http = TestBed.inject(HttpTestingController);
     http
       .expectOne('/api/profiles')
-      .flush([{ id: 4, name: 'Main', is_active: true, notify: false, profile: {}, stats: {} }]);
+      .flush([{ id: 4, name: 'Main', is_active: true, notify: false, profile: {} }]);
     TestBed.tick();
     await vi.waitFor(() => http.expectOne((r) => r.url === '/api/vacancies'));
     fixture.detectChanges();
@@ -158,6 +165,18 @@ describe('VacanciesPage', () => {
     button('Retry').click();
     TestBed.tick();
     await list();
+  });
+
+  it('a bad filter value in the link is not called a server problem', async () => {
+    const { el, router, settle, list, button } = await render('/?seniority=boss');
+    (await list()).flush({ detail: [] }, { status: 422, statusText: 'Unprocessable' });
+    await settle();
+    const alert = el.querySelector('[role="alert"]')!.textContent!;
+    expect(alert).toContain("A filter value in this link isn't valid.");
+    expect(alert).not.toContain('Could not load');
+    button('Reset filters').click();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+    (await list()).flush(page([]));
   });
 
   it('empty state resets filters but keeps the sort, and links to Filtered out', async () => {

@@ -317,17 +317,18 @@ def test_work_hours_and_overlap_reach_the_timezone_filter(client, add):
     assert tabs(client, tz="Europe/Kyiv", overlap=0) == ([pst.id], [])
 
 
-def test_cache_keeps_the_last_8_profiles(client, add):
+def test_cache_keeps_the_last_profiles(client, add):
     from app.services import decision_cache
 
     add()
-    for n in range(8):
+    size = decision_cache._CACHE_PROFILES
+    for n in range(size):
         get(client, nice=[f"kw{n}"])
     first = next(iter(decision_cache._cache))
     get(client, nice=["kw0"])  # a hit moves kw0 to the end: kw1 is now the oldest
     assert next(reversed(decision_cache._cache)) == first
-    get(client, nice=["kw8"])
-    assert len(decision_cache._cache) == 8 and first in decision_cache._cache
+    get(client, nice=[f"kw{size}"])
+    assert len(decision_cache._cache) == size and first in decision_cache._cache
 
 
 # --- GET /api/vacancies/{id}: the decision trace (UI_DESIGN screen 3) ---

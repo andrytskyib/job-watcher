@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
@@ -98,6 +99,10 @@ export class VacanciesStore {
     }),
     computation: ({ page, loading }, prev) => page ?? (loading ? prev?.value : undefined),
   });
+  /** The API refused a value in the URL, e.g. a mistyped link. */
+  readonly badFilter = computed(
+    () => (this.page.error() as HttpErrorResponse | undefined)?.status === 422,
+  );
   readonly items = computed(() => this.shown()?.items ?? []);
   readonly total = computed(() => this.shown()?.total ?? 0);
   readonly counts = computed(() => this.shown()?.counts ?? { matches: 0, filtered: 0 });
@@ -112,6 +117,17 @@ export class VacanciesStore {
       if (r.note) untracked(() => this.snack.open(r.note!, 'OK', { duration: 4000 }));
       this.navigate(r.q, true);
     });
+    // An empty page of a list that isn't empty: past the end, or its last card was just hidden.
+    effect(() => {
+      if (this.page.isLoading() || !this.page.hasValue()) return;
+      const p = this.page.value();
+      if (p.items.length || !p.total) return;
+      const last = Math.ceil(p.total / p.page_size);
+      untracked(() => {
+        if (p.page <= last) this.page.reload();
+        else this.navigate({ ...this.query(), page: last > 1 ? last : undefined }, true);
+      });
+    });
   }
 
   /** Merge into the URL; any filter change jumps back to page 1. */
@@ -125,9 +141,9 @@ export class VacanciesStore {
     return toParams({ ...q, tab: tab === 'filtered' ? tab : undefined });
   }
 
-  /** Page 1 is the default, so it leaves the URL. */
+  /** Page 1 is the default, so it leaves the URL. The new page is read from its top. */
   setPage(page: number): void {
-    this.navigate({ ...this.query(), page: page > 1 ? page : undefined });
+    this.navigate({ ...this.query(), page: page > 1 ? page : undefined }, false, true);
   }
 
   setSort(sort: Sort): void {
@@ -191,8 +207,9 @@ export class VacanciesStore {
   async update(v: Vacancy, patch: { status?: Status; notes?: string }): Promise<void> {
     try {
       const updated = await firstValueFrom(this.api.updateVacancy(v.id, patch));
-      // A newly hidden vacancy drops out of a list that doesn't ask for hidden ones.
-      const gone = updated.status === 'hidden' && !this.query().status?.includes('hidden');
+      // Out of the list when its new status isn't one the list shows: by default, all but hidden.
+      const shown = this.query().status;
+      const gone = shown?.length ? !shown.includes(updated.status) : updated.status === 'hidden';
       // The PATCH reply is the bare row: keep the evaluated fields (score, reasons) we have.
       const merged = { ...v, status: updated.status, notes: updated.notes };
       this.page.update(
@@ -216,7 +233,9 @@ export class VacanciesStore {
     return { sort, page_size, tab };
   }
 
-  private navigate(q: VacancyQuery, replaceUrl = false): void {
-    void this.router.navigate([], { queryParams: toParams(q), replaceUrl });
+  /** Filters apply in place: only `toTop` moves the page. */
+  private navigate(q: VacancyQuery, replaceUrl = false, toTop = false): void {
+    const scroll = toTop ? 'after-transition' : 'manual';
+    void this.router.navigate([], { queryParams: toParams(q), replaceUrl, scroll });
   }
 }

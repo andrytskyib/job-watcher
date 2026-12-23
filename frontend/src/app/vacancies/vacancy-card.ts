@@ -88,6 +88,9 @@ export const ACTIONS: { status: Status; label: string; icon: string }[] = [
   { status: 'hidden', label: 'Hide', icon: 'visibility_off' },
 ];
 
+/** A pressed action is undone by a second click: back to `new`. */
+export const toggled = (now: Status, action: Status): Status => (now === action ? 'new' : action);
+
 /** Screens 1 and 2 of docs/UI_DESIGN.md: one card for both tabs (design `.card`). */
 @Component({
   selector: 'app-vacancy-card',
@@ -170,7 +173,7 @@ export const ACTIONS: { status: Status; label: string; icon: string }[] = [
               [matTooltip]="a.label"
               [attr.aria-label]="a.label"
               [attr.aria-pressed]="v.status === a.status"
-              (click)="store.update(v, { status: a.status })"
+              (click)="store.update(v, { status: toggled(v.status, a.status) })"
             >
               <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon>
             </button>
@@ -244,6 +247,7 @@ export class VacancyCard {
   /** The detail page explains the same working copy (decision 5); Back restores the list. */
   protected readonly link = computed(() => toParams(this.store.query()));
   protected readonly actions = ACTIONS;
+  protected readonly toggled = toggled;
   protected readonly sources = computed(() => sources(this.vacancy()));
   protected readonly salary = salary;
   protected readonly label = label;

@@ -24,7 +24,6 @@ const profile = (id: number, extra: Partial<Profile> = {}): Profile => ({
   is_active: false,
   notify: false,
   profile: toProfile({}),
-  stats: { matches: 0, filtered_out: 0, new_24h: 0 },
   ...extra,
 });
 
@@ -307,5 +306,50 @@ describe('VacanciesStore', () => {
     await failed;
     expect(store.items()[0].status).toBe('new');
     expect(snack).toHaveBeenCalledWith('Could not update the vacancy', 'OK', expect.anything());
+  });
+
+  it('un-hiding takes the vacancy out of a list of hidden ones', async () => {
+    const { store, http, list } = await setup('/?status=hidden');
+    const v = vacancy(1, { status: 'hidden' });
+    (await list()).flush(page([v, vacancy(2, { status: 'hidden' })]));
+    await vi.waitFor(() => expect(store.total()).toBe(2));
+    const done = store.update(v, { status: 'new' });
+    http.expectOne('/api/vacancies/1').flush(vacancy(1));
+    await done;
+    expect(store.items().map((x) => x.id)).toEqual([2]);
+    expect(store.total()).toBe(1);
+  });
+
+  it('a page past the end goes to the last one', async () => {
+    const { list, router } = await setup('/?page=99');
+    (await list()).flush({ ...page([]), total: 45, page: 99 });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(router.url).toBe('/?page=3');
+    });
+    (await list()).flush({ ...page([vacancy(1)]), total: 45, page: 3 });
+  });
+
+  it('hiding the last vacancy of the last page goes one page back', async () => {
+    const { store, http, list, router } = await setup('/?page=2');
+    (await list()).flush({ ...page([vacancy(21)]), total: 21, page: 2 });
+    await vi.waitFor(() => expect(store.items().length).toBe(1));
+    void store.update(vacancy(21), { status: 'hidden' });
+    http.expectOne('/api/vacancies/21').flush(vacancy(21, { status: 'hidden' }));
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(router.url).toBe('/');
+    });
+    (await list()).flush(page([vacancy(1)]));
+  });
+
+  it('only a page change scrolls to the top', async () => {
+    const { store, list, router } = await setup();
+    (await list()).flush(page([vacancy(1)]));
+    const go = vi.spyOn(router, 'navigate');
+    store.setPage(2);
+    expect(go.mock.lastCall![1]!.scroll).toBe('after-transition');
+    store.resetFilters();
+    expect(go.mock.lastCall![1]!.scroll).toBe('manual');
   });
 });

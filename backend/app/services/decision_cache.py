@@ -26,7 +26,9 @@ def row_dto(v: Vacancy) -> VacancyDTO:
 # (so the age filter moves on): vacancy id -> (last_seen_at it was evaluated at, decision).
 # The DB is in the key because e2e workers each have their own DB with overlapping ids.
 _cache: OrderedDict[str, dict[int, tuple[datetime, Decision]]] = OrderedDict()
-_CACHE_PROFILES = 8
+# The Profiles page uses two per profile (all, last day). ~5 KB per decision: 16 full entries of
+# 5,000 vacancies would be ~400 MB, so a user with many profiles just counts again.
+_CACHE_PROFILES = 16
 _cache_lock = threading.Lock()  # guards _cache itself (sync endpoint: threadpool requests)
 # Entries are filled outside the lock: dict setitem is atomic, so a race usually costs one
 # duplicate evaluation. One exception: a request that read rows before a pipeline commit and

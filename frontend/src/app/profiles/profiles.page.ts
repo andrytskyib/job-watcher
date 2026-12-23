@@ -115,10 +115,15 @@ export function summary(p: FilterProfile): string[] {
                         <span class="small muted">No rules: shows everything</span>
                       }
                     </div>
-                    <span class="small muted"
-                      >{{ p.stats.matches }} matches · {{ p.stats.filtered_out }} filtered out ·
-                      {{ p.stats.new_24h }} new in 24h</span
-                    >
+                    @let c = store.counts.value()[p.id];
+                    <span class="small muted" data-testid="counts">
+                      @if (c) {
+                        {{ c.matches }} matches · {{ c.filtered }} filtered out · {{ c.fresh }} new
+                        in 24h
+                      } @else {
+                        {{ c === null ? 'Could not count the matches' : 'Counting matches…' }}
+                      }
+                    </span>
                   </div>
                   <label class="chk tg"
                     ><input

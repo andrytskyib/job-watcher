@@ -28,6 +28,11 @@ test.describe('vacancy actions', () => {
     // Still reachable through the status filter.
     await vacancies.goto('?q=NgRx%20and%20RxJS&status=hidden');
     await expect(vacancies.card('Kashtan Labs').statusBadge).toHaveText('hidden');
+    // A second click un-hides it: gone from the hidden list, back in the normal one.
+    await vacancies.card('Kashtan Labs').hideButton.click();
+    await expect(vacancies.empty).toBeVisible();
+    await vacancies.goto('?q=NgRx%20and%20RxJS');
+    await expect(vacancies.card('Kashtan Labs').root).toBeVisible();
   });
 
   test('note persists after reload', async ({ page, vacancies }) => {
@@ -37,6 +42,24 @@ test.describe('vacancy actions', () => {
     await expect(page.getByText('Notes saved')).toBeVisible();
     await page.reload();
     await expect(vacancies.notes).toHaveValue('Call recruiter on Monday');
+  });
+
+  test('leaving with an unsaved note asks first', async ({ page, vacancies }) => {
+    await vacancies.goto('?q=NgRx');
+    await vacancies.openDetail('Kashtan Labs');
+    await vacancies.notes.fill('Half a thought');
+    await page.goBack();
+    const ask = page.getByRole('alertdialog');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(vacancies.notes).toHaveValue('Half a thought');
+    await page.getByRole('button', { name: /^Account/ }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(vacancies.notes).toHaveValue('Half a thought');
+    // Cancelling kept the history: Back still leads to the filtered list.
+    await page.goBack();
+    await ask.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(page).toHaveURL(/\/vacancies\?.*q=NgRx/);
   });
 
   test('DOU + Djinni duplicate is one card with two source links', async ({ vacancies }) => {

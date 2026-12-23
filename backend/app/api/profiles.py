@@ -1,5 +1,4 @@
 import logging
-from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
@@ -8,12 +7,11 @@ from sqlalchemy import func, select, update
 from app.auth import CurrentUser
 from app.db import DB
 from app.filters.profile import FilterProfile
-from app.models import FilterDecision, FilterProfileRow, User, Vacancy, utcnow
+from app.models import FilterProfileRow, User
 from app.schemas import (
     ProfileIn,
     ProfileOut,
     ProfilePatch,
-    ProfileStats,
     TelegramChat,
     TelegramStatus,
 )
@@ -33,27 +31,23 @@ def _get(db: DB, user: User, profile_id: int) -> FilterProfileRow:
     return p
 
 
-def _stats(db: DB, ids: list[int]) -> dict[int, ProfileStats]:
-    """Counts the stored decisions; a profile the pipeline never evaluated has none."""
-    fresh = Vacancy.first_seen_at >= utcnow() - timedelta(hours=24)
-    rows = db.execute(
-        select(
-            FilterDecision.profile_id,
-            func.count().filter(FilterDecision.visible),
-            func.count().filter(~FilterDecision.visible),
-            func.count().filter(FilterDecision.visible & fresh),
-        )
-        .join(Vacancy, Vacancy.id == FilterDecision.vacancy_id)
-        .where(FilterDecision.profile_id.in_(ids))
-        .group_by(FilterDecision.profile_id)
+def _lock(db: DB, user: User) -> None:
+    """The user's row is the lock: their profile changes run one at a time."""
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+
+
+def _check_name(db: DB, user: User, name: str) -> None:
+    taken = select(FilterProfileRow.id).where(
+        FilterProfileRow.user_id == user.id, FilterProfileRow.name == name
     )
-    return {pid: ProfileStats(matches=m, filtered_out=f, new_24h=n) for pid, m, f, n in rows}
+    if db.scalar(taken.limit(1)) is not None:
+        raise HTTPException(409, f'You already have a profile named "{name}"')
 
 
-def _out(rows: list[FilterProfileRow], db: DB) -> list[ProfileOut]:
+def _out(rows: list[FilterProfileRow]) -> list[ProfileOut]:
     """A stored profile that no longer validates is logged and left out, the way the pipeline
     skips it: one bad row never makes the whole list fail."""
-    stats, out = _stats(db, [r.id for r in rows]), []
+    out = []
     for r in rows:
         try:
             profile = FilterProfile.model_validate(r.profile)
@@ -68,7 +62,6 @@ def _out(rows: list[FilterProfileRow], db: DB) -> list[ProfileOut]:
                 profile=profile,
                 notify=r.notify,
                 is_active=r.is_active,
-                stats=stats.get(r.id, ProfileStats()),
             )
         )
     return out
@@ -104,29 +97,32 @@ def set_telegram_chat(body: TelegramChat, user: CurrentUser, db: DB) -> Telegram
 @router.get("", response_model=list[ProfileOut])
 def list_profiles(user: CurrentUser, db: DB) -> list[ProfileOut]:
     mine = select(FilterProfileRow).where(FilterProfileRow.user_id == user.id)
-    return _out(list(db.scalars(mine.order_by(FilterProfileRow.name))), db)
+    return _out(list(db.scalars(mine.order_by(FilterProfileRow.name))))
 
 
 @router.post("", response_model=ProfileOut, status_code=201)
 def create_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
-    db.execute(select(User.id).where(User.id == user.id).with_for_update())  # one at a time
+    _lock(db, user)
     mine = select(func.count()).where(FilterProfileRow.user_id == user.id)
     if (db.scalar(mine) or 0) >= MAX_PROFILES:
         raise HTTPException(409, f"At most {MAX_PROFILES} profiles: delete one first")
+    _check_name(db, user, body.name)
     p = FilterProfileRow(**body.model_dump(mode="json"), user_id=user.id, is_active=False)
     _sync(p)
     db.add(p)
     db.commit()
-    return _out([p], db)[0]
+    return _out([p])[0]
 
 
 @router.patch("/{profile_id}", response_model=ProfileOut)
 def update_profile(profile_id: int, body: ProfilePatch, user: CurrentUser, db: DB) -> ProfileOut:
-    if body.is_active:
-        # The user's row is the lock: two activations at once run one after the other, and the
-        # second reads the profile as the first left it.
-        db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    if body.is_active or body.name is not None:
+        # Two activations at once run one after the other, and the second reads the profile as
+        # the first left it.
+        _lock(db, user)
     p = _get(db, user, profile_id)
+    if body.name is not None and body.name != p.name:
+        _check_name(db, user, body.name)
     if body.is_active:  # one active per user (unique index): clear the others before setting it
         others = (FilterProfileRow.user_id == user.id) & (FilterProfileRow.id != p.id)
         db.execute(update(FilterProfileRow).where(others).values(is_active=False))
@@ -139,7 +135,7 @@ def update_profile(profile_id: int, body: ProfilePatch, user: CurrentUser, db: D
         db.rollback()
         raise HTTPException(422, "Stored profile is invalid: send a full `profile`") from None
     db.commit()
-    return _out([p], db)[0]
+    return _out([p])[0]
 
 
 @router.delete("/{profile_id}", status_code=204)

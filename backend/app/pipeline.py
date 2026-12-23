@@ -216,8 +216,8 @@ def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, Vacancy
 
 def _evaluate(db: Session, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> int:
     """Stores one FilterDecision per (seen vacancy, active profile), every user's (deactivated
-    ones too: their counts are right when they come back); returns the visible count: visible
-    under at least one active profile, or every seen vacancy when none is active."""
+    ones too), for `app.cli explain`; returns the visible count: visible under at least one
+    active profile, or every seen vacancy when none is active."""
     parsed: list[tuple[int, FilterProfile]] = []
     # Locked against deletion until the commit: one user's delete must not fail the foreign key
     # and with it everyone's decisions and notifications.

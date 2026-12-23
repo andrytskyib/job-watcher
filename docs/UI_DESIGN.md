@@ -166,7 +166,8 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Header: title, active profile chip, *Switch* → `/profiles`.
 - Search field, sort select, tabs **Matches** / **Filtered out**, each with a count badge
   (`role="tab"` links, `aria-selected`), driven by `tab`. Pager below the list: "a–b of N" with
-  Previous / Next page (page size fixed at 20).
+  Previous / Next page (page size fixed at 20), which start at the top. A page past the end goes to
+  the last one.
 - Filter panel (left; on mobile a collapsed expander with the text "Filters" and a separate
   "N active" badge). Header buttons: *Reset filters*, *Save to profile*; then the
   explanation of "can hide" / "score only", ending in a *Clear all filters* link; then `<details>`
@@ -178,7 +179,8 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Card (`.card`, `data-testid="vacancy-card"`): score badge (0–100, text + colour
   band ≥ 80 / 60–79 / < 60), title link → detail, `new` chip, company, location, work format,
   salary (when not USD, the converted value follows as "(≈ $3,200 USD)"), age; chips: MATCH reasons, `unverified:
-  <field>` (UNKNOWN); actions Save / Mark applied / Hide (`aria-pressed`), *Why?* → detail;
+  <field>` (UNKNOWN); actions Save / Mark applied / Hide (`aria-pressed`; a second click
+  undoes it, back to `new`), *Why?* → detail;
   status chip; one source link per source (dedupe → several).
 - Empty: "No vacancies match these filters.", *Reset filters*, *Open Filtered out*.
 
@@ -199,13 +201,14 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
 - Side: actions (Save, Mark applied, Hide), *Posted on* (all source links), notes + *Save notes*.
 - A status or notes change PATCHes the vacancy; the reply is the bare row, so the list and the
   page merge only `status`/`notes` and keep the evaluated fields (score, reasons) they have.
+- Leaving or signing out with an unsaved note asks first ("Leave without saving your note?").
 - Empty = "Vacancy not found".
 
 ### 4. Filter profiles (`/profiles`)
 - *New profile*; *From CV (later)* disabled.
 - One card per profile: radio "active" (`radiogroup`), name, rule summary chips, stats (matches,
-  filtered out, new in 24h), Telegram `mat-slide-toggle` ("one message per run"), Edit (→
-  `/vacancies` with the profile loaded), Duplicate, Delete (confirm dialog).
+  filtered out, new in 24h: counted by the list endpoint, as on the dashboard), Telegram
+  `mat-slide-toggle` ("one message per run"), Edit (→ `/vacancies` with the profile loaded), Duplicate, Delete (confirm dialog).
 - Notice when the Telegram bot is not configured (`TELEGRAM_BOT_TOKEN` in
   `backend/.env`).
 - Empty: "No saved profiles", *Set filters* → `/vacancies`.

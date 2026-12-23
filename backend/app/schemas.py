@@ -357,21 +357,9 @@ class TelegramStatus(BaseModel):
     chat_id: int | None = Field(description="Your chat; null = no messages")
 
 
-class ProfileStats(BaseModel):
-    """From the stored decisions. Only the active profile is evaluated by each run, so an
-    inactive one shows the counts from the last run while it was active, and a profile edited
-    since then shows its old counts until the next run (the list is evaluated on the fly,
-    ADR 0007)."""
-
-    matches: int = 0
-    filtered_out: int = 0
-    new_24h: int = Field(0, description="Matches first seen in the last 24 hours")
-
-
 class ProfileOut(ProfileIn):
     id: int
     is_active: bool
-    stats: ProfileStats
 
 
 class SourceCounts(BaseModel):

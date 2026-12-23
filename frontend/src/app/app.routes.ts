@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { VacancyDetailPage } from './vacancy-detail/vacancy-detail.page';
 import { adminGuard, authGuard, readyGuard, signedOutGuard } from './auth/auth.guards';
 
 export const routes: Routes = [
@@ -33,6 +34,7 @@ export const routes: Routes = [
       {
         path: 'vacancies/:id',
         title: 'Vacancy',
+        canDeactivate: [(page: VacancyDetailPage) => page.canLeave()],
         loadComponent: () =>
           import('./vacancy-detail/vacancy-detail.page').then((m) => m.VacancyDetailPage),
       },

@@ -1,10 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, filter, map, of, switchMap, timer } from 'rxjs';
 import { ApiService } from './api.service';
+import type { VacancyDetailPage } from './vacancy-detail/vacancy-detail.page';
 import { AuthStore } from './auth/auth.store';
 import { isSignedOutUrl } from './auth/next';
 import { StatePanel } from './shared/state-panel';
@@ -88,7 +89,7 @@ const ADMIN_NAV = [{ path: '/admin/users', label: 'Users', icon: 'group' }];
               <a mat-menu-item routerLink="/account"
                 ><mat-icon aria-hidden="true">manage_accounts</mat-icon>Account</a
               >
-              <button mat-menu-item type="button" (click)="auth.signOut()">
+              <button mat-menu-item type="button" (click)="signOut()">
                 <mat-icon aria-hidden="true">logout</mat-icon>Sign out
               </button>
             </mat-menu>
@@ -287,12 +288,20 @@ export class App {
     ),
     { initialValue: '/login' }, // no nav until the first page is known
   );
+  private readonly outlet = viewChild(RouterOutlet);
+  /** A page with something unsaved asks first. */
+  protected async signOut(): Promise<void> {
+    const page = this.outlet();
+    const open = page?.isActivated ? (page.component as Partial<VacancyDetailPage>) : null;
+    if ((await open?.canLeave?.()) ?? true) await this.auth.signOut();
+  }
+
   /** Null on the signed-out pages too: they have no nav. */
   protected readonly user = computed(() => (isSignedOutUrl(this.url()) ? null : this.auth.me()));
-  /** Polled each minute while signed in; an error just hides the line until the next poll. */
+  /** Polled each minute while signed in, and after a run; an error hides the line until the next. */
   private readonly sources = toSignal(
-    toObservable(computed(() => !!this.user())).pipe(
-      switchMap((on) => (on ? timer(0, 60_000) : of(null))),
+    toObservable(computed(() => (this.user() ? this.api.schedule() : null))).pipe(
+      switchMap((n) => (n === null ? of(null) : timer(0, 60_000))),
       switchMap((tick) =>
         tick === null ? of([]) : this.api.listSources().pipe(catchError(() => of([]))),
       ),
