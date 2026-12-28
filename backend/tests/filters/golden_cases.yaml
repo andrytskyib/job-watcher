@@ -1166,6 +1166,122 @@ cases:
     expected_result: dropped
     expected_reasons: { miltech: MISMATCH }
 
+  - id: mil-clients-include
+    vacancy: { description: 'Our clients include a defense tech company.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-clients-include-two
+    vacancy: { description: 'Our clients include a fintech and a defense tech company.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-ua-partner
+    vacancy: { description: 'Наш партнер — miltech-компанія.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-ua-partner-sector
+    vacancy: { description: 'Наш партнер працює в оборонній галузі.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-portfolio
+    vacancy: { description: 'Portfolio includes a miltech startup.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-fundraiser-for-army
+    vacancy: { description: 'Ми створюємо збори для ЗСУ.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-game-tech-tree
+    vacancy: { description: 'We build military tech tree strategy games.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-game-shooter
+    vacancy: { description: 'Our game is a military tech shooter.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-tower-defense
+    vacancy: { company: 'Tower Defense Company Games' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-industry-cyber
+    vacancy: { industry: 'Cyber Defense' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-contract-no-threat
+    vacancy:
+      { description: 'Мобілізація чи служба за контрактом вам не загрожує завдяки бронюванню.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-agency-client
+    vacancy: { description: 'Our client is a military tech company.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-drones-for-army
+    vacancy: { description: 'Ми розробляємо дрони для ЗСУ.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-drones-for-defence-forces
+    vacancy: { description: 'Розробляємо безпілотники для Сил оборони України.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-uavs-for-armed-forces
+    vacancy: { description: 'We develop UAVs for the Armed Forces of Ukraine.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-drones-for-ukrainian-forces
+    vacancy: { description: 'We develop drones for the Ukrainian Defence Forces.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-ua-defence-company
+    vacancy: { description: 'Ми — оборонна компанія, що виробляє дрони.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-ministry-short
+    vacancy: { company: 'Міноборони України' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-general-staff
+    vacancy: { company: 'Генеральний штаб ЗС України' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-named-brigade
+    vacancy: { company: 'Бригада «Хартія»' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-numbered-brigade
+    vacancy: { company: '95 бригада ДШВ' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-defence-forces
+    vacancy: { company: 'Ukrainian Defence Forces' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-cyrillic-miltech
+    vacancy: { company: 'Мілтех Україна' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
   - id: dom-defense-military-unit
     note: The defense domain uses the same cues as miltech.
     profile: { miltech_mode: show, excluded_domains: [defense] }

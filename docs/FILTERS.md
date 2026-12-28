@@ -186,15 +186,17 @@ before it existed. `MISMATCH` needs positive evidence:
   Міністерство оборони, військовослужбовець, "military service" [mil-national-guard-corps,
   mil-assault-brigade, mil-serviceman-in-title];
 - in the **description**, only text about the employer or the job itself: "we are a defence tech
-  startup", "розробляємо військові технології", "передбачає військову службу", "служба за
-  контрактом" [mil-defence-tech-company, mil-we-build-military-tech, mil-service-in-description,
-  mil-contract-service-in-description].
+  startup", "розробляємо дрони для ЗСУ", "передбачає військову службу", "служба за контрактом"
+  [mil-defence-tech-company, mil-drones-for-army, mil-service-in-description,
+  mil-contract-service-in-description]. "Our client is a military tech company" counts too: an
+  agency naming the employer [mil-agency-client].
 
-A mention is not evidence: veterans welcome, donations and support, client sectors, experience
-that is a plus [mil-title-supports, mil-client-sectors, mil-experience-plus], "відстрочка від військової служби",
-"military-grade encryption", "корпус 2" [mil-veterans-welcome, mil-donations, mil-reservation,
-mil-military-grade-encryption, mil-building-and-corporate]. Nothing found → `MATCH`
-[mil-none-detected], in the trace only: it is not a chip on the card.
+A mention is not evidence: veterans welcome, donations and support, clients and partners,
+experience that is a plus, "відстрочка від військової служби", "military-grade encryption", games,
+"корпус 2" [mil-veterans-welcome, mil-donations, mil-title-supports, mil-clients-include,
+mil-partner-company, mil-experience-plus, mil-reservation, mil-military-grade-encryption,
+mil-game-tech-tree, mil-building-and-corporate]. Nothing found → `MATCH` [mil-none-detected], in
+the trace only: it is not a chip on the card.
 
 ## Score (0–100), only for visible vacancies
 Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary above

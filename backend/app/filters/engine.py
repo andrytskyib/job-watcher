@@ -609,7 +609,7 @@ _DOMAINS: dict[str, re.Pattern[str]] = {
     ),
     # Industry, company and title; a description needs the stricter _DEFENSE_TEXT.
     "defense": word_re(
-        r"mil-?tech|(?<!cyber )(?<!cyber-)(?<!self-)defen[cs]e[- ]"
+        r"mil-?tech|мілтех\w*|(?<!cyber )(?<!cyber-)(?<!self-)(?<!tower )defen[cs]e[- ]"
         r"(?:tech\w*|industry|sector|contractor|company)"
         r"|military[- ](?:tech\w*|industry|contractor)|оборонн\w* (?:технолог|промисл|галуз|сектор"
         r"|компан|підприєм|продукт|рішен)\w*|військов\w* (?:техн|технолог|продукт)\w*"
@@ -619,8 +619,10 @@ _DOMAINS: dict[str, re.Pattern[str]] = {
 # Who hires, so company and title only: descriptions name the army for many other reasons.
 _MILITARY_EMPLOYER = word_re(
     r"НГУ|(?<!на )(?<!для )(?:ЗСУ|збройн\w* сил\w*)|національн\w* гварді\w*|нацгварді\w*"
-    r"|міністерств\w* оборони|сил\w* (?:безпілотних систем|оборони)|батальйон\w*"
+    r"|міністерств\w* оборони|міноборони|генеральн\w* штаб\w*|сил\w* (?:безпілотних систем|оборони)"
+    r"|батальйон\w*"
     r"|(?:окрем|штурмов|механізован|десантн|артилерійськ|танков)\w*(?: \w+){0,2} (?:бригад\w*|полк)"
+    r"|\d+(?:-\w+)? бригада|бригада(?= «)|defen[cs]e forces"
     r"|армійськ\w* корпус|військовослужбов(?:ець|иця)|військов\w* (?:контракт|служб|частин)\w*"
     r"|military service(?! (?:exempt|defer))|armed forces"
 )
@@ -634,6 +636,11 @@ _DEFENSE_TEXT = word_re(
     r"|we(?: are|['’]re)? (?:build|develop)(?:ing)? (?:(?!for )[\w-]+ ){0,3}"
     r"(?:mil-?tech|(?:defen[cs]e|military)[- ]tech\w*)"
     r"|працює(?:мо)? [ву] (?:\w+ )?оборонн\w* (?:галуз|сектор|сфер)\w*"
+    r"|ми (?:[—–-] )?(?:\w+ ){0,3}оборонн\w* (?:компанія|підприємство|стартап)"
+    r"|(?:розробля|виробля|створю)\w* (?:(?!збор|збір|донат|ігр|гр[ауи] )[\w-]+ ){0,3}"
+    r"для (?:потреб )?(?:ЗСУ|збройн\w* сил|сил\w* оборони)"
+    r"|(?:develop|build|produc|manufactur)\w* (?:[\w-]+ ){0,3}"
+    r"for the (?:\w+ )?(?:armed|defen[cs]e) forces"
     # "розробляємо гру про військову техніку" is a game studio
     r"|(?:розробля|виробля|створю)\w* (?:(?!про |для |ігр|гр[ауи] )[\w-]+ ){0,3}"
     r"(?:оборонн|військов)\w* (?:техн|технолог|продукт|рішен)\w*"
@@ -646,9 +653,32 @@ _NOT_EMPLOYER = re.compile(
     r"|(?:від|from|partner|customer|investor) )$",
     re.IGNORECASE,
 )
-_DEFENSE_INDUSTRY = word_re(r"defen[cs]e|military")
+# "Our clients include a defense tech company". "Our client is…" is an agency naming the employer.
+_THIRD_PARTY = word_re(
+    r"clients|(?<!our )client|customers?|partners?|investors?|portfolio"
+    r"|(?<!наш )клієнт\w*|замовник\w*|партнер\w*|інвестор\w*"
+)
+# "military tech tree" is a game; "служба за контрактом вам не загрожує" is a perk.
+_NOT_EMPLOYER_AFTER = re.compile(
+    r" (?:[\w-]+ ){0,3}(?:trees?|games?|shooter|не загрож\w*)(?!\w)", re.IGNORECASE
+)
+_DEFENSE_INDUSTRY = word_re(r"(?<!cyber )(?<!cyber-)defen[cs]e|military")
+
+
+def _is_mention(text: str, m: re.Match[str], field: str) -> bool:
+    """A "defense" hit that doesn't describe the employer or the job."""
+    before = text[max(0, m.start() - 80) : m.start()]
+    if _NOT_EMPLOYER.search(before) or _NOT_EMPLOYER_AFTER.match(text, m.end()):
+        return True
+    sentence = re.split(r"[.!?;\n]", before)[-1]
+    return field == "desc" and _THIRD_PARTY.search(sentence) is not None
+
+
 # Every _DEFENSE_TEXT phrase holds one of these: most descriptions skip the regex.
-_DEFENSE_CUES = ("miltech", "mil-tech", "defen", "military", "оборон", "військ", "служб")
+_DEFENSE_CUES = (
+    "miltech", "mil-tech", "defen", "military", "armed forces",
+    "оборон", "військ", "служб", "зсу", "збройн",
+)  # fmt: skip
 _DOMAIN_FIELDS = ("industry", "company", "title", "desc")
 
 
@@ -665,15 +695,12 @@ def _find_domain(domain: str, v: _V) -> str | None:
             rxs = [_DEFENSE_TEXT]
         # the bare name counts in the industry field, or for a domain without a phrase list
         if field == "industry" or phrases is None:
-            rxs.append(token_re(domain))
-        if name == "defense" and field == "industry":
-            rxs.append(_DEFENSE_INDUSTRY)
+            rxs.append(_DEFENSE_INDUSTRY if name == "defense" else token_re(domain))
         if name == "defense" and field in ("company", "title"):
             rxs.append(_MILITARY_EMPLOYER)
         for rx in rxs:
             for m in rx.finditer(text):
-                before = text[max(0, m.start() - 60) : m.start()]
-                if negated(text, m.start()) or (name == "defense" and _NOT_EMPLOYER.search(before)):
+                if negated(text, m.start()) or (name == "defense" and _is_mention(text, m, field)):
                     continue
                 return f"'{_clip(m[0], 60)}' in {_FIELD_NAMES.get(field, field)}"
     return None
