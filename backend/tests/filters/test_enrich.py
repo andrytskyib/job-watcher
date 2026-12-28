@@ -339,7 +339,7 @@ def test_region_table_is_consistent() -> None:
 @pytest.mark.parametrize("text", [" x only" * 7000, " Ukraine only" * 3800, "Ukraine " * 6000])
 def test_restriction_scan_is_bounded(text: str) -> None:
     start = time.perf_counter()
-    _restriction(text + " only")
+    _restriction("", text + " only")
     assert time.perf_counter() - start < 2
 
 

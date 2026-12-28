@@ -21,7 +21,7 @@ Unique on `(source, external_id)`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| source | str(50) | scraper `name` (`dou`, `djinni`, `linkedin`), see *Source kind* |
+| source | str(50) | scraper `name` (`dou`, `djinni`, …), see *Source kind* |
 | external_id | str(200) | id at the source |
 | url | str(1000) | |
 | title | str(500) | |
@@ -124,8 +124,8 @@ Runtime state for a source; the declarative list lives in `config/sources.yaml`.
 
 `Vacancy.source` and `Source.kind` are free strings validated against the scraper registry
 (`scraper_names()` in `app/scrapers/registry.py`): the value must be a scraper's `name`, so
-adding a source needs no model or enum change. Keys today: `dou`, `djinni`, `linkedin`
-(`LinkedInEmailScraper`, module `linkedin_email.py`).
+adding a source needs no model or enum change. Keys today: `dou`, `djinni`, `happymonday`,
+`himalayas`, `jobicy`, `linkedin` (`LinkedInEmailScraper`, module `linkedin_email.py`).
 
 ### `filter_profiles` (`FilterProfileRow`)
 

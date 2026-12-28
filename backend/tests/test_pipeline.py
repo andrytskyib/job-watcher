@@ -37,6 +37,17 @@ def dou(db, ext_id: str) -> Vacancy:
     return db.scalar(select(Vacancy).where(Vacancy.source == "dou", Vacancy.external_id == ext_id))
 
 
+def test_unnamed_employers_with_the_same_title_are_not_duplicates():
+    def key(ext_id: str, company: str = "") -> str:
+        v = VacancyDTO(
+            source="happymonday", external_id=ext_id, url="u", title="Dev", company=company
+        )
+        return _columns(v)["dedupe_key"]
+
+    assert key("1") != key("2")
+    assert key("1", "Acme") == key("2", "Acme")
+
+
 def test_failing_source_is_recorded_and_penalises_nothing(db):
     run(db)
     run(db, broken={"dou-frontend"})

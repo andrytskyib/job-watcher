@@ -48,6 +48,7 @@ class Enriched(BaseModel):
     remote_around: str = ""  # the text around a parsed restriction, see _Restriction
     remote_goes_on: str = ""
     remote_cut: bool = False
+    remote_unclear: str = ""
     seniority_levels: set[Seniority] = set()
     min_years: float | None = None  # lower bound of required experience
     salary_min: int | None = None
@@ -403,11 +404,76 @@ def regions_in(text: str) -> list[str]:
     return [name for name, rx in _REGION_RES.items() if rx.search(text)]
 
 
+# The places known before #30, with the spellings of that time.
+FIRST_REGIONS = {
+    "Worldwide": r"worldwide|anywhere|globally",
+    "Europe": r"europe|eu|european union|європ\w*",
+    "Ukraine": r"ukraine|україн\w*",
+    "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states",
+    "UK": r"uk|united kingdom|great britain",
+    "Canada": r"canada",
+    "Poland": r"poland|польщ\w*",
+    "Germany": r"germany|німеччин\w*",
+    "LATAM": r"latam|latin america",
+}
+_FIRST = "(?:" + "|".join(FIRST_REGIONS.values()) + ")"
+_ENDS_WITH_FIRST = re.compile(rf"(?<!\w){_FIRST}$", re.IGNORECASE)
+_STARTS_WITH_FIRST = re.compile(rf"{_FIRST}(?!\w)", re.IGNORECASE)
+# "X only" and "located in X" in a description may be about a benefit, a client or the product.
+# The first places restrict in any sentence, as before #30. The others only right after these
+# phrases; anything else is unclear: UNKNOWN, never a drop.
+_LIMITS_WHO = re.compile(
+    r"(?:(?:this|the) (?:position|role|job|vacancy) is )?(?:we(?: are|'re)? )?(?:only |no )?"
+    r"(?:(?:accept(?:ing)?|consider(?:ing)?|hir(?:e|ing)|open (?:to|for)|looking for) )*(?:only )?"
+    r"(?:(?:candidates|applicants|applications|agencies|freelancers|contractors)"
+    r"|(?:fully |100% )?remote(?:ly)?(?: work| job| role| position)?|hiring|open (?:to|for))"
+    r"(?: (?:are |must be |should be )?(?:located|based|living|residing))?"
+    r"(?: (?:from|in|within|to))?(?: the)?",
+    re.IGNORECASE,
+)
+
+
+# The same before "located in": "Candidates must be", "Must be", "Only candidates". Without an
+# obligation it says nothing about the others: "Candidates based in Spain get a gym card".
+_MUST_BE = re.compile(
+    r"(?:(?:(?:the |all |successful )*(?:candidates?|applicants?)|you) )?"
+    r"(?:must|should|(?:are |is )?required to|need to|have to)"
+    r"(?: be)?(?: (?:currently|physically|legally))?"
+    r"|(?:we )?(?:only |accept only |only accept )(?:candidates|applicants)(?: who are| that are)?",
+    re.IGNORECASE,
+)
+# Any other opening may be a condition or name another subject: "For visa support, you must be".
+_LEAD_IN = re.compile(
+    r"[\s\-–—•*]*(?:(?:(?:fully |100% )?remote(?:ly)?(?: work| job| role| position)?|location"
+    r"|requirements?|no agencies)\s*[,;:(–—-]\s*)?",
+    re.IGNORECASE,
+)
+# "?" and a line that ends with ":" belong to what follows them.
+_NEW_SENTENCE = re.compile(r"!|\. |(?<!:)\n")
+
+
+_MORE_PLACES = re.compile(
+    rf"(?<!\w)(?:{_ANY_REGION}|the|or|and|або|чи|та|или|и)(?!\w)", re.IGNORECASE
+)  # a list longer than _LIST_SPAN
+
+
+def _limits(phrase: re.Pattern[str], before: str, after: str) -> bool:
+    """The whole sentence is `phrase` and the place: no question, condition or alternative after
+    it. ponytail: a heading without ":" is not seen ("Company car", next line "Must be in X")."""
+    sentence = _NEW_SENTENCE.split(before)[-1]
+    lead = _LEAD_IN.match(sentence)
+    starts = {0, lead.end() if lead else 0}  # "Remote (": a phrase itself, or a lead-in
+    if re.search(r"[\w?]", _NEW_SENTENCE.split(after, maxsplit=1)[0]):
+        return False
+    return any(phrase.fullmatch(sentence[i:].strip(" ,;:([-–—•*\t")) for i in starts)
+
+
 class _Restriction(NamedTuple):
     regions: list[str]
     around: str  # the sentence or bracket it stands in: other places named there count too
     goes_on: str  # what follows "or" next to the list and is not a region: "or Narnia"
     cut: bool  # part of it was not read: my country may be named there
+    unclear: str  # "X only", "located in X" that may not be about the candidate
 
 
 def _denied(before: str) -> bool:
@@ -416,10 +482,12 @@ def _denied(before: str) -> bool:
     return negated(clause, len(clause))
 
 
-def _restriction(text: str) -> _Restriction:
+def _restriction(title: str, desc: str) -> _Restriction:
+    text = f"{title}\n{desc}"
     found: list[str] = []
     around: list[str] = []
     goes_on: list[str] = []
+    unclear: list[str] = []
     cut = False
     taken = 0  # end of the last "located in X": "our HQ is located in the US only" is one phrase
     # Capped: a hostile text of nothing but cues is slow; a region missed only shows more.
@@ -438,6 +506,11 @@ def _restriction(text: str) -> _Restriction:
                 continue
             if _denied(text[max(0, cue.start() - 80) : cue.start()]):
                 continue
+            if cue.start() > len(title) and not _STARTS_WITH_FIRST.match(m[0]):
+                who = text[max(0, cue.start() - _SENTENCE_SPAN) : cue.start()]
+                if not _limits(_MUST_BE, who, _MORE_PLACES.sub("", after[m.end() :])):
+                    unclear.append(m[0])
+                    continue
             rest, *ended = _SENTENCE_END.split(after[m.end() :], maxsplit=1)
             cut |= not ended and cue.end() + _SENTENCE_SPAN < len(text)
             more = _GOES_ON.match(rest)
@@ -450,13 +523,19 @@ def _restriction(text: str) -> _Restriction:
             m = _LIST_BEFORE.search(before, max(0, len(before) - _LIST_SPAN))
             if not m or _denied(before[: m.start()]):
                 continue
+            if cue.start() > len(title) and not _ENDS_WITH_FIRST.search(m[0]):
+                if not _limits(
+                    _LIMITS_WHO, before[: m.start()], text[cue.end() : cue.end() + _SENTENCE_SPAN]
+                ):
+                    unclear.append(m[0])
+                    continue
             *started, rest = _SENTENCE_START.split(before[: m.start()])
             cut |= not started and start > taken
             more = _ENDS_WITH_OR.search(rest)
         found += [r for r in regions_in(m[0]) if r not in found]
         around += [m[0], rest]
         goes_on += [rest] if more else []
-    return _Restriction(found, "\n".join(around), "\n".join(goes_on), cut)
+    return _Restriction(found, "\n".join(around), "\n".join(goes_on), cut, "\n".join(unclear))
 
 
 # ---- seniority and years
@@ -691,10 +770,10 @@ def enrich(v: VacancyDTO) -> Enriched:
         e.work_format, prov["work_format"] = fmt, "parsed"
 
     explicit_regions = regions_in(location)
-    parsed = _restriction(title_desc)
+    parsed = _restriction(title, desc)
     parsed_regions = [r for r in parsed.regions if r not in explicit_regions]
     e.remote_around, e.remote_goes_on = parsed.around, parsed.goes_on
-    e.remote_cut = parsed.cut
+    e.remote_cut, e.remote_unclear = parsed.cut, parsed.unclear
     e.remote_regions = explicit_regions + parsed_regions
     if explicit_regions:
         prov["remote_regions"] = "explicit"

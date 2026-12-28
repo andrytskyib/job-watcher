@@ -105,7 +105,15 @@ countries play no part.
 | hybrid / office, place missing, not recognised, or only a region ("Europe") | `UNKNOWN` [wfc-office-no-location, wfc-office-unplaced, wfc-office-region] |
 
 - A restriction is a country or region in the location field, or in the text "located in X"
-  (about the candidate) and "X only". Lists count whole: "Ukraine, Poland only"
+  (about the candidate) and "X only". In a description both may be about a benefit, a client or
+  the product: they restrict only when the whole sentence is a phrase like "Remote (X only)",
+  "Candidates from X only" or "You must be based in X" [wfc-only-remote, wfc-only-candidates,
+  wfc-only-located-candidates], without a condition, an alternative or another opening
+  [wfc-only-located-condition, wfc-only-one-track]; otherwise it is
+  `UNKNOWN` [wfc-only-benefit, wfc-only-alone, wfc-only-located-customers]. The nine places
+  known before #30 (US, UK, Canada, Poland, Germany, Ukraine, Europe, LATAM, Worldwide), in the
+  spellings of that time, still restrict in any sentence [wfc-only-first-places,
+  wfc-only-new-spelling]. Lists count whole: "Ukraine, Poland only"
   [wfc-remote-list-only], and so does every other place in the same sentence or bracket, cities
   too: "in Poland (Warsaw) or Kyiv" [wfc-remote-list-02, wfc-remote-list-07], but not another
   sentence [wfc-remote-list-14]. A list that goes on with a place we can't read ("Germany or

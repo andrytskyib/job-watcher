@@ -42,6 +42,9 @@ be selected; Romania and Ukraine are the default in the Europe and Worldwide pro
 3. Europe: DevJob.ro, BestJobs, Hipo, Arbeitnow. After 1 and 2.
 4. Worldwide: Himalayas, Jobicy, Working Nomads, Remote OK. After 1 and 2.
 
+The checks since then ruled out most of 3 and 4: see *Checked and not used* in
+[SOURCES.md](../../SOURCES.md) before picking one up.
+
 ## Not used
 
 Checked 2026-12-28 with the app's User-Agent. Work.ua, Robota.ua and eJobs.ro answer 403;

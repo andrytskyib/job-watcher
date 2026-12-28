@@ -199,7 +199,8 @@ def _columns(dto: VacancyDTO) -> dict[str, Any]:
         "seniority": ", ".join(levels) or None,
         "employment_type": ", ".join(sorted(e.employment_types)) or None,
         "provenance": e.provenance,
-        "dedupe_key": dedupe_key(dto.company, dto.title),
+        # Two unnamed employers are not one: their jobs with the same title stay separate.
+        "dedupe_key": dedupe_key(dto.company or f"{dto.source} {dto.external_id}", dto.title),
     }
 
 
