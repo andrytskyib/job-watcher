@@ -117,8 +117,9 @@ countries play no part.
   [wfc-remote-city-abroad-too].
 - With `my_locations` set, the cities decide for hybrid/office and the countries only for remote
   [wfc-cities-decide, wfc-cities-dont-limit-remote].
-- An unrecognised part next to a foreign city ("Berlin, Narnia") is `UNKNOWN`
-  [wfc-office-berlin-or-unplaced]. Only a plain town and country is explained by the country
+- An unrecognised part next to a foreign city ("Berlin, Narnia", "Berlin, Dej") is `UNKNOWN`
+  [wfc-office-berlin-or-unplaced, wfc-office-short-town]; a code of up to 3 capitals is not a
+  place [wfc-office-code]. Only a plain town and country is explained by the country
   ("Utrecht, Netherlands", in that order) [wfc-office-unplaced-in-country,
   wfc-office-country-then-town]; with a known city beside it or with
   alternatives ("Drohobych / Poland") it stays `UNKNOWN` [wfc-office-town-after-country,

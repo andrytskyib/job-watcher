@@ -471,14 +471,14 @@ _NOT_A_PLACE = word_re(
 )
 
 
-def _unplaced(location: str, letters: int) -> Iterator[str]:
+def _unplaced(location: str, codes: bool = True) -> Iterator[str]:
     """The parts of the location that name no place we know: "Narnia" in "Berlin, Narnia".
-    Parts with a shorter word than `letters` are codes ("San Francisco, CA"), not names."""
+    Without `codes`, "CA" in "San Francisco, CA" is left out: up to 3 capitals, not a name."""
     for part in _PLACE_SEP.split(location):
         rest = _NOT_A_PLACE.sub(" ", part).strip(" -–—.")
-        if re.search(rf"[^\W\d_]{{{letters}}}", rest) and not (
-            regions_in(part) or _city_countries(part)
-        ):
+        if not re.search(r"[^\W\d_]{2}", rest) or (not codes and len(rest) < 4 and rest.isupper()):
+            continue
+        if not (regions_in(part) or _city_countries(part)):
             yield rest
 
 
@@ -493,7 +493,7 @@ def _maybe_elsewhere(location: str) -> bool:
     the unknown town is; in "Kraków, Poland / Drohobych" the country belongs to the known city."""
     if len(location) >= _LOCATION_CAP:
         return True
-    rest = list(islice(_unplaced(location, 4), 2))
+    rest = list(islice(_unplaced(location, codes=False), 2))
     if len(rest) != 1 or len(regions_in(location)) != 1:
         return bool(rest)
     if _city_countries(location) or _ALTERNATIVES.search(location):
@@ -509,7 +509,7 @@ def _remote_place(countries: list[str], v: _V) -> FilterResult:
     if "Worldwide" in regions:
         return _r(f, MATCH, "remote, no location restriction")
     if not regions:
-        if countries and (rest := next(_unplaced(v.location, 2), None)):
+        if countries and (rest := next(_unplaced(v.location), None)):
             return _r(f, UNKNOWN, f"remote, can't place {_clip(rest)}")
         return _r(f, MATCH, "remote, no location restriction")
     if not countries:
@@ -524,7 +524,7 @@ def _remote_place(countries: list[str], v: _V) -> FilterResult:
         return _r(f, MATCH, f"remote, {where} includes {_clip(fit)}")
     if lost := next((c for c in countries if not _selected(c)[0]), None):
         return _r(f, UNKNOWN, f"remote limited to {where}; can't place {_clip(lost)}")
-    unread = v.e.remote_cut or next(_unplaced(v.e.remote_goes_on, 2), None)
+    unread = v.e.remote_cut or next(_unplaced(v.e.remote_goes_on), None)
     if unread or (explicit and _maybe_elsewhere(v.dto.location or "")):
         return _r(f, UNKNOWN, f"remote limited to {where} or a place not recognised")
     return _r(f, MISMATCH, f"remote limited to {where}, not {_clip(' or '.join(countries))}")

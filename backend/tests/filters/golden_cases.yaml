@@ -772,6 +772,20 @@ cases:
     expected_result: dropped
     expected_reasons: { work_format: MISMATCH }
 
+  - id: wfc-office-short-town
+    note: A three-letter town is a name; "CA" is a code.
+    profile: { work_format: { my_countries: [Romania] } }
+    vacancy: { work_format: office, location: 'Berlin, Dej' }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+    expected_unverified: [work_format]
+
+  - id: wfc-office-code
+    profile: { work_format: { my_countries: [Romania] } }
+    vacancy: { work_format: office, location: 'Berlin, DE' }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
   # ---------------------------------------------------------------- salary
   - id: sal-missing
     profile: { salary: { min: 3000 } }
