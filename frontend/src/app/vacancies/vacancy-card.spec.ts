@@ -16,7 +16,9 @@ const money = (extra = {}) => ({
 });
 
 it('names sources the way they name themselves', () => {
-  expect(['dou', 'happymonday', 'other'].map(sourceName)).toEqual(['DOU', 'Happy Monday', 'other']);
+  const ids = ['dou', 'happymonday', 'himalayas', 'jobicy', 'other'];
+  const names = ['DOU', 'Happy Monday', 'Himalayas', 'Jobicy', 'other'];
+  expect(ids.map(sourceName)).toEqual(names);
 });
 
 describe('salary', () => {

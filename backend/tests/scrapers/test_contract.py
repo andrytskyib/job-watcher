@@ -7,6 +7,7 @@ import pytest
 
 from app.fetchers import FixtureFetcher
 from app.scrapers.base import VacancyDTO
+from app.scrapers.fields import job_list
 from app.scrapers.registry import all_scrapers
 from app.sources_config import CONFIG_PATH, load_sources
 from tests.scrapers.golden import FIXTURES, _NoFetch
@@ -63,9 +64,19 @@ def test_dto_caps_untrusted_text():
         location="l" * 999,
         description="d" * 200_000,
         industry="i" * 999,
+        seniority="s" * 999,
+        employment_type="e" * 999,
     )
     assert (len(v.title), len(v.location or ""), len(v.description)) == (300, 300, 100_000)
     assert len(v.industry or "") == 100
+    assert (len(v.seniority or ""), len(v.employment_type or "")) == (300, 300)
+
+
+@pytest.mark.parametrize("jobs", [None, {}, [{}] * 201])
+def test_a_job_list_of_the_wrong_shape_or_size_is_an_error(jobs):
+    with pytest.raises(ValueError):
+        job_list(jobs)
+    assert job_list([{}] * 200)
 
 
 def test_cut_description_is_not_full():

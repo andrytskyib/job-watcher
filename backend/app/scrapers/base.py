@@ -38,8 +38,8 @@ class VacancyDTO(BaseModel):
     # raw, e.g. "Київ, Львів" or "Countries of Europe or Ukraine"
     location: Annotated[str | None, _cap(300)] = None
     work_format: WorkFormat | None = None
-    employment_type: str | None = None
-    seniority: str | None = None
+    employment_type: Annotated[str | None, _cap(300)] = None
+    seniority: Annotated[str | None, _cap(300)] = None
     experience_years: float | None = None
     english_level: str | None = None  # "A1".."C2", or "none" = explicitly not required
     salary_min: int | None = None

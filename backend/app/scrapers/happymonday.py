@@ -1,18 +1,28 @@
-import html
 import json
 import re
 from typing import Any
 from urllib.parse import urlsplit
 
-from app.scrapers.base import BaseScraper, VacancyDTO, WorkFormat
-from app.scrapers.fields import as_amount, as_currency, as_obj, as_str, html_text, is_cut, utc_naive
+from app.scrapers.base import BaseScraper, SalaryPeriod, VacancyDTO, WorkFormat
+from app.scrapers.fields import (
+    as_amount,
+    as_obj,
+    as_str,
+    as_text,
+    as_texts,
+    html_text,
+    is_cut,
+    job_list,
+    pay,
+    stated_levels,
+    utc_naive,
+)
 
 MAX_PAGES = 5  # of 100 jobs; a category had 17 at most (2026-12-28)
 # Some postings carry an unfilled template ("Description Requirements Nice to have"): text this
 # short proves nothing about what the job lacks. Real ones start at about 900 characters.
 MIN_FULL_DESCRIPTION = 200
 _PATH = re.compile(r"/jobs/(\d{1,12})/?", re.ASCII)
-_ABOVE_SENIOR = re.compile(r"\b(?:team|tech)?lead\b|\bprincipal\b|тімлід|техлід", re.I)
 _FORMATS: dict[str, WorkFormat] = {"remote": "remote", "hybrid": "hybrid", "office": "office"}
 # The levels the site's own search filter names; "not-important" = "Англійська необов'язкова".
 _ENGLISH = {
@@ -26,30 +36,22 @@ def _page(raw: str) -> tuple[list[Any], int]:
     list of jobs."""
     doc = as_obj(json.loads(raw))
     jobs, total = doc.get("data"), as_amount(as_obj(doc.get("meta")).get("total"))
-    if doc.get("success") is not True or not isinstance(jobs, list) or total is None:
+    if doc.get("success") is not True or total is None:
         raise ValueError("unexpected job feed shape")
-    return jobs, total
+    return job_list(jobs), total
 
 
 def _list(x: Any) -> list[Any]:
     return x if isinstance(x, list) else []
 
 
-def _strs(x: Any) -> list[str]:
-    return [s for i in _list(x) if (s := as_str(i))]
-
-
 def _names(x: Any) -> list[str]:
-    return [s for i in _list(x) if (s := _text(as_obj(i).get("name")))]
-
-
-def _text(x: Any) -> str:
-    return html.unescape(as_str(x) or "").strip()  # titles come as "Ranking &amp; Retrieval"
+    return [s for i in _list(x) if (s := as_text(as_obj(i).get("name")))]
 
 
 def _only(x: Any) -> str:
     """The value of a one-item list: several mean "any of these", which one field can't say."""
-    values = _strs(x)
+    values = as_texts(x)
     return values[0] if len(values) == 1 and len(_list(x)) == 1 else ""
 
 
@@ -60,26 +62,8 @@ def _bound(x: Any) -> int | None:
 
 def _salary(x: Any) -> dict[str, Any]:
     s = as_obj(x)
-    if s.get("type") != "monthly":
-        return {}  # the filter reads a missing period as "month": an hourly rate would hide a job
-    lo, hi = _bound(s.get("min")), _bound(s.get("max"))
-    if lo is None and hi is None:
-        return {}
-    return {
-        "salary_min": lo,
-        "salary_max": hi,
-        "salary_currency": as_currency(s.get("currency")),
-        "salary_period": "month",
-    }
-
-
-def _seniority(levels: Any, title: str) -> str | None:
-    """The stated levels. The feed has none above "senior", so a title that names lead or
-    principal adds it: such a job fits a profile of either level."""
-    names = _strs(levels)
-    if "senior" in names:
-        names += [m[0].lower() for m in _ABOVE_SENIOR.finditer(title)]
-    return ", ".join(names) or None
+    period: SalaryPeriod | None = "month" if s.get("type") == "monthly" else None
+    return pay(_bound(s.get("min")), _bound(s.get("max")), s.get("currency"), period)
 
 
 def _vacancy_url(link: Any) -> tuple[str, str] | None:
@@ -127,18 +111,18 @@ class HappyMondayScraper(BaseScraper):
             # Every field is type-checked on its own: an odd value costs that field, not the job.
             anonymous = j.get("is_anonymous") is True
             description = html_text(j.get("description"))
-            title = _text(j.get("title"))
+            title = as_text(j.get("title"))
             out.append(
                 VacancyDTO(
                     source=self.name,
                     external_id=ident[0],
                     url=ident[1],
                     title=title,
-                    company="" if anonymous else _text(as_obj(j.get("company")).get("name")),
+                    company="" if anonymous else as_text(as_obj(j.get("company")).get("name")),
                     location=", ".join(_names(j.get("cities"))) or None,
                     work_format=_FORMATS.get(_only(j.get("job_format"))),
-                    employment_type=", ".join(_strs(j.get("job_type"))) or None,
-                    seniority=_seniority(j.get("job_level"), title),
+                    employment_type=", ".join(as_texts(j.get("job_type"))) or None,
+                    seniority=stated_levels(as_texts(j.get("job_level")), title),
                     english_level=_ENGLISH.get(_only(j.get("english_level"))),
                     description=description,
                     description_is_full=len(description) >= MIN_FULL_DESCRIPTION

@@ -45,10 +45,10 @@ def test_minimal_job_leaves_unknowns_none():
         ({"job_format": ["elsewhere"]}, {"work_format": None}),
         ({"job_type": ["full-time", "part-time"]}, {"employment_type": "full-time, part-time"}),
         ({"job_level": ["middle", "senior"]}, {"seniority": "middle, senior"}),
-        ({"job_level": ["senior"], "title": "Principal Dev"}, {"seniority": "senior, principal"}),
+        ({"job_level": ["senior"], "title": "Principal Dev"}, {"seniority": "senior, Principal"}),
         (
             {"job_level": ["middle", "senior"], "title": "Dev / Team Lead"},
-            {"seniority": "middle, senior, lead"},
+            {"seniority": "middle, senior, Lead"},
         ),
         ({"job_level": ["senior"], "title": "Leading Dev"}, {"seniority": "senior"}),
         ({"job_level": ["middle"], "title": "Lead Dev"}, {"seniority": "middle"}),

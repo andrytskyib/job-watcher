@@ -98,7 +98,7 @@ class DjinniScraper(BaseScraper):
     def parse(self, raw: str, params: dict[str, Any]) -> list[VacancyDTO]:
         page = LexborHTMLParser(raw)  # never resolves URLs or paths
         keyword = as_str(params.get("primary_keyword"))
-        # One pass: a lookup per posting takes seconds on a page with thousands of them.
+        # One pass over the page instead of a search of all of it per posting.
         cards = {c.id: c for c in reversed(page.css("div[id^=job-item-]"))}  # first one wins
         out = []
         for p in _postings(page):

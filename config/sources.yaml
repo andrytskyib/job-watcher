@@ -61,6 +61,48 @@ sources:
     params: { category: fullstack-developer, per_page: 100 }
     fixture: happymonday/fullstack/feed.json
 
+  # Himalayas and Jobicy are off until the closing rule for "latest jobs" lists is decided (#31):
+  # the pipeline would close live jobs that only left the list. Himalayas caches a search for 4 h.
+  # The "full stack" entries share the fixture of their country.
+  - name: himalayas-frontend-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: frontend, country: RO, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-frontend-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: frontend, country: UA, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ua/feed.json
+
+  - name: himalayas-fullstack-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: full stack, country: RO, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-fullstack-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: full stack, country: UA, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ua/feed.json
+
+  - name: jobicy-engineering
+    enabled: false
+    scraper: JobicyScraper
+    base_url: https://jobicy.com/api/jobs
+    params: { count: 100, industry: engineering, geo: 'romania,ukraine' }
+    fixture: jobicy/feed.json
+
   - name: linkedin-alerts
     enabled: false # IMAP job-alert emails only; never scrape LinkedIn (ADR 0003)
     scraper: LinkedInEmailScraper

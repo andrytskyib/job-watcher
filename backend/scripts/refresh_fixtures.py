@@ -53,12 +53,18 @@ def sanitize_rss(xml: str, max_items: int = MAX_ITEMS) -> str:
 
 
 def sanitize_json(raw: str, max_items: int = MAX_ITEMS) -> str:
-    """A `{"data": [...], "meta": {"total": N}}` feed. The total is cut with the list, so the
-    sample is still a complete listing and an offline run doesn't ask for page 2. Employers put
-    contacts in the text: emails go, names need a look by hand."""
+    """A feed of `data` + `meta.total` (Happy Monday) or `jobs` + `totalCount` / `nextCursor`
+    (Himalayas, Jobicy). The total is cut with the list, so the sample is still a complete listing
+    and an offline run doesn't ask for page 2. Employers put contacts in the text: emails go,
+    names and phones need a look by hand."""
     doc = json.loads(raw)
-    doc["data"] = doc["data"][:max_items]
-    doc["meta"]["total"] = len(doc["data"])
+    key = "data" if "data" in doc else "jobs"
+    doc[key] = doc[key][:max_items]
+    n = len(doc[key])
+    if "meta" in doc:
+        doc["meta"]["total"] = n
+    last_page = {"totalCount": n, "jobCount": n, "nextCursor": None, "hasMore": False}
+    doc |= {k: v for k, v in last_page.items() if k in doc}
     out = json.dumps(doc, ensure_ascii=False, indent=1) + "\n"
     return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "removed@example.com", out)
 

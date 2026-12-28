@@ -47,7 +47,7 @@ same-origin redirects only, the size cap), sanitizes (strips non-JSON-LD
 `<script>`, `<style>`, `<svg>`, `<noscript>`, `<iframe>`, `<link>`, `<meta>`, hidden inputs,
 comments, `hx-headers` with its CSRF token; HTML pages and RSS keep the first 12 jobs, fewer than
 a full Djinni page, so an offline run never asks for page 2; a JSON feed is pretty-printed, keeps
-the first 12 jobs with `meta.total` set to match, and loses e-mail addresses) and saves to the fixture path. Then re-run the parser
+the first 12 jobs with its total set to match and no next-page cursor, and loses e-mail addresses) and saves to the fixture path. Then re-run the parser
 tests and review the diff of `expected.json` by hand. Never auto-accept.
 
 ## dou
@@ -140,7 +140,8 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   jobs, same host). `DjinniScraper.fetch` stops at the first page that isn't full or yields nothing
   new (a repeated page, or only other keywords). Cap: 20 pages; a still full page 20 fails the
   source, since a partial list would close live jobs (Fullstack had 7 pages, 93 jobs, on 2026-12-28).
-- An error on any page, or a later page with no job data at all (a bot check), fails the whole
+- An error on any page, a page with more than 100 postings (`MAX_POSTINGS`) or a later page with
+  no job data at all (a bot check) fails the whole
   source: the pipeline takes a returned list as complete and
   would close the jobs missing from a partial one.
 - Rate limit: ≥ 2 s between pages (shared fetcher); about 11 requests per run for the four sources.
@@ -173,7 +174,7 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   - `work_format`: `job_format` when it has exactly one value; several → `None`.
   - `employment_type`, `seniority`: `job_type` and `job_level` joined. The levels `entry` and
     `top` mean nothing to the enricher, which then reads the title. `senior` is the feed's
-    highest level, so lead or principal in the title is added to it (`senior, principal`).
+    highest level, so lead or principal in the title is added to it (`senior, Principal`).
   - `english_level`: one value only, by the legend of the site's own filter: `pre-intermediate`
     A2, `intermediate` B1, `upper` B2, `advanced` C1, `not-important` («необов'язкова») `none`.
   - `salary`: `min`/`max` are strings, currency in lower case. Only `type: monthly` is read: the
@@ -182,6 +183,78 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   - `description`: full HTML → text. `description_is_full` only from 200 characters: some jobs
     carry an unfilled template (headings only), and must-have can't drop on that.
   - Not provided: `experience_years`, `industry`. Not used: `updated_at`, `expires_at`.
+
+## himalayas
+
+- Scraper: `HimalayasScraper` (`name = "himalayas"`). Public JSON API, no key:
+  `https://himalayas.app/jobs/api/search?q=frontend&country=RO&sort=recent&page=N` (docs:
+  <https://himalayas.app/docs/remote-jobs-api>). Checked 2026-12-28.
+- **Off in `sources.yaml`** until the closing rule for "latest jobs" lists is decided (#31).
+- Terms (<https://himalayas.app/terms>, clause 113) allow it: "You may use the API in personal and
+  commercial integrations, including showing Himalayas jobs on your own job board, website or app."
+  Conditions: every Apply link is the API's `applicationLink`, unchanged; Himalayas is named as the
+  source with a visible link (the card's source chip); jobs are not passed on to other boards or
+  feeds; "remove jobs once they expire". Scraping the site's pages is forbidden (clause 30).
+- robots.txt allows `/jobs/api/` with `page=`.
+- Params: `q` (`frontend`, `full stack`), one `country` per request (`RO`, `UA`; region-wide and
+  worldwide jobs are included), `sort: recent`. The search is loose: "frontend" also finds
+  architects and PHP jobs, so `q` is **not** stored as the category.
+- **Not a complete listing.** 20 jobs per page, about 142–168 per search; `fetch` reads the newest
+  3 pages. The order is only roughly by date. A job missing from it can still be open. An error on
+  any page fails the source.
+- Rate limit: without a key all callers share one public allowance (HTTP 429 above it). Searches are
+  cached for up to 4 hours, hence `interval_minutes: 240`; at most 12 requests per run.
+- Field mapping:
+  - `external_id`: `<company slug>/<job slug>` from the link. `url`: `applicationLink` as it is, with
+    `?utm_source=api`. Only `https://himalayas.app/companies/…/jobs/…`; any other link skips the job.
+  - `title`, `company`: entities decoded. Some names are odd at the source ("Description Ciklum").
+  - `location`: `locationRestrictions` joined. An empty list means worldwide (API docs) →
+    `Worldwide`. A list with an unreadable entry → `None`. The list is alphabetical and up to 2,405
+    characters: one that reaches the 300-character cap is `UNKNOWN` for the filter
+    ([FILTERS.md](FILTERS.md) §3).
+  - `work_format`: always `remote`, the board lists remote jobs only.
+  - `employment_type`, `seniority`: as stated (`Full Time`, `Mid-level`). `Senior` is the highest
+    level below a manager, so lead or principal in the title is added (`Senior, Lead`).
+    `Entry-level`, `Manager`, `Director` mean nothing to the enricher, which then reads the title.
+  - `salary`: `annual` / `monthly` / `hourly`. `weekly` and `fortnightly` have no match in the DTO
+    and the filter would read them as monthly → no salary.
+  - `tags`: `categories`. `description`: full HTML → text.
+  - `published_at`: `pubDate`, which is the date of the **last update**, Unix UTC. The source states
+    no first publication date. It is never earlier than the publication, so the age filter can't
+    hide a job too early, but an updated job looks new again.
+  - Not provided: `experience_years`, `english_level`, `industry`, `category`. Not used:
+    `timezoneRestrictions`, `expiryDate`.
+
+## jobicy
+
+- Scraper: `JobicyScraper` (`name = "jobicy"`). Public JSON API, no key:
+  `https://jobicy.com/api/jobs?count=100&industry=engineering&geo=romania,ukraine` (docs:
+  <https://jobi.cy/apidocs>). `/api/v2/remote-jobs` is the legacy address. Checked 2026-12-28.
+- **Off in `sources.yaml`** until the closing rule for "latest jobs" lists is decided (#31).
+- Terms (<https://jobicy.com/terms-and-conditions>, 4.7) allow it: "users may access, store, cache,
+  process, display, and integrate API data into personal and commercial products and services".
+  Fair use: "Clearly credit Jobicy as the original source" and link to the job's `url` (the card's
+  source chip does both).
+- robots.txt allows `/api/jobs` with our params.
+- Rate limit: a new pass "no more than once per hour", and not at minute 00. We send one request per
+  run. Scheduled runs are at least 60 minutes apart; **nothing keeps them off minute 00**, and a
+  manual run can come sooner (only the 10-minute response cache stops it).
+- Params: `industry` and `geo` (comma = any of them; Europe, EMEA and "Anywhere" jobs are included).
+- **Not a complete listing:** the last 7 days only, 34 jobs. "Jobs disappearing from the 7-day feed
+  are not necessarily closed." One page of 100, newest first; `nextCursor` is not followed.
+- Field mapping:
+  - `external_id`/`url`: only `https://jobicy.com/jobs/<digits>-<slug>`; any other link skips the job.
+  - `location`: `jobGeo` with double spaces collapsed (`EMEA, LATAM, Canada, USA`, `Anywhere`); it can
+    pass the 300-character cap, as for Himalayas.
+  - `work_format`: always `remote`, the board lists remote jobs only.
+  - `employment_type`: `jobType` joined. `seniority`: `jobLevel`; `Any` → `None`, `Midweight` →
+    `middle`, lead or principal in the title is added to `Senior`. `Entry-Level` and `Director` mean
+    nothing to the enricher, which then reads the title.
+  - `salary`: `yearly` / `monthly` / `hourly`, another period → no salary. Rare in this search.
+  - `tags`: `jobIndustry` (`Software Engineering`, `QA & Testing`). `published_at`: `pubDate`, the
+    original publication date. `description`: full HTML → text.
+  - Not provided: `experience_years`, `english_level`, `industry`, `category`. Not used:
+    `expiryDate`, `jobExcerpt`.
 
 ## linkedin
 
@@ -194,3 +267,20 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Needs a sanitized email fixture before implementation. Until then the stub is marked
   `TODO(linkedin-imap)` with no xfail test: only the *next* task's stubs use `TODO(next task)` +
   a strict xfail (CLAUDE.md); others use `TODO(<feature>)` and get a test with their fixture.
+
+## Checked and not used
+
+Checked on 2026-12-28 with our User-Agent (#31, #32, #33). "Relevant" = frontend, fullstack or a
+JS framework in the title.
+
+| Site | Why not |
+|---|---|
+| Work.ua, Robota.ua, eJobs.ro | answer 403 to our client |
+| BestJobs | terms forbid scraping |
+| Hipo.ro | the RSS feed is empty |
+| DevJob.ro | terms not readable without JavaScript; 24 of 134 relevant, 9 of them dated 2026. Open |
+| Arbeitnow | allowed, but 3 of 300 relevant |
+| Remote OK | allowed, but 1 of 100 relevant |
+| Working Nomads | terms silent on the API; 3 of 34 relevant, the newest a week old |
+| We Work Remotely | terms not opened; they seem to forbid storing the data. Open |
+| Remotive, JustJoin.it, No Fluff Jobs | robots.txt disallows `/api/` |

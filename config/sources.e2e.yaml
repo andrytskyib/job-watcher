@@ -61,6 +61,41 @@ sources:
     params: { category: fullstack-developer, per_page: 100 }
     fixture: happymonday/fullstack/feed.json
 
+  - name: himalayas-frontend-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: frontend, country: RO, sort: recent }
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-frontend-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: frontend, country: UA, sort: recent }
+    fixture: himalayas/ua/feed.json
+
+  - name: himalayas-fullstack-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: full stack, country: RO, sort: recent }
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-fullstack-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: full stack, country: UA, sort: recent }
+    fixture: himalayas/ua/feed.json
+
+  - name: jobicy-engineering
+    enabled: false
+    scraper: JobicyScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/jobicy/feed.json
+    params: { count: 100, industry: engineering, geo: 'romania,ukraine' }
+    fixture: jobicy/feed.json
+
   - name: linkedin-alerts
     enabled: false
     scraper: LinkedInEmailScraper

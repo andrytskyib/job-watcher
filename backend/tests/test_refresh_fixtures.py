@@ -109,6 +109,16 @@ def test_json_keeps_the_first_items_as_a_complete_feed_without_emails() -> None:
     assert sanitize_json(out, max_items=2) == out  # stable
 
 
+def test_json_of_the_jobs_format_is_cut_the_same_way() -> None:
+    jobs = [{"id": i} for i in range(3)]
+    himalayas = json.loads(sanitize_json(json.dumps({"jobs": jobs, "totalCount": 155}), 2))
+    assert himalayas == {"jobs": jobs[:2], "totalCount": 2}
+    page = {"jobs": jobs, "jobCount": 3, "nextCursor": "t0ken", "hasMore": True}
+    assert json.loads(sanitize_json(json.dumps(page), max_items=2)) == {
+        "jobs": jobs[:2], "jobCount": 2, "nextCursor": None, "hasMore": False
+    }  # fmt: skip
+
+
 @pytest.mark.parametrize("fixture", ["x/feed.xml", "x/feed.json", "x/page.html"])
 def test_the_fixture_suffix_picks_the_sanitizer(
     fixture: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

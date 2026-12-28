@@ -7,6 +7,8 @@ from typing import Any
 
 from selectolax.lexbor import LexborHTMLParser
 
+from app.scrapers.base import SalaryPeriod
+
 # A description may be plain text; strip markup only when it looks like HTML: a known
 # tag or any closing tag. Plain "<Generics>" or "<T extends Foo=string>" keeps its words.
 # Every scan is bounded ([^<>]{0,512}): this runs on untrusted text, so no quadratic backtracking.
@@ -90,3 +92,48 @@ def html_text(raw: Any) -> str:
                 node.insert_after("\n")
         text = tree.text(separator="")
     return "\n".join(line for raw_line in text.splitlines() if (line := raw_line.strip()))
+
+
+MAX_JOBS = 200  # in one response; the feeds send 100 at most
+
+
+def job_list(x: Any) -> list[Any]:
+    """ValueError for anything but a list of plausible length: an error page is not an empty one,
+    and every job costs the pipeline a query."""
+    if not isinstance(x, list) or len(x) > MAX_JOBS:
+        raise ValueError("unexpected job feed shape")
+    return x
+
+
+def as_text(x: Any) -> str:
+    """One line of text; entities are decoded ("Creative&amp;Tech")."""
+    return " ".join(html.unescape(as_str(x) or "").split())
+
+
+def as_texts(x: Any) -> list[str]:
+    return [s for i in x if (s := as_text(i))] if isinstance(x, list) else []
+
+
+def pay(lo: Any, hi: Any, currency: Any, period: SalaryPeriod | None) -> dict[str, Any]:
+    """The salary fields of a VacancyDTO. None without a known period: the filter reads a missing
+    one as "month", so a weekly rate would hide a job."""
+    lo, hi = as_amount(lo), as_amount(hi)
+    if period is None or (lo is None and hi is None):
+        return {}
+    return {
+        "salary_min": lo,
+        "salary_max": hi,
+        "salary_currency": as_currency(currency),
+        "salary_period": period,
+    }
+
+
+_ABOVE_SENIOR = re.compile(r"\b(?:team|tech)?lead\b|\bprincipal\b|тімлід|техлід", re.I)
+
+
+def stated_levels(levels: list[str], title: str) -> str | None:
+    """For a board with no level between "Senior" and a manager: a title that names lead or
+    principal adds it, so the job fits a profile of either level."""
+    senior = any(level.casefold() == "senior" for level in levels)
+    above = [m[0] for m in _ABOVE_SENIOR.finditer(title)] if senior else []
+    return ", ".join(levels + above) or None
