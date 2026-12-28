@@ -1,0 +1,564 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": 2172114,
+   "title": "Full Stack Data Analyst",
+   "url": "https://happymonday.ua/jobs/2172114",
+   "description": "<p>You'll be part of a small, cross-functional data team that drives impact across Fabulous. We work closely with Product Growth, User Acquisition, and Finance. </p><p>We take a <strong>full stack approach</strong>: every team member contributes across the full data spectrum. We don't specialize into Analytics Engineering or Data Science or Data Analysis. While we each have our own strengths, we contribute to projects across the entire spectrum of data work. This encourages strong ownership and drives impact. Practically, we work across three areas:</p><p>- <strong>Analytics Engineering</strong>: Data modeling and transformations to build, maintain, and scale our analytics pipelines in <strong>dbt</strong>. Once an MVP is validated, we implement and improve it iteratively - with solid testing, data observability, and architecture that keeps tech debt manageable.</p><p>- <strong>Applied Analytics</strong>: Data exploration, dashboard building in Omni, and ML model building. We aim for simplicity and interpretability but don't shy away from complexity when we face it. We work with highly data literate stakeholders - when building new models or dashboards we empower our users to continue to analyze the data themselves. </p><p><strong>- Data Science: </strong>ML model building to make predictions to inform the business quickly.</p><p>Our stack: **Fivetran · BigQuery · dbt · Amplitude · Omni**</p><p></p><p>This role is critical to the team's continued success:</p><p>- Diverse, high-impact projects. You'll work on business-critical problems in close collaboration with business teams — improving metric accuracy, exploring new growth perspectives, building well-tested reporting pipelines, investigating data discrepancies, or applying statistics and ML where they add real value.</p><p>- Building and maintaining our codebase. You'll contribute to solid analytics pipelines using SQL and dbt. Managing tech debt, improving engineering practices, and shaping the project's architecture are core to this role.</p><p>- Growing into ownership. Over time, you'll own parts of the codebase, become the go-to person for at least one business team, and have a strong voice in how the analytics project evolves.</p><p>- Leveling up the team. Share knowledge, and contribute to practices that help everyone grow. Speak up - we want you to shape the team's direction, cohesion, and mission.</p><p>- Working autonomously. You'll manage your own projects and stakeholders. Clear, concise documentation is expected so future collaborators can build on your work.</p><p>We embrace the age of AI. We use tools like Claude Code daily to write, review and ship code faster, while focusing our time on problem solving multiple projects in parallel. We are building out multiple entry points for our business stakeholders to interact with our data in natural language and believe this is the future of data work. </p><p>You'll report to the Data Lead and be part of the Engineering team. </p><p><strong>Requirements</strong></p><p><strong>Required:</strong></p><p>- University degree in Engineering, Computer Science, or Applied Mathematics</p><p>- 4+ years of experience across data science, analytics, or analytics engineering - ideally with exposure to more than one of these</p><p>- Excellent SQL skills, with experience building data models using dbt (or similar tools)</p><p>- Strong engineering fundamentals: testing, clean code, peer review, CI/CD, git workflows</p><p>- Passionate about the future of AI, researches the cutting edge, not afraid to experiment with new tools</p><p>- Experience with cloud data warehouses and modern data stack tools</p><p>- Self-starter who takes ownership, manages stakeholders, and communicates proactively</p><p>- Excellent written and verbal English</p><p>- Comfortable working remotely (we're remote-first)</p><p></p><p><strong>Great to have:</strong></p><p>- Hands-on experience with Digital Marketing / User Acquisition (attribution, iOS privacy &amp; SKAN, UA metrics) or Product / Growth (A/B testing, retention, monetization)</p><p>- Familiarity with our stack (Amplitude, dbt, BigQuery, Omni)</p><p>- Good analytical and statistical intuition</p><p>- Prior experience in an agile startup environment</p><p>If you're excited about this role but don't check every box, we'd still love to hear from you. We value curiosity and growth mindset over a perfect resume.</p><p><strong>Benefits</strong></p><p></p><p><img src=\"https://workablehr.s3.amazonaws.com/uploads/photos/518492/4387974f1c87907aa1e04e546854fb53.png\" width=\"762px\" height=\"auto\" style=\"width:762px;height:auto\"></p><h3>About Us</h3><p>An award-winning health, wellness, &amp; coaching company that creates apps which fall the top ten internationally. Our science-based approach sits squarely in the tech-for-good lane, helping people live their best lives. Everyone who has joined this company is committed to using evidence-based research to find the absolute best ways to change lives for the better.</p><p></p><h3>Our History</h3><p></p><h3>Our Approach</h3><p>We use a behavioral economics lens to help individuals find that 'on switch' inside them to achieve their fullest potential. What has emerged is a system that transforms tiny habits into profound long-term changes. A world in which people with ADHD thrive. A method for gratitude to reach through difficulty. A sanctuary to seek out your true purpose. A fountain of knowledge. A space for rest and self compassion.</p><p></p><h3>Our Mission</h3><p><strong>Help every individual discover the wonderful person inside themselves </strong>by creating: <em>beautiful, evidence-based, life-changing </em>products.</p><p></p><h3>Our Environment</h3><p>The first thing that sets us apart is that we’re not a place at all. While we’re a remote company, it’s not unusual to feel you know your teammates better than those you’ve shared an office with in the past. Ours is a professionally nourishing environment that is flexible and fully remote. Team members enjoy in house challenges and Slack event and work across a variety of tools. Meetings are kept to a minimum and deep work is encouraged.</p><p></p><h3>Our Awards</h3><ul><li>Apple Best Apps of 2018 </li><li>Editor’s app choice in more than 30 countries</li><li>Winner of Google’s Material Design Award</li><li>Best App Finalist in Google Play Awards</li><li>Consistently ranking in the top ten Health &amp; Fitness apps</li><li>Backed by Facebook Startup Lab and Microsoft Venture</li></ul><p></p><h3>Our Norms</h3><p><strong>Ownership</strong>: Be the CEO of your tasks. No one is watching over your shoulder. Be the proof. </p><p><strong>Open Communication: </strong>Constructive ideas are always flying across time zones. </p><p><strong>Deep Work: </strong>Disconnect. Find your flow. Become industrious. It’s about the work here. </p><p><strong>Always Offer Context: </strong>Sharing rationale works wonders in asynchronous conversations. </p><p><strong>Impeccable Agreement: </strong>Promise, then follow through. Everyone relies on everyone. </p><p><strong>Egos are checked at the door.</strong> Those who join our workforce place themselves in service of our members. </p><p></p><h3>Our Future</h3><p>To this day, over 30 million people have started their journey to better themselves with our apps. We are creating a generation of change-makers, with the same drive to help others, each in their own way. </p><p></p><h3>Our Invitation</h3><p>At Fabulous, every team member is a sculptor in their own right. Together, we help millions of users step out of their block of stone and step into the fullest version of their life through behavioral science. Tell us what drives you; if you were to pick up your tools, what would you contribution look like?</p><p><img src=\"https://workablehr.s3.amazonaws.com/uploads/photos/518492/737bc465ec1a3181ecf743f1f300a24e.jpeg\" width=\"788px\" height=\"auto\" style=\"width:788px;height:auto\"></p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 2101831,
+    "name": "Fabulous"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    },
+    {
+     "id": 11609,
+     "name": "Аналітик даних",
+     "slug": "data-analyst"
+    },
+    {
+     "id": 4570,
+     "name": "Бізнес та дата-аналітика",
+     "slug": "analytics"
+    }
+   ],
+   "published_at": "2026-12-26T12:47:57+00:00",
+   "updated_at": "2026-12-28T12:36:02+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2100145,
+   "title": "Software Engineer, Full-Stack",
+   "url": "https://happymonday.ua/jobs/2100145",
+   "description": "<p style=\"min-height:1.5em\"><em>Superhuman offers a dynamic hybrid working model for this role. This flexible approach gives team members the best of both worlds: plenty of focus time along with in-person collaboration that helps foster trust, innovation, and a strong team culture.</em></p><p style=\"min-height:1.5em\"></p><h3>About Superhuman</h3><p style=\"min-height:1.5em\">Superhuman is an AI productivity suite that makes AI work for everyone. Over 40 million people rely on it daily to get work done. A recognized leader in productivity tools, Superhuman is the maker of popular products including Docs, Fathom, Go, GPTZero, Grammarly, and Mail. The newest product, Superhuman Go, builds on Grammarly’s ability to deliver help everywhere people work. It lets anyone build proactive agents that act as teammates across more than 1 million apps and websites, without changing how they work. Learn more at superhuman.com.</p><p style=\"min-height:1.5em\"></p><h3>The Opportunity</h3><p style=\"min-height:1.5em\">We're looking for a Software Engineer to join our team in Porto and help build the next generation of AI-native productivity inside Superhuman, specifically the agent platform where multiple AI agents collaborate to solve complex user problems. The ideal candidate is deeply excited about what's possible with LLMs today, has experience building with agents and AI workflows, and brings strong product sense alongside their engineering skills. This is a high-autonomy, high-impact role on a foundational team that moves fast from idea to production.</p><p style=\"min-height:1.5em\">We are evolving Superhuman Docs's collaborative workspaces so that users can solve arbitrarily complex tasks with agents, leveraging Superhuman’s ubiquitous UI.</p><p style=\"min-height:1.5em\">As a Software Engineer on this team, you will be at the heart of our company's transformation.</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Shape the Future of Productivity:</strong> Play a pivotal role in evolving Superhuman into an indispensable, AI-native productivity suite for Enterprises.</p></li><li><p style=\"min-height:1.5em\"><strong>Build a Groundbreaking AI Agent Platform:</strong> Spearhead the development of a new AI platform inside the Superhuman Docs product of the Superhuman suite where multiple AI agents collaborate to solve complex user problems. You will be responsible for the core orchestration, routing, and planning systems.</p></li><li><p style=\"min-height:1.5em\"><strong>Integrate Cutting-Edge AI:</strong> Work at the forefront of the AI landscape, building AI/ ML components that integrate with the latest and most powerful models to create magical user experiences.</p></li><li><p style=\"min-height:1.5em\"><strong>Thrive in a High-Impact Environment:</strong> Join a foundational team where you will operate with a high degree of autonomy and product sense in a fast-paced, ambiguous environment.</p></li><li><p style=\"min-height:1.5em\"><strong>Ship Your Work Fast:</strong> Move quickly from idea to impact. We have no red tape or endless approvals—just a focus on making meaningful contributions to a platform used by millions.</p><p style=\"min-height:1.5em\"></p></li></ul><h3>Qualifications</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Bachelor’s or Master’s Degree in Computer Science.</p></li><li><p style=\"min-height:1.5em\">Significant experience with Productivity apps and platforms, and how AI interacts with those.</p></li><li><p style=\"min-height:1.5em\">Experience exploring or building with agents, skills, and AI workflows.</p></li><li><p style=\"min-height:1.5em\">Genuinely excited about what is possible with LLMs today, using them not just as APIs, but as building blocks for intelligent tools and products.</p></li><li><p style=\"min-height:1.5em\">Experience with machine learning with a solid understanding of how LLMs work and how they have evolved.</p></li><li><p style=\"min-height:1.5em\">Demonstrated interest in the fast-moving AI landscape and follows new models, techniques, and frameworks as they emerge.</p></li><li><p style=\"min-height:1.5em\">Deep care about the end-user experience and strives to ensure high quality.</p></li><li><p style=\"min-height:1.5em\">Demonstrated ability to work independently with minimal guidance, proactively manage tasks and priorities across multiple projects, analyze and execute work efficiently, collaborate effectively with cross-functional teams, and thrive in fast-paced, results-driven environments.</p></li></ul><p style=\"min-height:1.5em\">We invite you to share your knowledge, experience, and goals with us to help us find the best team match for you. Tell us your superpower!</p><p style=\"min-height:1.5em\"></p><h3>Compensation and Benefits</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><em>Professional growth: </em>We believe that autonomy and trust are key to empowering our team members to do their best, most innovative work in a way that aligns with their interests, talents, and well-being. We also support professional development and advancement with training, coaching, and regular feedback.</p></li><li><p style=\"min-height:1.5em\"><em>A connected team:</em> Superhuman builds a product that helps people connect, and we apply this mindset to our own team. Our remote-first hybrid model enables a highly collaborative culture supported by our values. We work to foster belonging among team members in a variety of ways. This includes our employee resource groups, Superhuman Circles, which promote connection among those with shared identities including BIPOC and LGBTQIA+ team members, women, and parents. We also celebrate our colleagues and accomplishments with global, local, and team-specific programs.</p></li><li><p style=\"min-height:1.5em\"><em>Comprehensive benefits for candidates based in Portugal: </em>Superhuman offers all team members competitive pay along with a benefits package encompassing life care (including mental health care and risk benefits) and ample and defined time off. We also offer support to set up a home office, wellness and pet care stipends, learning and development opportunities, and more.</p></li><li><p style=\"min-height:1.5em\"><em>Relocation Support: </em>Superhuman provides comprehensive relocation support to make your move to Porto seamless. Our package includes visa assistance, destination services to help you and your family settle in comfortably, and a relocation bonus to cover additional expenses, such as housing.</p></li></ul><p style=\"min-height:1.5em\"></p><h3>We encourage you to apply</h3><p style=\"min-height:1.5em\">At Superhuman, we value our differences, and we encourage all to apply. Superhuman is an equal-opportunity company. We do not discriminate on the basis of race or ethnic origin, religion or belief, gender, disability, sexual identity, or age.</p><p style=\"min-height:1.5em\">​For more details about the personal data Superhuman collects during the recruitment process, for what purposes, and how you can address your rights, please see the Superhuman Data Privacy Notice for Candidates here.</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 700119,
+    "name": "Grammarly (part of Superhuman)"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "hybrid"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [
+    {
+     "id": 4528,
+     "name": "Porto",
+     "slug": "porto"
+    },
+    {
+     "id": 4816,
+     "name": "San Francisco",
+     "slug": "san-francisco"
+    }
+   ],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-11-10T00:18:47+00:00",
+   "updated_at": "2026-12-28T12:34:49+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2108877,
+   "title": "Software Engineer, Full-Stack - Growth Platform",
+   "url": "https://happymonday.ua/jobs/2108877",
+   "description": "<p style=\"min-height:1.5em\"><em>Superhuman offers a dynamic hybrid working model for this role. This flexible approach gives team members the best of both worlds: plenty of focus time along with in-person collaboration that helps foster trust, innovation, and a strong team culture.</em></p><p style=\"min-height:1.5em\"></p><h3>About Superhuman</h3><p style=\"min-height:1.5em\">Grammarly is now part of Superhuman, the AI productivity platform on a mission to unlock the superhuman potential in everyone. The Superhuman suite of apps and agents brings AI wherever people work, integrating with over 1 million applications and websites. The company’s products include Grammarly’s writing assistance, Superhuman Docs’s collaborative workspaces, Mail’s inbox management, and Go, the proactive AI assistant that understands context and delivers help automatically. Founded in 2009, Superhuman empowers over 40 million people, 50,000 organizations, and 3,000 educational institutions worldwide to eliminate busywork and focus on what matters. Learn more at superhuman.com and about our values here.</p><p style=\"min-height:1.5em\"></p><h3>The Opportunity</h3><p style=\"min-height:1.5em\">To achieve our ambitious goals, we’re looking for Full-Stack Software Engineers to join our engineering teams. As a Full-Stack Engineer at Superhuman, you will play a critical role in building core parts of the Superhuman product offering, infrastructure, and features to help 40 million users write more clearly and effectively every day. You’ll have the opportunity to work across both Front-End and Back-End, contributing to highly visible, impactful projects.</p><p style=\"min-height:1.5em\">Superhuman engineers and researchers have the freedom to innovate and uncover breakthroughs—and, in turn, influence our product roadmap. The complexity of our technical challenges is growing rapidly as we scale our interfaces, algorithms, and infrastructure. You can hear more from our team on our technical blog.</p><p style=\"min-height:1.5em\">Superhuman is growing rapidly. There are opportunities to join a team, learn from experienced peers, and build product offerings and teams from the ground up. Within our growing engineering organization, there is plenty of room for ownership and direct impact on users.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">As a Full-Stack Engineer, you will:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Start building and pushing code in your first week and ship impactful features in your first few months</p></li><li><p style=\"min-height:1.5em\">Build and support production services with high call rates on the Back-End and develop rich user interfaces on the Front-End</p></li><li><p style=\"min-height:1.5em\">Target high availability for consumer and enterprise customers</p></li><li><p style=\"min-height:1.5em\">Learn how to build infrastructure as code (IaC)</p></li><li><p style=\"min-height:1.5em\">Collaborate widely with internal teams such as Core, Growth, Enterprise, Trust, and Data to deliver delightful product offerings to our customers</p></li><li><p style=\"min-height:1.5em\">Contribute to an engineering culture with a strong emphasis on documentation, testing, and user experience</p></li><li><p style=\"min-height:1.5em\">Evaluate the systems and technology in place today while proposing systems and architecture that can scale for the future</p></li><li><p style=\"min-height:1.5em\">Have the opportunity to mentor new hires</p></li></ul><p style=\"min-height:1.5em\"></p><h3>Qualifications</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Brings at least three years of experience in Full-Stack development</p></li><li><p style=\"min-height:1.5em\">Displays excellent software engineering fundamentals, including knowledge of algorithms and data structures</p></li><li><p style=\"min-height:1.5em\">Is ready to tackle infrastructure challenges when needed</p></li><li><p style=\"min-height:1.5em\">Knows modern web client development and testing tools</p></li><li><p style=\"min-height:1.5em\">Has experience building, deploying, and debugging production systems at scale</p></li><li><p style=\"min-height:1.5em\">Demonstrates perseverance when faced with tough technical issues</p></li><li><p style=\"min-height:1.5em\">Cares about the end-user experience and strives to ensure high quality</p></li><li><p style=\"min-height:1.5em\">Has a demonstrated ability to work independently with minimal guidance, proactively manages tasks and priorities across multiple projects, analyzes and executes work efficiently, collaborates effectively with cross-functional teams, and thrives in fast-paced, results-driven environments</p></li></ul><p style=\"min-height:1.5em\">We invite you to share your knowledge, experience, and goals with us to help us find the best team match for you. Tell us your superpower!</p><p style=\"min-height:1.5em\"></p><h3><strong>Compensation and Benefits</strong></h3><p style=\"min-height:1.5em\">Superhuman offers all team members competitive pay along with a benefits package encompassing the following and more:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Excellent health care (including a wide range of medical, dental, vision, mental health, and fertility benefits)</p></li><li><p style=\"min-height:1.5em\">Disability and life insurance options</p></li><li><p style=\"min-height:1.5em\">401(k) and RRSP matching</p></li><li><p style=\"min-height:1.5em\">Paid parental leave</p></li><li><p style=\"min-height:1.5em\">20 days of paid time off per year, 12 days of paid holidays per year, two floating holidays per year, and flexible sick time</p></li><li><p style=\"min-height:1.5em\">Generous stipends (including those for caregiving, pet care, wellness, your home office, and more)</p></li><li><p style=\"min-height:1.5em\">Annual professional development budget and opportunities</p></li></ul><p style=\"min-height:1.5em\">Superhuman takes a market-based approach to compensation, so base pay may vary by location. Our US locations are categorized into two compensation zones based on proximity to our hub locations.</p><p style=\"min-height:1.5em\">For more information about our compensation zones and locations where we currently support employment, please refer to this page. If a location of interest is not listed, please speak with a recruiter for additional information.</p><p style=\"min-height:1.5em\">Base pay may vary considerably depending on job-related knowledge, skills, and experience. The expected salary ranges for this position are outlined by compensation zone and may be modified in the future.</p><div style=\"min-height:1.2em;margin-top:0px;margin-bottom:0px\"> </div><h3>We Encourage You to Apply</h3><p style=\"min-height:1.5em\">At Superhuman, we value our differences, and we encourage all to apply—especially those whose identities are traditionally underrepresented in tech organizations. We do not discriminate on the basis of race, religion, color, gender expression or identity, sexual orientation, ancestry, national origin, citizenship, age, marital status, veteran status, disability status, political belief, or any other characteristic protected by law. Superhuman is an equal opportunity employer and a participant in the US federal E-Verify program (US). We also abide by the Employment Equity Act (Canada).</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 700119,
+    "name": "Grammarly (part of Superhuman)"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "hybrid"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [
+    {
+     "id": 4816,
+     "name": "San Francisco",
+     "slug": "san-francisco"
+    }
+   ],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-11-14T12:55:28+00:00",
+   "updated_at": "2026-12-28T12:34:49+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2167548,
+   "title": "Senior .NET Fullstack Engineer ( with Angular)",
+   "url": "https://happymonday.ua/jobs/2167548",
+   "description": "<p><strong>N-iX</strong> is a software development service company that helps businesses across the globe develop successful software products. During 20 years on the market and by leveraging the capabilities of Easter Europe talents, the company has grown to 2000+ professionals with a broad portfolio of customers in the area of Fortune 500 companies as well as technological start-ups. With its headquarters in Lviv, Ukraine, the company also has multiple development offices in the East European region and representative entities in the United States of America, Sweden, and Malta.</p>\n<p><strong>The Customer<br></strong>Our client provides comprehensive operational support and a range of expert services to the world’s leading insurers, brokers, fleet managers, and automotive manufacturers. The client helps the global insurance market handle millions of claims each year in the most cost-effective and efficient ways possible. The Group is embarking on an exciting and challenging transformation program and our software solutions are a driving force behind this strategy using cloud computing and leading-edge design patterns.&nbsp;</p>\n<p><strong>The role</strong><strong><br></strong>This is a great opportunity for an experienced <strong>Senior Full Stack Engineer</strong>&nbsp;to join our super-motivated Software Development team, being part of one of our existing scrum teams. Each agile team includes technical leadership, development, architecture, quality, product, and project management roles. We are looking for a <strong>Senior Full Stack Engineer</strong>&nbsp;comfortable with <strong>C# and Angular</strong> with a proven history of building high-performance apps.&nbsp;</p>\n<h3><strong>Responsibilities:</strong></h3>\n<ul>\n<li>Provide knowledge/help/mentoring to other developers – team philosophy is important for us.</li>\n<li>Work on business requests and development improvements – proactivity is appreciated.</li>\n<li>Develop, test, document, and maintain our application back-end.</li>\n<li>Build scalable and reusable code.</li>\n<li>Provide realistic estimates for requests, fixes, and new ideas.</li>\n<li>Create unit tests.</li>\n<li>Write clear and precise technical documentation.</li>\n<li>Manage realistic work deadlines.</li>\n<li>Participate in all the Scrum ceremonies and be part of the team's performance and continuous improvement.</li>\n</ul>\n<h3><strong>Requirements:</strong></h3>\n<ul>\n<li>5+ years of experience in Microsoft development, stack including: .NET C#, SQL Server T-SQL.</li>\n<li>Commercial experience with ASP.NET MVC, SQL Server, HTML, CSS, JavaScript, Git.</li>\n<li>Hands-on experience with Angular, at least 2 years.</li>\n<li>Proficiency in Azure, .NET core, SOLID principles, Microservices architecture, Design principles, and Jira.</li>\n<li>Experience working with Scrum methodology in a variety of contexts; different team sizes, organizational cultures, distributed development, etc.</li>\n<li>Proficiency in track record of previous experience, including training, conferences, user groups, and self-study, is desirable.</li>\n<li>Hands-on experience with AI-assisted software development, including AI coding tools, custom AI agents/skills, and AI integrations (e.g., MCP) to improve development productivity and code quality.</li>\n</ul>\n<h3><strong>Personal Qualities:&nbsp;</strong></h3>\n<ul>\n<li>Self-organizing problem solver.</li>\n<li>Able to think outside the box (open thinking).</li>\n<li>Strong ability to work effectively in a team. Collaborating, motivating, and energizing others (Team player).</li>\n<li>Encourage and drive others to deliver high-quality, cutting-edge software.</li>\n<li>You will have attention to detail and have a proactive ethos.</li>\n<li>Always looking for continuous improvement.</li>\n<li>Excellent verbal and written communication skills, in English.</li>\n</ul><div class=\"content-conclusion\"><p><strong>We offer*:</strong></p>\n<ul>\n<li>Flexible working format - remote, office-based or flexible</li>\n<li>A competitive salary and good compensation package</li>\n<li>Personalized career growth</li>\n<li>Professional development tools (mentorship program, tech talks and trainings, centers of excellence, and more)</li>\n<li>Active tech communities with regular knowledge sharing</li>\n<li>Education reimbursement</li>\n<li>Memorable anniversary presents</li>\n<li>Corporate events and team buildings</li>\n<li>Other location-specific benefits</li>\n</ul>\n<p>*not applicable for freelancers</p></div>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 702275,
+    "name": "N-iX"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4557,
+     "name": ".NET розробник",
+     "slug": "dotnet"
+    },
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-18T12:40:21+00:00",
+   "updated_at": "2026-12-28T12:31:44+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2169047,
+   "title": "Senior .NET/React Full Stack Engineer",
+   "url": "https://happymonday.ua/jobs/2169047",
+   "description": "<p>We are looking for a <strong>Senior .NET FullStack Engineer with React (Azure)</strong> to join our team!</p>\n<p><strong>Our client</strong> is a precision mental health company on a mission to make high-quality, evidence-based digital mental health support accessible at scale. Their platform transforms deep clinical expertise into trusted, personalized, and measurable digital experiences that help people improve their mental well-being. Working with digital health partner companies across the US, they combine AI, rigorous clinical science, and human-centered design to deliver meaningful real-world outcomes.</p>\n<p><strong>Project technical stack:</strong></p>\n<ul>\n<li>Backend: .NET/C#, REST APIs, Auth0, third-party integrations&nbsp;</li>\n<li>Frontend: TypeScript, React, react-query, react-hook-form, tailwind, lottie (animation), jest, testing-libraty/react</li>\n<li>Cloud: Azure</li>\n<li>Data &amp; Storage: Azure SQL, Cosmos DB, Blob Storage, Azure Storage&nbsp;</li>\n<li>DevOps, Infrastructure &amp; CI/CD: GitHub, Azure Pipelines, Docker, Kubernetes, Terraform, Grafana</li>\n</ul>\n<p>&nbsp;</p>\n<p><strong>Responsibilities:</strong></p>\n<ul>\n<li>Design, develop, test, document, and maintain solutions across backend and frontend</li>\n<li>Deliver new features end-to-end with strong ownership and accountability, while maintaining and improving existing solutions</li>\n<li>Build secure, scalable, reliable, high-quality, and high-performance applications</li>\n<li>Work effectively in a cross-functional team, collaborating closely with Product, QA, DevOps, Data, AI, and Engineering stakeholders</li>\n<li>Communicate confidently in a multinational environment with business, engineering, marketing, and clinical stakeholders when needed</li>\n<li>Actively apply AI-assisted approaches across solution design, coding, testing, debugging, and delivery workflows</li>\n<li>Participate fully in Agile/Scrum ceremonies</li>\n<li>Troubleshoot complex issues, perform root-cause analysis, and investigate new tools and approaches</li>\n<li>Contribute to technical decisions, architecture discussions, and engineering best practices</li>\n</ul>\n<p><strong>Requirements:</strong></p>\n<ul>\n<li>5+ years of professional software engineering experience</li>\n<li>Strong commercial experience with .NET/C#</li>\n<li>Strong commercial experience with React/TypeScript</li>\n<li>Proven full-stack delivery experience across frontend and backend systems</li>\n<li>Strong experience building and consuming REST APIs</li>\n<li>Solid production experience with Microsoft Azure</li>\n<li>Solid understanding of SOLID principles, design patterns, and microservices architecture</li>\n<li>Strong understanding of version control, security best practices, and Agile methodologies</li>\n<li>Strong Agile delivery experience with a focus on speed and quality</li>\n<li>Startup mindset: adaptable, fast-moving, pragmatic</li>\n<li>Result-oriented mindset with ownership mentality</li>\n<li>Excellent communication and collaboration skills, able to lead conversations and drive alignment</li>\n<li>Able to work independently and as part of a team</li>\n<li>Proactive, responsive, and dependable with a strong ownership mindset</li>\n</ul>\n<p><strong>Nice to have</strong></p>\n<ul>\n<li>Experience in healthcare, mental health, or other regulated industries</li>\n<li>Experience building AI-powered product features</li>\n<li>Practical experience using Anthropic Claude Code to improve SDLC</li>\n<li>Testing and test automation experience</li>\n<li>Python experience</li>\n<li>Data engineering experience</li>\n<li>Strong DevOps &amp; CI/CD practices</li>\n</ul><div class=\"content-conclusion\"><p><strong>We offer*:</strong></p>\n<ul>\n<li>Flexible working format - remote, office-based or flexible</li>\n<li>A competitive salary and good compensation package</li>\n<li>Personalized career growth</li>\n<li>Professional development tools (mentorship program, tech talks and trainings, centers of excellence, and more)</li>\n<li>Active tech communities with regular knowledge sharing</li>\n<li>Education reimbursement</li>\n<li>Memorable anniversary presents</li>\n<li>Corporate events and team buildings</li>\n<li>Other location-specific benefits</li>\n</ul>\n<p>*not applicable for freelancers</p></div>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 702275,
+    "name": "N-iX"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4557,
+     "name": ".NET розробник",
+     "slug": "dotnet"
+    },
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-21T12:34:26+00:00",
+   "updated_at": "2026-12-28T12:31:44+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2146737,
+   "title": "Full-stack JavaScript Developer",
+   "url": "https://happymonday.ua/jobs/2146737",
+   "description": "<div class=\"trix-content\"><div class=\"trix-content\"><strong>Description</strong><br><br><br><strong>Requirements</strong><br><br><br><strong>Responsibilities</strong><br><br><br><strong>Nice to have</strong><br><br><br><strong>Working conditions</strong><br><br><br></div></div>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1035522,
+    "name": "Kevuru Games"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-05T12:40:05+00:00",
+   "updated_at": "2026-12-28T12:29:26+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2171795,
+   "title": "Full Stack Developer / CTO at Talentuch",
+   "url": "https://happymonday.ua/jobs/2171795",
+   "description": "<p><span>Our client is a Canadian EdTech company based in Toronto specializing in language education technology and content. The company provides personalized learning experiences for both classroom and online environments across K-12, higher education, and corporate clients.</span></p><p><span>Its adaptive learning ecosystem includes a proprietary LMS/CMS platform, SaaS solutions, mobile applications, assessment and testing tools, real-time reporting, speech recognition, and AI-powered tutoring. Committed to innovation and accessibility, the company supports diverse pedagogical approaches and empowers educators to achieve measurable outcomes for language learners.</span></p><p><b><strong>About the Role</strong></b></p><p><span>We are looking for an experienced, hands-on Full Stack Developer / CTO (Director of Technology) to oversee the general direction of our client's technical portfolio, reporting directly to the CEO.</span></p><p><span>Acting as the technical face of the organization, you will work closely with clients, product teams, sales, and account managers to maintain the corporate technology roadmap while incorporating new requirements accrued during client onboarding. You will manage both in-house direct reports and offshore service providers to maintain legacy solutions and build the company's future platform and infrastructure.</span></p><p><span>This is a deeply hands-on leadership position: you will lead developers and QA while dedicating approximately 50% of your time to coding as part of the team. </span><b><strong>Fluent English is required.</strong></b></p><p><br></p><p><b><strong>Responsibilities</strong></b></p><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Lead in-house direct reports and offshore service providers, keeping the team on task to deliver on time, within budget, and within scope.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Design and develop features hands-on as part of the team (approximately 50% of your time).</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Perform hands-on root cause analysis, triage, and development to maintain delivery timelines.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Interface with sales, account managers, and other non-technical staff to elicit new feature requirements.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Define how integrating new requirements will augment and shape the current software portfolio and roadmap.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Collaborate with product designers and advise on technical limitations or challenges that may affect product design.</span></li><li value=\"7\" class=\"editor-listitem\" dir=\"ltr\"><span>Recommend best-practice approaches to solving complex technical and integration challenges.</span></li><li value=\"8\" class=\"editor-listitem\" dir=\"ltr\"><span>Manage AWS development and production environments.</span></li><li value=\"9\" class=\"editor-listitem\" dir=\"ltr\"><span>Own and administer the development lifecycle management platform (Jira, Bitbucket, Git).</span></li></ul><p><br></p><p><b><strong>Required Qualifications</strong></b></p><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><b><strong>4–5+ years</strong></b><span> of proven experience</span><b><strong> leading software development teams </strong></b><span>(including developers and QA), while staying actively involved in hands-on coding (~50% of the time).</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience managing both in-house engineers and offshore service providers.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Hands-on </span><b><strong>full-stack development experience with Python, Django, Celery, Redis, RabbitMQ, PostgreSQL, and Nginx</strong></b><span>.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Hands-on full-stack development experience with Node.js, NestJS, and TypeScript.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Mobile development experience with React Native and iOS/Android development.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Proven experience managing AWS development and production environments.</span></li><li value=\"7\" class=\"editor-listitem\" dir=\"ltr\"><span>Proven experience with AI platforms — both using AI as part of development practices and integrating AI APIs into production platforms.</span></li><li value=\"8\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience administering Jira, Bitbucket, and Git.</span></li><li value=\"9\" class=\"editor-listitem\" dir=\"ltr\"><span>Demonstrated ability to effectively manage multiple rapidly evolving priorities simultaneously and deliver in a fast-paced environment.</span></li><li value=\"10\" class=\"editor-listitem\" dir=\"ltr\"><span>Strong problem-solving skills and out-of-the-box thinking to provide multiple options for complex integration requirements.</span></li><li value=\"11\" class=\"editor-listitem\" dir=\"ltr\"><span>Excellent communication and influencing skills, along with tenacity and persistence, to communicate effectively at all levels of the organization.</span></li><li value=\"12\" class=\"editor-listitem\" dir=\"ltr\"><span>Fluent spoken and written English.</span></li><li value=\"13\" class=\"editor-listitem\" dir=\"ltr\"><span>Post-secondary education in a technical or engineering field.</span></li></ul><p><br></p><p><b><strong>Nice to Have</strong></b></p><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience in the EdTech industry (LMS/CMS, language learning, or assessment platforms).</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Familiarity with SCORM standards.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience with speech recognition, AI-powered tutoring, or real-time reporting platforms.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Advanced degree in Computer Science, Engineering, or a related field.</span></li></ul><p><br></p><p><b><strong>What Our Client Offers</strong></b></p><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Full-time, long-term remote collaboration </span><b><strong>(working hours aligned with the EST time zone).</strong></b></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Direct impact on the technology direction of an established Canadian EdTech product, reporting directly to the CEO.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Hands-on collaboration with clients, product designers, and engineering teams across web, mobile, and AI-powered features.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Competitive monthly compensation based on experience (B2B contractor format).</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Paid national holidays and off days included in the monthly rate.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Simple hours reporting via Zoho CRM (no time-tracking software).</span></li></ul>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1707484,
+    "name": "Talentuch"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "top"
+   ],
+   "english_level": [
+    "advanced"
+   ],
+   "cities": [],
+   "categories": [
+    {
+     "id": 14616,
+     "name": "CTO / керівник(-ця) IT команди",
+     "slug": "cto"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    },
+    {
+     "id": 14537,
+     "name": "Керівні позиції / C-level",
+     "slug": "c-level"
+    }
+   ],
+   "published_at": "2026-12-25T12:30:28+00:00",
+   "updated_at": "2026-12-28T12:25:10+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2171353,
+   "title": "Fullstack Engineer",
+   "url": "https://happymonday.ua/jobs/2171353",
+   "description": "<p><span><em>Avenga is an international engineering firm helping businesses operate with AI at the core. With 6,000+ experts worldwide, we combine engineering expertise with AI-native thinking to turn ambitious ideas into real-world impact across industries, technologies, and markets.</em></span><br></p><p><span><strong><em>At the core of the role</em></strong></span></p><p>In <strong>Prague </strong>within the <strong>banking </strong>industry, we are actively seeking a professional to strengthen our team. This role was created to support a growing internal team responsible for improving and modernizing core business processes within the organization. The position focuses on increasing operational efficiency, streamlining workflows, and contributing to the development of scalable, effective solutions that support long-term business goals.<br><strong><em><br></em></strong><span><strong><em>Core skills you’ll bring</em></strong></span></p><ul><li><p>Strong experience with Java and backend development.</p></li><li><p>Experience with AWS, particularly Fargate and Lambda.</p></li><li><p>Good knowledge of PostgreSQL and relational databases.</p></li><li><p>Experience designing and developing APIs.</p></li><li><p>Familiarity with React and frontend development is a plus.</p></li><li><p>Understanding of application performance and security.</p></li><li><p>Experience working in an Agile environment.</p></li><li><p>Strong analytical, communication, and problem-solving skills.</p></li><li><p>Ability to work independently and collaboratively.</p></li><li><p>Fluent in Czech or Slovak language</p></li></ul><p><span><strong><em>The impact you'll create</em></strong></span></p><ul><li><p>Develop and maintain backend services in Java, deployed on AWS environments such as Fargate and Lambda.</p></li><li><p>Work with relational databases, mainly PostgreSQL, or other appropriate database solutions.</p></li><li><p>Contribute to the design and implementation of APIs for frontend applications.</p></li><li><p>Apply practical knowledge of AWS cloud services and follow agile development practices.</p></li><li><p>Support efforts to improve application performance and security.</p></li><li><p>Occasionally assist with frontend development in React; prior frontend experience is a plus.</p></li><li><p>Bring strong communication skills, analytical thinking, independence, and the ability to collaborate effectively in a team.</p></li></ul><p><span><strong><em>What supports your journey</em></strong></span></p><ul><li><p>Pleasant working environment and stable background in one of the largest software development companies</p></li><li><p>Space to work independently and creatively with the possibility to implement your own ideas and opportunities to learn new things and approaches</p></li><li><p>You have the opportunity to influence your direction in the company</p></li><li><p>High quality hardware and software, access to the latest technologies and specific projects</p></li><li><p>Opportunities to improve your language skills, we are a major global player</p></li><li><p>At Avenga, you'll get quality support in your development thanks to a wide range of internal and external training courses, so you can push the boundaries of your competences</p></li><li><p>We offer you benefits such as life insurance and pension contribution, EN/DE/ES lessons, MultiSport card, sick days, meal allowance, lots of company events, offices in Prague Palmovka with quality amenities for lovers of sport, food and coffee, hybrid remote work after mutual agreement, and more<em><br><br></em><span><em>People are at the core of Avenga. We provide equal opportunities regardless of race, ethnicity, gender identity, sexual orientation, disability, age, religion, or any other characteristic. We are committed to a respectful environment where everyone can be themselves, share their ideas, and feel that they belong.</em></span><br></p></li></ul>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 702180,
+    "name": "Avenga"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [
+    "advanced"
+   ],
+   "cities": [
+    {
+     "id": 4004,
+     "name": "Prague",
+     "slug": "prague"
+    }
+   ],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-24T12:32:27+00:00",
+   "updated_at": "2026-12-28T12:22:49+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2165742,
+   "title": "Full-Stack Engineer - ElevenMusic",
+   "url": "https://happymonday.ua/jobs/2165742",
+   "description": "<h3>About ElevenLabs</h3><p style=\"min-height:1.5em\">ElevenLabs is an AI research and product company transforming how we interact with technology.</p><p style=\"min-height:1.5em\">We launched in January 2023 with the first human-like AI voice model. Today, we serve millions of users and thousands of businesses - from fast-growing startups to large enterprises like Deutsche Telekom and Meta. Our investors are some of the world's most prominent, including Andreessen Horowitz, ICONIQ Growth and Sequoia. We've raised $781M in funding and our last valuation was $22B - multiples of 11, always.<br /><br />We have expanded from voice into three main platforms:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">ElevenAgents enables businesses to deliver seamless and intelligent customer experiences, with the integrations, testing, monitoring, and reliability necessary to deploy voice and chat agents at scale.</p></li><li><p style=\"min-height:1.5em\">ElevenCreative empowers creators and marketers to generate and edit speech, music, image, and video across 70+ languages.</p></li><li><p style=\"min-height:1.5em\">ElevenAPI gives developers access to our leading AI audio foundational models.</p></li></ul><p style=\"min-height:1.5em\">Everything we do is the result of the creativity and commitment of our team - builders doing the best work of their lives. We are researchers, engineers, and operators. IOI medalists and ex-founders. If you want to work hard and create lasting positive impact, we want to hear from you.</p><p style=\"min-height:1.5em\"></p><h3>How we work</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>High-velocity: </strong>Rapid experimentation, lean autonomous teams, and minimal bureaucracy.</p></li><li><p style=\"min-height:1.5em\"><strong>Impact not job titles: </strong>We don’t have job titles. Instead, it’s about the impact you have. No task is above or beneath you.</p></li><li><p style=\"min-height:1.5em\"><strong>AI first:</strong> We use AI to move faster with higher-quality results. We do this across the whole company—from engineering to growth to operations.</p></li><li><p style=\"min-height:1.5em\"><strong>Excellence everywhere: </strong>Everything we do should match the quality of our AI models.</p></li><li><p style=\"min-height:1.5em\"><strong>Global team: </strong>We prioritize your talent, not your location.</p></li></ul><p style=\"min-height:1.5em\"></p><h3>What we offer</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Innovative culture:</strong> You’ll be part of a generational opportunity to define the trajectory of AI, surrounded by a team pushing the boundaries of what’s possible.</p></li><li><p style=\"min-height:1.5em\"><strong>Growth paths: </strong>Joining ElevenLabs means joining a dynamic team with countless opportunities to drive impact - beyond your immediate role and responsibilities.</p></li><li><p style=\"min-height:1.5em\"><strong>Learning &amp; development</strong>: ElevenLabs proactively supports professional development through an annual discretionary stipend.</p></li><li><p style=\"min-height:1.5em\"><strong>Social travel</strong>: We also provide an annual discretionary stipend to meet up with colleagues each year, however you choose.</p></li><li><p style=\"min-height:1.5em\"><strong>Annual team offsite: </strong>Each year, we bring your entire team together in a new location - past offsites have included Croatia, Italy and Cancún</p></li><li><p style=\"min-height:1.5em\"><strong>Co-working</strong>: If you’re not located near one of our main hubs, we offer a monthly co-working stipend.</p></li></ul><h3><strong>About the role</strong></h3><p style=\"min-height:1.5em\">ElevenMusic is a consumer music app where music is the core product: a place to listen, create, remix and stream. The team works in its own environment, separate from the main org, and is agent-first with fast CI, so ideas reach users within a day or two.</p><p style=\"min-height:1.5em\">You’ll own features end to end, from spotting the problem to shipping the product and the backend behind it. Most of what you build is new, in a space where few companies are working with AI and music, so there’s no playbook. You’ll define the problem yourself, test ideas with real users, and work alongside research engineering to turn model capabilities into things people love using. What you ship goes live to a large audience within days.</p><p style=\"min-height:1.5em\">You’re a builder with strong product taste who understands every layer of the system. You use AI to move fast, but you own and understand everything you ship. You care about music and the people who make it.</p><p style=\"min-height:1.5em\"><strong>Requirements</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Have shipped and owned a well-designed consumer product from zero to real users, across frontend and backend</p></li><li><p style=\"min-height:1.5em\">Understand your systems deeply enough to spot immediately when a PR is wrong, insecure or needlessly complex</p></li><li><p style=\"min-height:1.5em\">Show excellent product judgement: you know the most valuable thing to build, and what not to build</p></li><li><p style=\"min-height:1.5em\">Work autonomously with minimal direction, and take responsibility for fixing problems as you find them</p></li><li><p style=\"min-height:1.5em\">Have a real interest in music, or in the people who make it</p></li></ul><p style=\"min-height:1.5em\"><strong>Bonus:</strong> Open-source or GitHub track record, experience building music or audio products, or experience with recommendation systems or embeddings.</p><p style=\"min-height:1.5em\"><strong>Location</strong></p><p style=\"min-height:1.5em\">This role is remote-first, so it can be executed from anywhere in Europe and the US East Coast, with the ability to operate in GMT-5 to GMT+1 timezones required. If you prefer, you can work from our offices in London, New York, Dublin, Amsterdam, and Warsaw.</p><p style=\"min-height:1.5em\">#LI-Remote</p><p style=\"min-height:1.5em\"><br />We are an equal opportunity employer and do not discriminate on the basis of race, religion, national origin, gender, sexual orientation, age, veteran status, disability or other legally protected statuses.<br /><br />To find out how we use and protect your personal data during the hiring process, please see our Candidate Privacy Notice.</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1859092,
+    "name": "ElevenLabs"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-16T12:51:26+00:00",
+   "updated_at": "2026-12-28T12:21:33+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2165738,
+   "title": "Full-Stack Engineer",
+   "url": "https://happymonday.ua/jobs/2165738",
+   "description": "<h3>About ElevenLabs</h3><p style=\"min-height:1.5em\">ElevenLabs is an AI research and product company transforming how we interact with technology.</p><p style=\"min-height:1.5em\">We launched in January 2023 with the first human-like AI voice model. Today, we serve millions of users and thousands of businesses - from fast-growing startups to large enterprises like Deutsche Telekom and Meta. Our investors are some of the world's most prominent, including Andreessen Horowitz, ICONIQ Growth and Sequoia. We've raised $781M in funding and our last valuation was $22B - multiples of 11, always.<br /><br />We have expanded from voice into three main platforms:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">ElevenAgents enables businesses to deliver seamless and intelligent customer experiences, with the integrations, testing, monitoring, and reliability necessary to deploy voice and chat agents at scale.</p></li><li><p style=\"min-height:1.5em\">ElevenCreative empowers creators and marketers to generate and edit speech, music, image, and video across 70+ languages.</p></li><li><p style=\"min-height:1.5em\">ElevenAPI gives developers access to our leading AI audio foundational models.</p></li></ul><p style=\"min-height:1.5em\">Everything we do is the result of the creativity and commitment of our team - builders doing the best work of their lives. We are researchers, engineers, and operators. IOI medalists and ex-founders. If you want to work hard and create lasting positive impact, we want to hear from you.</p><p style=\"min-height:1.5em\"></p><h3>How we work</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>High-velocity: </strong>Rapid experimentation, lean autonomous teams, and minimal bureaucracy.</p></li><li><p style=\"min-height:1.5em\"><strong>Impact not job titles: </strong>We don’t have job titles. Instead, it’s about the impact you have. No task is above or beneath you.</p></li><li><p style=\"min-height:1.5em\"><strong>AI first:</strong> We use AI to move faster with higher-quality results. We do this across the whole company—from engineering to growth to operations.</p></li><li><p style=\"min-height:1.5em\"><strong>Excellence everywhere: </strong>Everything we do should match the quality of our AI models.</p></li><li><p style=\"min-height:1.5em\"><strong>Global team: </strong>We prioritize your talent, not your location.</p></li></ul><p style=\"min-height:1.5em\"></p><h3>What we offer</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Innovative culture:</strong> You’ll be part of a generational opportunity to define the trajectory of AI, surrounded by a team pushing the boundaries of what’s possible.</p></li><li><p style=\"min-height:1.5em\"><strong>Growth paths: </strong>Joining ElevenLabs means joining a dynamic team with countless opportunities to drive impact - beyond your immediate role and responsibilities.</p></li><li><p style=\"min-height:1.5em\"><strong>Learning &amp; development</strong>: ElevenLabs proactively supports professional development through an annual discretionary stipend.</p></li><li><p style=\"min-height:1.5em\"><strong>Social travel</strong>: We also provide an annual discretionary stipend to meet up with colleagues each year, however you choose.</p></li><li><p style=\"min-height:1.5em\"><strong>Annual team offsite: </strong>Each year, we bring your entire team together in a new location - past offsites have included Croatia, Italy and Cancún</p></li><li><p style=\"min-height:1.5em\"><strong>Co-working</strong>: If you’re not located near one of our main hubs, we offer a monthly co-working stipend.</p></li></ul><h3><strong>About the role</strong></h3><p style=\"min-height:1.5em\">We are looking for Full-Stack engineers to develop and maintain both front-end and back-end components of our product suite.</p><p style=\"min-height:1.5em\"><strong> Your general responsibilities will include:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Building and maintaining our products and platform on top of our cutting-edge voice models, which will be used by millions of users.</p></li><li><p style=\"min-height:1.5em\">High degrees of ownership. You will be responsible for shipping end-to-end features across the front and back ends of our stack, as well as helping set the direction of the features and products you're working on.</p></li><li><p style=\"min-height:1.5em\">Collaborating closely with others on the Engineering, Growth and Sales teams to understand, and design solutions for, our customer and internal team’s most important problems and workflows.</p></li></ul><p style=\"min-height:1.5em\">We believe in pairing engineers with work that matches their strengths and interests. This means that there is significant flexibility in staffing engineers across the company. </p><p style=\"min-height:1.5em\"><strong>Specific responsibilities might include:  </strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Scoping and building brand new proof of concept products, sometimes directly with partner customers, that could later be scaled to capture entirely new markets.</p></li><li><p style=\"min-height:1.5em\">Improving our existing products to ensure that they’re intuitive, powerful and make innovative use of our research team’s latest break-throughs. This could involve making sweeping UX changes, adding significant functionality, or building integrations with other common consumer/enterprise solutions.</p></li><li><p style=\"min-height:1.5em\">Maintaining and strengthening our internal infrastructure as we scale and grow to ensure that our products remain live, performant and secure.</p></li><li><p style=\"min-height:1.5em\">Working to collect, manage, and process massive-scale datasets to lay the groundwork for the next generation of voice models at the forefront of generative AI.</p></li></ul><p style=\"min-height:1.5em\"></p><h3><strong>Requirements</strong></h3><p style=\"min-height:1.5em\">We do not require any formal experience, certifications, or degrees. Instead, we are seeking enthusiastic software engineers who can showcase solving impressively hard problems with artifacts such as past projects, designs, or GitHub contributions. </p><p style=\"min-height:1.5em\">We do require:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Expertise in Python</p></li><li><p style=\"min-height:1.5em\">Experience with Web Development using Typescript/React</p></li><li><p style=\"min-height:1.5em\">Familiarity with common software and system design patterns and infrastructure including APIs, cloud infrastructure tools, storage solutions, data structures etc.</p></li><li><p style=\"min-height:1.5em\">Bonus: Test design and security awareness</p><p style=\"min-height:1.5em\"></p></li></ul><h3><strong>Location</strong></h3><p style=\"min-height:1.5em\">This role is remote and can be executed globally. If you prefer, you can work from our offices in London, New York, San Francisco, and Warsaw.</p><p style=\"min-height:1.5em\">#LI-Remote</p><p style=\"min-height:1.5em\"><br />We are an equal opportunity employer and do not discriminate on the basis of race, religion, national origin, gender, sexual orientation, age, veteran status, disability or other legally protected statuses.<br /><br />To find out how we use and protect your personal data during the hiring process, please see our Candidate Privacy Notice.</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1859092,
+    "name": "ElevenLabs"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "middle"
+   ],
+   "english_level": [],
+   "cities": [
+    {
+     "id": 4176,
+     "name": "Amsterdam",
+     "slug": "amsterdam"
+    },
+    {
+     "id": 4002,
+     "name": "Warsaw",
+     "slug": "warsaw"
+    }
+   ],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-16T12:51:01+00:00",
+   "updated_at": "2026-12-28T12:21:29+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2153758,
+   "title": "Staff Full-Stack Software Engineer",
+   "url": "https://happymonday.ua/jobs/2153758",
+   "description": "<p>At SPD Technology, we bring together a team of like-minded people who are driven by the desire to bring value through their work, united in their commitment to high performance and delivering custom, cutting-edge tech solutions that drive clients' growth.</p><p>We empower our people with a culture of excellence and enable them to take ownership and contribute at every level. We value humanity and collaboration, encourage professional and personal growth, and foster a supportive and flexible work environment where everyone's contribution is welcomed.</p><p>We are looking for a <strong>Staff Full-Stack Software Engineer with strong AI expertise</strong> to join our team and contribute to the development of complex, large-scale technology solutions for our international client.</p><h3>About the project</h3><p>Our client, <strong>Blackhawk Network (BHN)</strong>, is a global leader in branded payments, gift cards, and digital commerce solutions.</p><p>The company operates a large ecosystem of platforms and services supporting gift card issuance, distribution, payment processing, redemption, and reloads. Its portfolio also includes digital gift cards, incentives, rewards, promotional products, and various digital payment solutions.</p><p>BHN develops and maintains multiple e-commerce platforms and core services that power the management and distribution of these products across a complex international ecosystem.</p><p>You will have the opportunity to work in a large-scale engineering environment, collaborating with distributed teams across the United States, India, and EU locations.</p><h3>About the role</h3><p>As a <strong>Staff Full-Stack Software Engineer</strong>, you will play a key technical role in designing, developing, and evolving scalable software solutions.</p><p>This is a highly hands-on engineering position that combines deep technical expertise, architectural thinking, and the ability to influence engineering decisions across multiple teams.</p><p>We are looking for an engineer who can confidently navigate complex technical challenges, take ownership of end-to-end solutions, and contribute to the adoption of modern engineering practices, including AI-driven technologies.</p><p>Technology flexibility is important to us. While experience with JavaScript/TypeScript ecosystems or Java is preferred, we are open to engineers with strong expertise in other modern technology stacks.</p><h3>As a qualified expert You will </h3><ul><li>Design, develop, and maintain scalable, reliable, and high-performance full-stack applications and services.</li><li>Take technical ownership of complex engineering initiatives, from solution design and architectural decisions to implementation and delivery.</li><li>Contribute to system architecture, ensuring scalability, maintainability, security, and long-term technical sustainability.</li><li>Work hands-on across frontend, backend, APIs, integrations, and cloud-based components.</li><li>Collaborate with engineering teams to identify technical challenges, evaluate trade-offs, and implement effective solutions.</li><li>Explore and apply AI technologies and AI-assisted engineering practices to improve development efficiency, solution quality, and product capabilities.</li><li>Provide technical guidance, share engineering best practices, and support other engineers in solving complex problems.</li><li>Drive improvements in code quality, engineering standards, system performance, and development processes.</li><li>Collaborate closely with product managers, architects, engineers, and business stakeholders to translate requirements into effective technical solutions.</li><li>Communicate architectural decisions and technical trade-offs clearly to both technical and non-technical audiences.</li><li>Work effectively with geographically distributed, cross-functional teams in a multicultural environment.</li></ul><h3>We're looking for you if you have</h3><h3>Technical expertise</h3><ul><li>Extensive hands-on experience in software engineering, with a strong background in full-stack application development.</li><li>Deep understanding of software architecture, system design, design patterns, and engineering best practices.</li><li>Proven ability to design and deliver complex, scalable, and maintainable software solutions.</li><li>Strong proficiency in modern backend and frontend technologies. Experience with <strong>Node.js, TypeScript, JavaScript, React, Next.js, or Java</strong> is preferred, but other technology stacks are welcome.</li><li>Solid experience with API design, distributed systems, service integrations, and modern application architectures.</li><li>Good understanding of AWS cloud infrastructure, services, and cloud-native application development.</li><li>Experience working with complex systems in large-scale engineering environments.</li><li>Strong problem-solving skills and the ability to make independent, well-reasoned technical decisions.</li><li>Ability to balance hands-on implementation with broader architectural and technical responsibilities.</li></ul><h3>AI expertise</h3><ul><li>Strong practical understanding of modern AI technologies, their capabilities, limitations, and potential applications in software engineering.</li><li>Hands-on experience applying AI technologies or advanced AI-assisted development approaches to real engineering challenges.</li><li>Familiarity with LLMs, generative AI technologies, and modern AI development tools and frameworks.</li><li>Ability to evaluate opportunities for AI adoption, identify appropriate use cases, and assess technical feasibility.</li><li>Understanding of how AI can be incorporated into software development workflows or product functionality to deliver measurable value.</li></ul><h3>Communication and leadership</h3><ul><li>Excellent communication and interpersonal skills, with the ability to collaborate effectively across multiple teams and disciplines.</li><li>Proven experience working with distributed, international, and multicultural engineering teams.</li><li>Ability to communicate effectively with stakeholders at different levels, including engineers, architects, product teams, and business representatives.</li><li>Strong technical leadership skills, including the ability to influence architectural decisions, facilitate technical discussions, and drive alignment across teams.</li><li>Proactive mindset, strong ownership, accountability, and the ability to work independently in a complex organizational environment.</li><li>Ability to navigate ambiguity, manage competing priorities, and build productive relationships across teams.</li><li><strong>Upper-Intermediate (B2+) English or higher</strong>, with confidence in technical discussions and stakeholder communication.</li></ul><h3>Bonus Points</h3><ul><li>Experience working with large enterprise platforms, e-commerce systems, digital payments, or fintech solutions.</li><li>Experience with AI-powered product features, LLM integrations, RAG architectures, or other applied AI solutions.</li><li>Experience optimizing engineering processes through AI-powered automation.</li><li>Experience contributing to architecture and technical strategy across multiple engineering teams.</li><li>Previous experience in a Staff Engineer, Principal Engineer, or similar technical leadership role.</li></ul><h3>What's in it for You</h3><p>Reveal great tech solutions. Join the team of experts who create custom, cutting-edge tech solutions for world-renowned businesses, fueling clients growth. Unleash your potential, tackle new challenges, and be part of a team that values your skills and contributions. Focus on long-term impact and building tailored, long-lasting partnerships with our clients.</p><p>Experience an agile and flexible working environment. Work fully remote around the globe, or in a hybrid work model from our office hubs which are equipped with everything needed for comfortable work. Enjoy a flexible working schedule and create work and rest balance for yourself. Empower yourself with a stable workload and a stable income, focusing on lasting cooperation and high-performance culture.</p><p>Embrace the opportunity for personal and professional growth. Take advantage of performance review and career path. Elevate your skills with mentorship program, personal development plan, and individual learnings through the corporate library, public speaking support, and more.</p><p>Feel cared about. Be among like-minded people and feel supported with collaboration, open communication and mutual respect. Join company-wide tech and cultural events, and contribute to meaningful CSR initiatives that resonate with your values.</p><h3>Interview steps</h3><ol><li>Interview with Recruiter</li><li>Managerial Interview</li><li>Technical Interview</li></ol>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 558648,
+    "name": "SPD Technology"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [
+    "upper"
+   ],
+   "cities": [],
+   "categories": [
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-09T12:14:39+00:00",
+   "updated_at": "2026-12-28T12:21:27+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2158270,
+   "title": "Senior II Full-Stack Engineer (Front-end Heavy)",
+   "url": "https://happymonday.ua/jobs/2158270",
+   "description": "<h3><strong>We power people’s progress.</strong></h3><p style=\"min-height:1.5em\">At Preply, we create life-changing learning experiences. We help people discover the magic of the perfect tutor, build a personalized learning journey, and stay motivated to keep growing.<br /></p><p style=\"min-height:1.5em\">We’ve reached unicorn status with a $150M Series D, accelerating our vision to transform education. Today 150,000+ tutors teach 90+ languages to learners in 180 countries - and we’re only getting started.<br /></p><p style=\"min-height:1.5em\">Our philosophy internally mirrors how we think about our product: human-led and AI-enabled. Our people bring the creativity and judgement to decide which challenges to tackle and what to build, while our AI-native practices help us move faster.<br /></p><p style=\"min-height:1.5em\">Joining Preply means building a platform that connects millions of learners and tutors around the world, so more people can turn learning into progress.</p><h3><strong>Meet the team!</strong></h3><p style=\"min-height:1.5em\">Our team builds scalable, resilient products using Python/Django on the backend and React on the frontend, all with one goal in mind: creating a smooth, meaningful experience for our learners and tutors.</p><p style=\"min-height:1.5em\">We're proudly tech-agnostic, great engineers come from all kinds of backgrounds. Whether you’ve worked with Java/Spring, Node.js, Ruby on Rails, Scala/Play, PHP, or Go, you’ll feel right at home here. Python experience isn’t required.</p><p style=\"min-height:1.5em\"><strong>We make decisions based on data and real user feedback:</strong> running A/B tests, shipping iteratively, and constantly improving. We also put a strong focus on observability, monitoring, and metrics, so we can keep our systems healthy and continue optimizing at scale.</p><p style=\"min-height:1.5em\"><strong>At Preply, we ship</strong> <strong>50–60 times per day</strong>, thanks to a solid CI/CD setup and a culture that values action over ceremony. As a fast-growing company, you’ll find a wide range of technical challenges (we even write about many of them on our Engineering Blog!), the kind of work that keeps you learning, stretching, and growing.</p><p style=\"min-height:1.5em\">We’ve reached 90%+ adoption of AI coding tools across engineering, and we’re now moving towards more autonomous, AI-Augmented development at scale. At Preply, engineers have direct access to the best tools available, with the freedom to use them fully and experiment as they build.</p><h3><strong>What you’ll be doing</strong></h3><p style=\"min-height:1.5em\">As a Senior Full Stack Engineer in a cross-functional team (Product, Design, Data, and Engineering), you'll combine hands-on execution with technical leadership:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Full-Stack Development:</strong> Build user-facing features in React/TypeScript and the Python/Django services behind them, from shaping the UX to launch and A/B validation;</p></li><li><p style=\"min-height:1.5em\"><strong>Ownership:</strong> Lead complex initiatives from discovery to deployment, balancing fast delivery with long-term sustainability;</p></li><li><p style=\"min-height:1.5em\"><strong>Architecture:</strong> Shape the technical direction of our web applications, improving performance, accessibility, and maintainability;</p></li><li><p style=\"min-height:1.5em\"><strong>Data-Driven Product:</strong> Partner with Product, Design, and Data to form hypotheses, run experiments, and iterate based on impact;</p></li><li><p style=\"min-height:1.5em\"><strong>Technical Leadership:</strong> Influence beyond your team, navigate ambiguity and trade-offs, and raise the bar through mentorship and reviews.</p></li></ul><h3><strong>What you need to succeed</strong></h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Full-Stack Expertise:</strong> This role is primarily front-end focused, with approximately 70% of the work dedicated to front-end development and 30% to back-end development, requiring solid front-end expertise and well-rounded full-stack engineering skills;</p></li><li><p style=\"min-height:1.5em\"><strong>AI Expertise:</strong> You're a forefront user of Agentic AI. You're able to bring hands on experience and start influencing the team beyond code generation; reserving judgment for architecture, business logic, and security, using AI as a thought partner and able to set up quality gates and safety nets to enhance existing engineering workflows and propose AI-native alternatives;</p></li><li><p style=\"min-height:1.5em\"><strong>Front-end Expertise:</strong> Strong React, TypeScript, HTML5, and CSS skills, with experience in large-scale web applications (performance, accessibility, testing);</p></li><li><p style=\"min-height:1.5em\"><strong>Back-end Expertise:</strong> Hands-on backend experience. Our stack is Python/Django, but any backend language works;</p></li><li><p style=\"min-height:1.5em\"><strong>Architecture &amp; Leadership:</strong> Sound technical trade-offs and a track record of influencing technical decisions and best practices;</p></li><li><p style=\"min-height:1.5em\"><strong>Product Mindset:</strong> Turn ambiguous problems into solutions using data and experimentation;</p></li><li><p style=\"min-height:1.5em\"><strong>Ownership:</strong> Drive initiatives from concept to measurable outcomes, knowing when to engage others;</p></li><li><p style=\"min-height:1.5em\"><strong>Collaboration:</strong> Clear communication across engineering, product, design, and data. English B2 or higher;</p></li><li><p style=\"min-height:1.5em\"><strong>Operational Excellence:</strong> Familiarity with observability and monitoring, and willingness to join the on-call rotation (1 week every 5 weeks).</p></li></ul><h3><strong>Our Principles</strong></h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Care to change the world</strong> - We are passionate about our work and care deeply about its impact to be life changing.</p></li><li><p style=\"min-height:1.5em\"><strong>We do it for learners</strong> - For both Preply and tutors, learners are why we do what we do. Every day we focus on empowering tutors to deliver an exceptional learning experience.</p></li><li><p style=\"min-height:1.5em\"><strong>Keep perfecting </strong>- To create an outstanding customer experience, we focus on simplicity, smoothness, and enjoyment, continually perfecting it as every detail matters.</p></li><li><p style=\"min-height:1.5em\"><strong>Now is the time</strong> - In a fast-paced world, it matters how quickly we act. Now is the time to make great things happen.</p></li><li><p style=\"min-height:1.5em\"><strong>Disciplined execution</strong> - What makes us disciplined is the excellence in our execution. We set clear goals, focus on what matters, and utilize our resources efficiently.</p></li><li><p style=\"min-height:1.5em\"><strong>Dive deep</strong> - We leverage business acumen and curiosity to investigate disparities between numbers and stories, unlocking meaningful insights to guide our decisions.</p></li><li><p style=\"min-height:1.5em\"><strong>Growth mindset</strong> - We proactively seek growth opportunities and believe today's best performance becomes tomorrow's starting point. We humbly embrace feedback and learn from setbacks.</p></li><li><p style=\"min-height:1.5em\"><strong>Raise the bar</strong> - We raise our performance standards continuously, alongside each new hire and promotion. We build diverse and high-performing teams that can make a real difference.</p></li><li><p style=\"min-height:1.5em\"><strong>Challenge, disagree and commit</strong> - We value open and candid communication, even when we don’t fully agree. We speak our minds, challenge when necessary, and fully commit to decisions once made.</p></li><li><p style=\"min-height:1.5em\"><strong>One Preply </strong>- We prioritize collaboration, inclusion, and the success of our team over personal ambitions. Together, we support and celebrate each other's progress.</p></li></ul><h3><strong>Diversity, Equity, and Inclusion</strong></h3><p style=\"min-height:1.5em\">Preply.com is committed to creating an inclusive environment where people of diverse backgrounds can thrive. We believe that the presence of different opinions and viewpoints is a key ingredient for our success as a multicultural Ed-Tech company. That means that Preply will consider all applications for employment without regard to race, color, religion, gender identity or expression, sexual orientation, national origin, disability, age or veteran status.</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 700581,
+    "name": "Preply"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "hybrid"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [
+    "upper"
+   ],
+   "cities": [
+    {
+     "id": 4022,
+     "name": "Barcelona",
+     "slug": "barcelona"
+    },
+    {
+     "id": 4021,
+     "name": "London",
+     "slug": "london"
+    }
+   ],
+   "categories": [
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-11T12:34:12+00:00",
+   "updated_at": "2026-12-28T12:17:28+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  }
+ ],
+ "meta": {
+  "page": 1,
+  "per_page": 100,
+  "total": 12
+ }
+}

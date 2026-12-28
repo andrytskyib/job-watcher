@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Vacancy } from '../api.service';
 import { VacanciesStore } from './vacancies.store';
-import { VacancyCard, ago, label, salary, scoreBand } from './vacancy-card';
+import { VacancyCard, ago, label, salary, scoreBand, sourceName } from './vacancy-card';
 
 const money = (extra = {}) => ({
   salary_min: null,
@@ -13,6 +13,10 @@ const money = (extra = {}) => ({
   salary_usd_min: null,
   salary_usd_max: null,
   ...extra,
+});
+
+it('names sources the way they name themselves', () => {
+  expect(['dou', 'happymonday', 'other'].map(sourceName)).toEqual(['DOU', 'Happy Monday', 'other']);
 });
 
 describe('salary', () => {

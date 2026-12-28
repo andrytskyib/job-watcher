@@ -22,7 +22,8 @@ Sources are declared in `config/sources.yaml`; each entry names a `BaseScraper` 
   values belong to the enricher.
 - Scraped text is untrusted: `VacancyDTO` truncates `title`, `company` and `location` to 300
   chars and `description` to 100 000; a cut description is no longer `description_is_full`
-  (must-have can't drop on text the cap removed).
+  (must-have can't drop on text the cap removed). Descriptions in HTML are cut to 50 000 chars
+  before parsing (`fields.MAX_HTML`), `tags` to 50 of 100 chars; a currency is a 3-letter code.
 
 ## Adding a source
 
@@ -44,7 +45,9 @@ uv run python -m scripts.refresh_fixtures <source-name>
 It fetches once through the app's `PoliteFetcher` (robots.txt and the delay on every hop,
 same-origin redirects only, the size cap), sanitizes (strips non-JSON-LD
 `<script>`, `<style>`, `<svg>`, `<noscript>`, `<iframe>`, `<link>`, `<meta>`, hidden inputs,
-comments; RSS keeps the first 12 items) and saves to the fixture path. Then re-run the parser
+comments, `hx-headers` with its CSRF token; HTML pages and RSS keep the first 12 jobs, fewer than
+a full Djinni page, so an offline run never asks for page 2; a JSON feed is pretty-printed, keeps
+the first 12 jobs with `meta.total` set to match, and loses e-mail addresses) and saves to the fixture path. Then re-run the parser
 tests and review the diff of `expected.json` by hand. Never auto-accept.
 
 ## dou
@@ -81,7 +84,10 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 
 - Scraper: `DjinniScraper` (`name = "djinni"`). Page:
   `https://djinni.co/jobs/?primary_keyword=JavaScript`.
-- Param `primary_keyword`.
+- Param `primary_keyword`: `JavaScript`, `Fullstack`, `Node.js`, `React.js`, one source each. The
+  spelling must be exact. An unknown keyword (`React`, `TypeScript`) is not an error: the site
+  lists **all** jobs. `Angular` and `Vue.js` exist but had 0 and 1 jobs on 2026-12-28: not used.
+- Terms (<https://djinni.co/terms-of-use>, checked 2026-12-28) say nothing about automated access.
 - robots.txt allows `/jobs/` (disallows `/jobs2`, `/q`, `/developers`).
 - Page embeds one `<script type="application/ld+json">` with a list of schema.org
   `JobPosting` objects, one per card:
@@ -108,7 +114,7 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   - `title`, `company`, `employment_type` (`FULL_TIME` → `full-time`), `experience_years`
     (`monthsOfExperience / 12`), salary (whole amounts 0–10⁹, `2500.0` counts; `unitText`
     MONTH/YEAR/HOUR → month/year/hour),
-    `category` (fallback: the `primary_keyword` param), `industry` come from JSON-LD.
+    `category` (spelled like the keyword; fallback: the `primary_keyword` param), `industry` come from JSON-LD.
   - `published_at`: `datePosted` with microseconds dropped, naive UTC (a tz offset, if one
     ever appears, is converted to UTC); unparseable → `None`.
   - `description`: plain text in JSON-LD, kept as is apart from decoding entities (`&amp;` →
@@ -127,7 +133,55 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   the rest of the page still parses. Each field is type-checked on its own: an odd value (a
   list `employmentType`, a string or absurd `monthsOfExperience`, NaN) gives `None` for that
   field only, never a lost vacancy.
-- Pagination `?page=N` exists; MVP reads page 1 only (~11 jobs per page).
+- Keyword guard: a posting whose JSON-LD `category` states another keyword is dropped (case
+  ignored; the page heading may differ, "JavaScript / Front-End", the category doesn't). One
+  without a category is kept.
+- Paging: 15 jobs per page, `&page=N` from page 2. A page past the end redirects to `/jobs/` (all
+  jobs, same host). `DjinniScraper.fetch` stops at the first page that isn't full or yields nothing
+  new (a repeated page, or only other keywords). Cap: 20 pages; a still full page 20 fails the
+  source, since a partial list would close live jobs (Fullstack had 7 pages, 93 jobs, on 2026-12-28).
+- An error on any page, or a later page with no job data at all (a bot check), fails the whole
+  source: the pipeline takes a returned list as complete and
+  would close the jobs missing from a partial one.
+- Rate limit: ≥ 2 s between pages (shared fetcher); about 11 requests per run for the four sources.
+
+## happymonday
+
+- Scraper: `HappyMondayScraper` (`name = "happymonday"`). Public JSON feed:
+  `https://happymonday.ua/jobs-feed.json?category=<slug>&per_page=100` (format:
+  <https://happymonday.ua/developers/job-feed>). Checked 2026-12-28.
+- **Terms: the feed only, never the site's pages.** The
+  [user agreement](https://happymonday.ua/ugoda-korystuvacha) forbids «використовувати будь-які
+  автоматизовані засоби (боти, скрипти, краулери, парсери, агрегатори …) для доступу до Сайту …
+  без попередньої письмової згоди Happy Monday». The feed is offered «для агрегаторів і
+  партнерських платформ. Без реєстрації і без API-ключа». Its rule: "When republishing a job,
+  always link to the original Happy Monday URL from the `url` field" (we store that `url`).
+- robots.txt allows `/jobs-feed.*` (disallows `/*?s=`, `/*load_more=`, `/profile/`, `/mcp`…).
+- Param `category`: a slug from `https://happymonday.ua/jobs-feed-categories.json`. Used:
+  `frontend-developer` (7 jobs) and `fullstack-developer` (17). `node-js` also exists.
+- Complete listing: every open job, no age window; closed and expired ones are left out.
+  `fetch` reads pages until it has `meta.total` jobs, 5 pages at most. Fewer jobs than the total,
+  a failed page or JSON of another shape fails the source: "Never treat absence from one page, an
+  incremental response or a failed scan as evidence that a vacancy has closed."
+- Rate limit: 30 requests/minute per IP, answers cached for about 10 minutes. We send one request
+  per run per category (≥ 2 s apart).
+- Field mapping:
+  - `external_id`/`url`: only `https://happymonday.ua/jobs/<digits>`; any other link skips the job.
+  - `title`, `company`: entities decoded (`Ranking &amp; Retrieval`). `is_anonymous` or a null
+    `company` → empty company.
+  - `location`: city names joined, `Barcelona, London`; many jobs are at foreign offices.
+  - `work_format`: `job_format` when it has exactly one value; several → `None`.
+  - `employment_type`, `seniority`: `job_type` and `job_level` joined. The levels `entry` and
+    `top` mean nothing to the enricher, which then reads the title. `senior` is the feed's
+    highest level, so lead or principal in the title is added to it (`senior, principal`).
+  - `english_level`: one value only, by the legend of the site's own filter: `pre-intermediate`
+    A2, `intermediate` B1, `upper` B2, `advanced` C1, `not-important` («необов'язкова») `none`.
+  - `salary`: `min`/`max` are strings, currency in lower case. Only `type: monthly` is read: the
+    filter takes a missing period for a month, so an hourly rate could hide a job. Rare.
+  - `tags`: the names in `categories`. `category`: the param. `published_at`: has an offset.
+  - `description`: full HTML → text. `description_is_full` only from 200 characters: some jobs
+    carry an unfilled template (headings only), and must-have can't drop on that.
+  - Not provided: `experience_years`, `industry`. Not used: `updated_at`, `expires_at`.
 
 ## linkedin
 

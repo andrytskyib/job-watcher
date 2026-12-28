@@ -1,0 +1,31 @@
+# A fixed source list for the tests of the machinery (pipeline, scheduler, API, CLI), so that
+# adding a source to config/sources.yaml changes none of them. The real list is covered by
+# tests/scrapers/test_contract.py and tests/e2e/test_pipeline.py::test_every_real_source_runs.
+defaults:
+  interval_minutes: 60
+  jitter_minutes: 5
+  user_agent: 'JobWatcher/0.1 (personal, non-commercial job monitor)'
+  rate_limit:
+    min_delay_seconds: 2
+    max_concurrency: 1
+
+sources:
+  - name: dou-frontend
+    enabled: true
+    scraper: DouScraper
+    base_url: https://jobs.dou.ua/vacancies/feeds/
+    params: { category: Front End }
+    fixture: dou/feed.xml
+
+  - name: djinni-javascript
+    enabled: true
+    scraper: DjinniScraper
+    base_url: https://djinni.co/jobs/
+    params: { primary_keyword: JavaScript }
+    fixture: djinni/page.html
+
+  - name: linkedin-alerts
+    enabled: false
+    scraper: LinkedInEmailScraper
+    base_url: imap://
+    params: {}

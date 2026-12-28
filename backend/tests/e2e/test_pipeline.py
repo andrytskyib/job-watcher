@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Vacancy
+from app.sources_config import CONFIG_PATH, load_sources
 from tests.pipeline_helpers import run
 
 pytestmark = pytest.mark.e2e
@@ -14,6 +15,16 @@ def test_stores_every_parsed_vacancy(db):
     assert summary.per_source == {"dou-frontend": (12, 12), "djinni-javascript": (11, 11)}
     assert db.scalar(select(func.count()).select_from(Vacancy)) == 23
     assert summary.visible + summary.hidden == 23
+
+
+def test_every_real_source_runs(db):
+    cfg = load_sources(CONFIG_PATH)
+    summary = run(db, cfg)
+    assert summary.errors == {}
+    assert set(summary.per_source) == {s.name for s in cfg.sources if s.enabled}
+    assert all(found > 0 for found, _ in summary.per_source.values())
+    new = sum(n for _, n in summary.per_source.values())
+    assert db.scalar(select(func.count()).select_from(Vacancy)) == new
 
 
 def test_second_run_finds_nothing_new(db):

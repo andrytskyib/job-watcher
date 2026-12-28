@@ -9,6 +9,7 @@ import feedparser  # type: ignore[import-untyped]  # no stubs or py.typed upstre
 from selectolax.lexbor import LexborHTMLParser
 
 from app.scrapers.base import BaseScraper, VacancyDTO
+from app.scrapers.fields import MAX_HTML, is_cut
 
 # Cities DOU puts in feed titles. An unknown token stops the right-to-left peel and stays in
 # the company name, so a missing city only costs a location, never a wrong company split.
@@ -85,7 +86,8 @@ class DouScraper(BaseScraper):
             ident = _vacancy_url(e.get("link", ""))
             if not ident:
                 continue  # not a jobs.dou.ua vacancy link: nothing safe to key on
-            body = LexborHTMLParser(e.get("description", "")).text(separator="\n")
+            raw_body = e.get("description", "")
+            body = LexborHTMLParser(raw_body[:MAX_HTML]).text(separator="\n")
             published = e.get("published_parsed")  # struct_time in UTC
             out.append(
                 VacancyDTO(
@@ -93,7 +95,7 @@ class DouScraper(BaseScraper):
                     external_id=ident[0],
                     url=ident[1],
                     description=re.sub(r"\n\s*\n+", "\n", body).strip(),
-                    description_is_full=True,
+                    description_is_full=not is_cut(raw_body),
                     category=params.get("category"),
                     published_at=datetime(*published[:6]) if published else None,
                     **_peel_title(e.get("title", "")),

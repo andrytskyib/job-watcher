@@ -65,6 +65,12 @@ def test_skips_items_that_are_not_dou_vacancy_links(link):
     assert DouScraper(None).parse(_feed(item), {}) == []
 
 
+def test_a_cut_description_is_not_full():
+    text = f"<item><link>{LINK}</link><description>{'word ' * 20_000}</description></item>"
+    (v,) = DouScraper(None).parse(_feed(text), {})
+    assert (len(v.description), v.description_is_full) == (49_999, False)
+
+
 @pytest.mark.parametrize("raw", ["file:///etc/hosts", "/etc/hosts", "https://example.com/feed"])
 def test_raw_text_is_never_resolved_as_a_url_or_path(raw, monkeypatch):
     def no_open(*a, **k):

@@ -15,6 +15,10 @@ def _cap(n: int) -> AfterValidator:
     return AfterValidator(lambda s: s[:n] if s is not None else s)
 
 
+def _cap_tags(tags: list[str]) -> list[str]:
+    return [t[:100] for t in tags[:50]]
+
+
 Short = Annotated[str, _cap(300)]
 MAX_DESCRIPTION = 100_000
 
@@ -44,9 +48,9 @@ class VacancyDTO(BaseModel):
     salary_period: SalaryPeriod | None = None
     description: Annotated[str, _cap(MAX_DESCRIPTION)] = ""  # plain text, no HTML
     description_is_full: bool = False  # False = snippet only: must-have can't MISMATCH on it
-    tags: list[str] = Field(default_factory=list)
+    tags: Annotated[list[str], AfterValidator(_cap_tags)] = Field(default_factory=list)
     category: str | None = None
-    industry: str | None = None
+    industry: Annotated[str | None, _cap(100)] = None
     published_at: datetime | None = None  # naive UTC
 
     @model_validator(mode="before")

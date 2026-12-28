@@ -1,10 +1,12 @@
+import asyncio
 import json
 import time
 from datetime import datetime
 
 import pytest
 
-from app.scrapers.djinni import _HTML_TAG, DjinniScraper, _description
+from app.scrapers.djinni import MAX_PAGES, MAX_POSTINGS, PAGE_SIZE, DjinniScraper
+from app.scrapers.fields import HTML_TAG, MAX_HTML, html_text
 from tests.scrapers.golden import assert_matches_golden
 
 URL = "https://djinni.co/jobs/1-dev/"
@@ -26,6 +28,118 @@ def _parse(raw: str, params: dict | None = None):
 
 def test_parses_listing_fixture():
     assert_matches_golden(DjinniScraper, "djinni/page.html", {"primary_keyword": "JavaScript"})
+
+
+@pytest.mark.parametrize(
+    ("folder", "keyword"),
+    [("fullstack", "Fullstack"), ("nodejs", "Node.js"), ("reactjs", "React.js")],
+)
+def test_parses_other_keyword_fixtures(folder, keyword):
+    assert_matches_golden(DjinniScraper, f"djinni/{folder}/page.html", {"primary_keyword": keyword})
+
+
+def _jobs(first: int, n: int = PAGE_SIZE, category: str | None = "Fullstack") -> str:
+    """A page of n postings with ids from `first`; category None = not stated."""
+    extra = {"category": category} if category else {}
+    return _page(
+        *(
+            {"@type": "JobPosting", "url": f"https://djinni.co/jobs/{i}-dev/"} | extra
+            for i in range(first, first + n)
+        )
+    )
+
+
+class _Pages:
+    """Page N of the listing is pages[N-1]; an exception is raised; past the end = a test bug."""
+
+    def __init__(self, *pages: str | Exception) -> None:
+        self.pages, self.asked = pages, []
+
+    async def get_text(self, url, params=None):
+        assert url == "https://djinni.co/jobs/"
+        self.asked.append(params)
+        page = self.pages[params.get("page", 1) - 1]
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+
+def _fetch(*pages: str | Exception) -> tuple[list[int], list[dict]]:
+    f = _Pages(*pages)
+    params = {"primary_keyword": "Fullstack"}
+    got = asyncio.run(DjinniScraper(f).fetch("https://djinni.co/jobs/", params))
+    assert params == {"primary_keyword": "Fullstack"}
+    return [int(v.external_id) for v in got], f.asked
+
+
+def test_reads_pages_until_one_is_not_full():
+    # Page 2 repeats a job: a new posting shifted the list between the two requests.
+    ids, asked = _fetch(_jobs(1), _jobs(15), _jobs(30, 3))
+    assert ids == list(range(1, 33))
+    assert asked == [
+        {"primary_keyword": "Fullstack"},
+        {"primary_keyword": "Fullstack", "page": 2},
+        {"primary_keyword": "Fullstack", "page": 3},
+    ]
+
+
+def test_a_short_first_page_is_the_only_request():
+    assert _fetch(_jobs(1, 7)) == (list(range(1, 8)), [{"primary_keyword": "Fullstack"}])
+
+
+def test_a_skipped_posting_does_not_end_the_listing():
+    first = _jobs(1).replace("https://djinni.co/jobs/4-dev/", "https://evil.example/4")
+    ids, asked = _fetch(first, _jobs(16, 1))
+    assert ids == [i for i in range(1, 17) if i != 4] and len(asked) == 2
+
+
+def test_page_past_the_end_adds_nothing():
+    # Exactly one full page: ?page=2 redirects to /jobs/, 15 jobs of any category.
+    ids, asked = _fetch(_jobs(1), _jobs(100, category="QA Automation"))
+    assert ids == list(range(1, 16)) and len(asked) == 2
+
+
+def test_a_repeated_page_ends_the_listing():
+    ids, asked = _fetch(_jobs(1), _jobs(1))
+    assert ids == list(range(1, 16)) and len(asked) == 2
+
+
+def test_unknown_keyword_yields_nothing():
+    assert _fetch(_jobs(1, category="Other")) == ([], [{"primary_keyword": "Fullstack"}])
+
+
+def test_category_guard_keeps_unstated_and_other_case():
+    raw = _page(
+        {"@type": "JobPosting", "url": "https://djinni.co/jobs/1-a/"},
+        {"@type": "JobPosting", "url": "https://djinni.co/jobs/2-a/", "category": 5},
+        {"@type": "JobPosting", "url": "https://djinni.co/jobs/3-a/", "category": "FullStack"},
+        {"@type": "JobPosting", "url": "https://djinni.co/jobs/4-a/", "category": "DevOps"},
+    )
+    got = _parse(raw, {"primary_keyword": "Fullstack"})
+    assert [v.external_id for v in got] == ["1", "2", "3"]
+
+
+def test_a_listing_past_the_page_cap_fails_the_source():
+    with pytest.raises(RuntimeError, match=f"page {MAX_PAGES} is still full"):
+        _fetch(*(_jobs(1 + PAGE_SIZE * i) for i in range(MAX_PAGES + 1)))
+
+
+def test_a_failing_later_page_fails_the_source():
+    # A partial list would look complete, and the pipeline would close the jobs not in it.
+    with pytest.raises(RuntimeError, match="HTTP 500"):
+        _fetch(_jobs(1), RuntimeError("HTTP 500"))
+
+
+def test_a_later_page_without_job_data_fails_the_source():
+    # Not the end of the list (that shows other jobs): a bot check or a changed layout.
+    with pytest.raises(RuntimeError, match="page 2 has no job data"):
+        _fetch(_jobs(1), "<html>Just a moment...</html>")
+
+
+def test_unstorable_characters_cost_only_themselves():
+    raw = _page({"@type": "JobPosting", "url": URL, "title": "De\0v \ud800", "description": "a\0b"})
+    (v,) = _parse(raw)
+    assert (v.title, v.description) == ("Dev ?", "ab")
 
 
 def test_minimal_posting_leaves_unknowns_none():
@@ -244,7 +358,30 @@ def test_description_keeps_one_block_per_line(text, expected):
 )
 def test_hidden_elements_lose_their_text(text):
     # Called directly: a raw "</script>" would also end the test page's JSON-LD script.
-    assert _description(text) == "Hi"
+    assert html_text(text) == "Hi"
+
+
+def test_a_page_with_far_too_many_postings_is_refused():
+    with pytest.raises(ValueError, match="101 postings"):
+        _parse(_jobs(1, MAX_POSTINGS + 1))
+
+
+def test_nested_cards_are_read_in_bounded_time():
+    # Every card holds all the later ones, so each search covers the rest of the page.
+    cards = "".join(f'<div id="job-item-{i}">' for i in range(1, MAX_POSTINGS + 1))
+    raw = _jobs(1, MAX_POSTINGS) + cards + "<br>" * 200_000
+    start = time.perf_counter()
+    assert len(_parse(raw)) == MAX_POSTINGS
+    assert time.perf_counter() - start < 2
+
+
+def test_a_huge_nested_description_is_cut_and_not_full():
+    # Uncut, this input keeps the HTML parser busy for minutes.
+    huge = "Hi" + "<div>" * 400_000 + "end"
+    raw = _page({"@type": "JobPosting", "url": URL, "description": huge})
+    (v,) = _parse(raw)
+    assert (v.description, v.description_is_full) == ("Hi", False)
+    assert html_text("x" * (MAX_HTML + 1)) == "x" * MAX_HTML
 
 
 def test_bad_url_does_not_lose_the_page():
@@ -285,5 +422,5 @@ def test_markup_check_is_linear(text):
     # Quadratic backtracking took tens of seconds on inputs this size; linear takes milliseconds.
     # 2 s leaves room for a loaded CI runner and still catches quadratic behaviour.
     start = time.perf_counter()
-    assert _HTML_TAG.search(text) is None
+    assert HTML_TAG.search(text) is None
     assert time.perf_counter() - start < 2

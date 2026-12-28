@@ -1,15 +1,17 @@
 """Every configured source is wired end to end: scraper class, fixture, golden file."""
 
+import asyncio
 import json
 
 import pytest
 
+from app.fetchers import FixtureFetcher
 from app.scrapers.base import VacancyDTO
 from app.scrapers.registry import all_scrapers
-from app.sources_config import load_sources
+from app.sources_config import CONFIG_PATH, load_sources
 from tests.scrapers.golden import FIXTURES, _NoFetch
 
-SOURCES = load_sources().sources
+SOURCES = load_sources(CONFIG_PATH).sources
 WITH_FIXTURE = [s for s in SOURCES if s.fixture]
 
 
@@ -43,6 +45,15 @@ def test_parser_returns_valid_dtos(src):
     assert all(v.source == all_scrapers()[src.scraper].name for v in got)
 
 
+@pytest.mark.parametrize("src", [s for s in SOURCES if s.enabled], ids=lambda s: s.name)
+def test_offline_run_needs_only_the_fixture(src):
+    # A fixture that looks like a full page would make a paging scraper ask for a second one.
+    scraper = all_scrapers()[src.scraper](FixtureFetcher(load_sources(CONFIG_PATH)))
+    got = asyncio.run(scraper.fetch(src.base_url, src.params))
+    golden = (FIXTURES / src.fixture).with_name("expected.json").read_text("utf-8")
+    assert [v.external_id for v in got] == [row["external_id"] for row in json.loads(golden)]
+
+
 def test_dto_caps_untrusted_text():
     v = VacancyDTO(
         source="x",
@@ -51,8 +62,10 @@ def test_dto_caps_untrusted_text():
         title="t" * 999,
         location="l" * 999,
         description="d" * 200_000,
+        industry="i" * 999,
     )
     assert (len(v.title), len(v.location or ""), len(v.description)) == (300, 300, 100_000)
+    assert len(v.industry or "") == 100
 
 
 def test_cut_description_is_not_full():

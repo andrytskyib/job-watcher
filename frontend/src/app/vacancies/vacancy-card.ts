@@ -34,7 +34,7 @@ export const scoreBand = (s: number) => (s >= 80 ? 's-hi' : s >= 60 ? 's-mid' : 
 
 /** "DOU", "Djinni": how the design names a source. */
 export const sourceName = (s: string) =>
-  ({ dou: 'DOU', djinni: 'Djinni', linkedin: 'LinkedIn' })[s] ?? s;
+  ({ dou: 'DOU', djinni: 'Djinni', happymonday: 'Happy Monday', linkedin: 'LinkedIn' })[s] ?? s;
 
 const FORMAT_ICON: Record<string, string> = {
   remote: 'home_work',
