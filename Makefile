@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 G := scripts/gates
 
-.PHONY: help install dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
+.PHONY: help install app dev test test-unit test-unit-affected lint format typecheck coverage audit sast \
 	e2e e2e-smoke e2e-ui e2e-report e2e-update-snapshots gate-commit gate-push check-fast check \
 	openapi migrate seed run-once scrape refresh-fixtures db-up db-down import-sqlite create-admin
 
@@ -26,7 +26,15 @@ db-up: ## Start Postgres (needs db.env, see db.env.example) and wait until it's 
 db-down: ## Stop Postgres (data stays in the pgdata volume)
 	$(COMPOSE_DB) stop db
 
+app: ## macOS: build the app and put "Job Watcher" in ~/Applications (re-run after code changes)
+	$(COMPOSE_DB) build app
+	mkdir -p "$(HOME)/Applications"
+	osacompile -o "$(HOME)/Applications/Job Watcher.app" \
+		-e 'display notification "Starting…" with title "Job Watcher"' \
+		-e 'do shell script quoted form of "$(CURDIR)/scripts/open-app.sh"'
+
 dev: db-up ## Start Postgres, then backend :8000 and frontend :4200 together
+	$(COMPOSE_DB) stop app # the launcher's container (make app) holds :8000
 	trap 'kill 0' EXIT; \
 	(cd backend && uv run uvicorn app.main:app --reload --no-proxy-headers --host 127.0.0.1 --port 8000) & \
 	(cd frontend && npm start)

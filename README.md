@@ -50,6 +50,14 @@ docker compose --env-file db.env exec app python -m app.cli create-admin you@exa
   `DATABASE_URL` with the app role's password.
 - After `git pull`: `docker compose --env-file db.env up -d --build`.
 
+### One click on a Mac
+
+`make app` (with Docker running) builds the image and puts **Job Watcher** in `~/Applications`:
+open it from Spotlight or drag it to the Dock. It starts Docker Desktop, the database and the
+app if needed, then opens http://localhost:8000. Run `make app` again after code or
+`config/sources.yaml` changes, or if you move the repo. `make dev` stops this copy, as both use
+port 8000. To stop it yourself: `docker compose --env-file db.env stop`.
+
 ## Quick start: local development
 
 Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself), Node 22+ and

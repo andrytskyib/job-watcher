@@ -43,6 +43,7 @@ the filter profile.
 |---|---|
 | install | `make install` |
 | run backend / frontend / both | `cd backend && uv run uvicorn app.main:app --reload --no-proxy-headers` · `cd frontend && npm start` · `make dev` |
+| one-click macOS launcher (Docker image on :8000) | `make app` |
 | tests | `make test` (one backend test: `cd backend && uv run pytest tests/path::name`) |
 | lint / format / types | `make lint` · `make format` · `make typecheck` |
 | before finishing | `make check-fast` (also runs on every stop) · `make check` (lint, types, unit + coverage) |
