@@ -8,8 +8,10 @@ No DB, no network, no clock. The engine (and later the pipeline) consume `Enrich
 
 import math
 import re
+import unicodedata
 from functools import lru_cache
-from typing import Literal
+from itertools import islice
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
 
@@ -43,6 +45,9 @@ _MAX_TEXT = 50_000  # per field; longer text is cut (also bounds regex work)
 class Enriched(BaseModel):
     work_format: WorkFormat | None = None
     remote_regions: list[str] = []  # canonical ("US", "Europe"…); "Worldwide" = no restriction
+    remote_around: str = ""  # the text around a parsed restriction, see _Restriction
+    remote_goes_on: str = ""
+    remote_cut: bool = False
     seniority_levels: set[Seniority] = set()
     min_years: float | None = None  # lower bound of required experience
     salary_min: int | None = None
@@ -166,23 +171,227 @@ _FORMATS: tuple[tuple[WorkFormat, re.Pattern[str]], ...] = (
     ("office", _OFFICE),
 )
 
-_REGIONS: dict[str, str] = {
-    "Worldwide": r"worldwide|anywhere|globally",
-    "Europe": r"europe|eu|european union|європ\w*",
-    "Ukraine": r"ukraine|україн\w*",
-    "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states",  # case-sensitive: not "join us"
-    "UK": r"uk|united kingdom|great britain",
-    "Canada": r"canada",
-    "Poland": r"poland|польщ\w*",
-    "Germany": r"germany|німеччин\w*",
-    "LATAM": r"latam|latin america",
+# Countries and regions as they are named in a location field or a restriction. Latin letters
+# are matched without diacritics (`fold`). Names that are ordinary words elsewhere (Turkey, Chad,
+# Georgia) are safe here: descriptions are only read right after "located in" or before "only".
+_EUROPE: dict[str, str] = {
+    "Ukraine": r"ukraine|ukraina|україн\w*|украин\w*",
+    "UK": r"uk|united kingdom|(?:great )?britain|(?<!new )england|scotland|(?<!south )wales"
+    r"|northern ireland|велик\w* британ\w*|великобритан\w*|англі\w*",
+    "Poland": r"poland|polska|польщ\w*|польш\w*",
+    "Germany": r"germany|deutschland|німеччин\w*|германи\w*",
+    "Romania": r"romania|румуні\w*|румыни\w*",
+    "Moldova": r"moldova|молдов\w*",
+    "Albania": r"albania|албані\w*",
+    "Andorra": r"andorra|андорр\w*",
+    "Armenia": r"armenia|вірмені\w*|армени\w*",
+    "Austria": r"austria|osterreich|австрі[їяйю]\w*|австри[ияйю]\w*",
+    "Azerbaijan": r"azerbaijan|азербайджан\w*",
+    "Belarus": r"belarus|білорус\w*|беларус\w*",
+    "Belgium": r"belgium|belgique|belgie|бельгі\w*|бельги\w*",
+    "Bosnia and Herzegovina": r"bosnia(?: (?:and|&) herzegovina)?|босні\w*|босни\w*",
+    "Bulgaria": r"bulgaria|болгарі\w*|болгари\w*",
+    "Croatia": r"croatia|hrvatska|хорваті\w*|хорвати\w*",
+    "Cyprus": r"cyprus|кіпр\w*|кипр\w*",
+    "Czechia": r"czechia|czech republic|cesko|чехі\w*|чехи\w*",
+    "Denmark": r"denmark|danmark|дані[їяйю]|дани[ияйю]",
+    "Estonia": r"estonia|eesti|естоні\w*|эстони\w*",
+    "Finland": r"finland|suomi|фінлянді\w*|финлянди\w*",
+    "France": r"france|франці\w*|франци\w*",
+    "Georgia": r"georgia|грузі[їяйю]\w*|грузи[ияйю]\w*",
+    "Greece": r"greece|греці\w*|греци\w*",
+    "Hungary": r"hungary|magyarorszag|угорщин\w*|венгри\w*",
+    "Iceland": r"iceland|ісланді\w*|исланди\w*",
+    "Ireland": r"(?<!northern )ireland|ірланді\w*|ирланди\w*",
+    "Italy": r"italy|italia|італі\w*|итали\w*",
+    "Kosovo": r"kosovo|косово",
+    "Latvia": r"latvia|латві\w*|латви\w*",
+    "Liechtenstein": r"liechtenstein|ліхтенштейн\w*",
+    "Lithuania": r"lithuania|lietuva|литв[аиіоуы]\w*",
+    "Luxembourg": r"luxembou?rg|люксембург\w*",
+    "Malta": r"malta|мальт\w*",
+    "Monaco": r"monaco|монако",
+    "Montenegro": r"montenegro|чорногорі\w*|черногори\w*",
+    "Netherlands": r"netherlands|holland|nederland|нідерланд\w*|нидерланд\w*|голланді\w*",
+    "North Macedonia": r"(?:north )?macedonia|македоні\w*|македони\w*",
+    "Norway": r"norway|norge|норвегі\w*|норвеги\w*",
+    "Portugal": r"portugal|португалі\w*|португали\w*",
+    "Russia": r"russia|russian federation|росі[їяйю]\w*|росси[ияйю]\w*",
+    "Serbia": r"serbia|srbija|сербі\w*|серби\w*",
+    "Slovakia": r"slovakia|slovensko|словаччин\w*|словаки\w*",
+    "Slovenia": r"slovenia|slovenija|словені\w*|словени\w*",
+    "Spain": r"spain|espana|іспані\w*|испани\w*",
+    "Sweden": r"sweden|sverige|швеці\w*|швеци\w*",
+    "Switzerland": r"switzerland|schweiz|suisse|швейцарі\w*|швейцари\w*",
+    "Turkey": r"turkey|turkiye|туреччин\w*|турци\w*",
 }
+_MIDDLE_EAST: dict[str, str] = {
+    "Israel": r"israel|ізраїл\w*|израил\w*",
+    "UAE": r"uae|united arab emirates|оае|оаэ|емірат\w*|эмират\w*",
+    "Saudi Arabia": r"saudi arabia|ksa|саудівськ\w* араві\w*",
+    "Qatar": r"qatar|катар\w*",
+    "Kuwait": r"kuwait|кувейт\w*",
+    "Bahrain": r"bahrain|бахрейн\w*",
+    "Oman": r"oman|оман",
+    "Jordan": r"jordan|йорданія",
+    "Lebanon": r"lebanon|ліван",
+    "Iraq": r"iraq|ірак",
+    "Iran": r"iran|іран",
+}
+_AFRICA: dict[str, str] = {
+    "Egypt": r"egypt|єгип\w*|египет",
+    "South Africa": r"south africa|південн\w* африк\w*",
+    "Nigeria": r"nigeria|нігерія",
+    "Kenya": r"kenya|кенія",
+    "Ghana": r"ghana",
+    "Morocco": r"morocco|марокко",
+    "Tunisia": r"tunisia|туніс",
+    "Algeria": r"algeria",
+    "Ethiopia": r"ethiopia",
+    "Uganda": r"uganda",
+    "Tanzania": r"tanzania",
+    "Rwanda": r"rwanda",
+    "Senegal": r"senegal",
+    "Cameroon": r"cameroon",
+}
+_ASIA_PACIFIC: dict[str, str] = {
+    "India": r"india|інді[їяйю]|инди[ияйю]",
+    "Pakistan": r"pakistan|пакистан\w*",
+    "Bangladesh": r"bangladesh",
+    "Sri Lanka": r"sri lanka|шрі-ланка",
+    "Nepal": r"nepal",
+    "China": r"china|кита[йєюяе]\w*",
+    "Hong Kong": r"hong kong|гонконг",
+    "Taiwan": r"taiwan|тайвань",
+    "Japan": r"japan|японі\w*|япони\w*",
+    "South Korea": r"(?:south )?korea|південн\w* коре\w*",
+    "Singapore": r"singapore|сінгапур\w*|сингапур\w*",
+    "Malaysia": r"malaysia|малайзі\w*",
+    "Indonesia": r"indonesia|індонезі\w*",
+    "Philippines": r"philippines|філіппін\w*",
+    "Vietnam": r"viet ?nam|в'єтнам\w*",
+    "Thailand": r"thailand|таїланд\w*|тайланд\w*",
+    "Australia": r"australia|австралі\w*|австрали\w*",
+    "New Zealand": r"new zealand|нов\w* зеланді\w*",
+    "Kazakhstan": r"kazakhstan|казахстан\w*",
+    "Uzbekistan": r"uzbekistan|узбекистан\w*",
+    "Kyrgyzstan": r"kyrgyzstan|киргизстан\w*",
+}
+_NORTH_AMERICA: dict[str, str] = {
+    # "US" is case-sensitive: not "join us"
+    "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states(?: of america)?|сша|california|texas"
+    r"|florida|colorado|massachusetts|new jersey|virginia|illinois|pennsylvania"
+    r"|north carolina|ohio|arizona|oregon",
+    "Canada": r"canada|канад[аиіуо]\w*",
+    "Mexico": r"(?<!new )mexico|мексик\w*",
+}
+_SOUTH_AMERICA: dict[str, str] = {
+    "Brazil": r"brazil|brasil|бразилі\w*|бразили\w*",
+    "Argentina": r"argentina|аргентин\w*",
+    "Colombia": r"colombia|колумбі\w*",
+    "Chile": r"chile|чилі",
+    "Peru": r"peru|перу",
+    "Uruguay": r"uruguay|уругвай",
+    "Paraguay": r"paraguay",
+    "Ecuador": r"ecuador",
+    "Bolivia": r"bolivia",
+    "Venezuela": r"venezuela",
+    "Costa Rica": r"costa rica",
+    "Panama": r"panama",
+    "Guatemala": r"guatemala",
+    "Dominican Republic": r"dominican republic",
+}
+_REGIONS: dict[str, str] = {
+    "Worldwide": r"worldwide|world-wide|anywhere|globally|global|будь-де|(?:весь|по всьому) світу?",
+    "Europe": r"europe(?:an(?: union)?)?|eu|eea|європ\w*|европ\w*",
+    "EMEA": r"emea",
+    "DACH": r"dach",
+    "CEE": r"cee|central and eastern europe",
+    "Nordics": r"nordics?|nordic countries|scandinavia",
+    "Baltics": r"baltics?|baltic (?:states|countries)",
+    "Benelux": r"benelux",
+    "Balkans": r"balkans?",
+    "CIS": r"cis|снд|снг",
+    "Middle East": r"middle east|mena|близьк\w* сх[оі]д\w*",
+    "Africa": r"(?<!south )africa",
+    "APAC": r"apac|asia(?:[- ]pacific)?|азі[їяйю]",
+    "LATAM": r"latam|latin america|south america|central america|латинськ\w* америк\w*",
+    "North America": r"north america|північн\w* америк\w*",
+    "Americas": r"americas",
+    **_EUROPE,
+    **_MIDDLE_EAST,
+    **_AFRICA,
+    **_ASIA_PACIFIC,
+    **_NORTH_AMERICA,
+    **_SOUTH_AMERICA,
+}
+ALL_REGIONS = frozenset(_REGIONS)
+# Region -> its countries. When in doubt a country is in: that shows more, never hides.
+REGION_PARENTS: dict[str, set[str]] = {
+    "Europe": set(_EUROPE),
+    "EMEA": {*_EUROPE, *_MIDDLE_EAST, *_AFRICA},
+    "DACH": {"Germany", "Austria", "Switzerland", "Liechtenstein"},
+    "CEE": {
+        "Ukraine", "Romania", "Moldova", "Poland", "Czechia", "Slovakia", "Hungary", "Bulgaria",
+        "Slovenia", "Croatia", "Serbia", "Bosnia and Herzegovina", "Montenegro", "Albania",
+        "North Macedonia", "Kosovo", "Estonia", "Latvia", "Lithuania", "Belarus",
+    },
+    "Nordics": {"Sweden", "Norway", "Denmark", "Finland", "Iceland"},
+    "Baltics": {"Estonia", "Latvia", "Lithuania"},
+    "Benelux": {"Belgium", "Netherlands", "Luxembourg"},
+    "Balkans": {
+        "Albania", "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Greece", "Kosovo",
+        "Montenegro", "North Macedonia", "Romania", "Serbia", "Slovenia", "Turkey",
+    },
+    "CIS": {
+        "Ukraine", "Moldova", "Belarus", "Russia", "Armenia", "Azerbaijan", "Georgia",
+        "Kazakhstan", "Uzbekistan", "Kyrgyzstan",
+    },
+    "Middle East": {*_MIDDLE_EAST, "Turkey", "Cyprus", "Egypt", "Morocco", "Tunisia", "Algeria"},
+    "Africa": set(_AFRICA),
+    "APAC": set(_ASIA_PACIFIC),
+    "LATAM": {*_SOUTH_AMERICA, "Mexico"},
+    "North America": set(_NORTH_AMERICA),
+    "Americas": {*_NORTH_AMERICA, *_SOUTH_AMERICA},
+}  # fmt: skip
+
+# Latin letters with diacritics -> plain ("Iași", "Iaşi" -> "Iasi"); Cyrillic is left alone.
+_PLAIN_LATIN = {
+    c: base
+    for c in range(0xC0, 0x250)
+    if (base := unicodedata.normalize("NFD", chr(c))[0]).isascii()
+} | str.maketrans("łŁøØđĐı", "lLoOdDi")
+
+
+def fold(text: str) -> str:
+    if text.isascii():
+        return text
+    return unicodedata.normalize("NFC", text).translate(_PLAIN_LATIN)
+
+
 _REGION_RES = {name: word_re(body) for name, body in _REGIONS.items()}
-_ANY_REGION = "|".join(f"(?:{body})" for body in _REGIONS.values())
-_RESTRICTION_RE = re.compile(
-    rf"(?<!\w)(?:located|based|resid\w*|living) in (?:the )?(?P<a>{_ANY_REGION})(?!\w)"
-    rf"|(?<!\w)(?P<b>{_ANY_REGION})[ -]only(?!\w)",
-    re.IGNORECASE,
+_ANY_REGION = "(?:" + "|".join(f"(?:{body})" for body in _REGIONS.values()) + ")"
+# One place or a list: "US", "Poland, Ukraine or the UK".
+_REGION_LIST = (
+    rf"{_ANY_REGION}(?:(?:, ?| ?[/&] ?| )(?:(?:and|or|та|або|і|чи|и|или) )?(?:the )?{_ANY_REGION})*"
+)
+_LIST_AFTER = re.compile(rf"{_REGION_LIST}(?!\w)", re.IGNORECASE)
+_LIST_BEFORE = re.compile(rf"(?<!\w){_REGION_LIST}$", re.IGNORECASE)
+_ENDS_WITH_REGION = re.compile(rf"(?<!\w){_ANY_REGION}$", re.IGNORECASE)
+# Characters read around a cue. The list pattern is slow on long text, so it stops early; places
+# past that are found in the rest of the sentence. 45 European countries take about 450.
+_LIST_SPAN = 120
+_SENTENCE_SPAN = 1000
+_MAX_RESTRICTIONS = 20
+_SENTENCE_END = re.compile(r"[!?\n]|\. ")
+_SENTENCE_START = re.compile(r"[!?\n]|\. |[(\[](?=[^)\]]*$)")  # or a bracket still open
+_GOES_ON = re.compile(
+    r"(?: ?\([^)]{0,60}\))?(?:[,;/|+&]? ?(?i:or|або|чи|или) |[,;] ?(?=[A-ZА-ЯІЇЄҐ]))"
+)
+_ENDS_WITH_OR = re.compile(r"(?<!\w)(?:or|або|чи|или) $", re.IGNORECASE)
+# The regions are looked up around a cue only: trying them at every word of a text is slow.
+_RESTRICTION_CUE = re.compile(
+    r"(?<!\w)(?P<in>located|based|resid\w*|living) in (?:the )?|[ -]only(?!\w)", re.IGNORECASE
 )
 # "located in X" restricts only when the subject is the candidate, not the company.
 _CANDIDATE = word_re(r"you|candidates?|applicants?|must|should|need to|only|required")
@@ -190,23 +399,64 @@ _ORG = word_re(r"we|our|us|company|hq|headquarters|offices?|team|business|ми|�
 
 
 def regions_in(text: str) -> list[str]:
+    text = fold(text)
     return [name for name, rx in _REGION_RES.items() if rx.search(text)]
 
 
-_RESTRICTION_CUE = re.compile(r"only|located|based|resid|living", re.IGNORECASE)
+class _Restriction(NamedTuple):
+    regions: list[str]
+    around: str  # the sentence or bracket it stands in: other places named there count too
+    goes_on: str  # what follows "or" next to the list and is not a region: "or Narnia"
+    cut: bool  # part of it was not read: my country may be named there
 
 
-def _restricted_regions(text: str) -> list[str]:
+def _denied(before: str) -> bool:
+    """ "not limited to US only", but not "No agencies, US only"."""
+    clause = re.split(r"[,(]", before)[-1]
+    return negated(clause, len(clause))
+
+
+def _restriction(text: str) -> _Restriction:
     found: list[str] = []
-    if not _RESTRICTION_CUE.search(text):  # every _RESTRICTION_RE branch needs one: skip the scan
-        return found
-    for m in _RESTRICTION_RE.finditer(text):
-        if m["a"]:
-            subject = _last_words(text, m.start())
+    around: list[str] = []
+    goes_on: list[str] = []
+    cut = False
+    taken = 0  # end of the last "located in X": "our HQ is located in the US only" is one phrase
+    # Capped: a hostile text of nothing but cues is slow; a region missed only shows more.
+    for cue in islice(_RESTRICTION_CUE.finditer(text), 200):
+        if len(around) == 2 * _MAX_RESTRICTIONS:
+            cut = True
+            break
+        if cue["in"]:
+            after = fold(text[cue.end() : cue.end() + _SENTENCE_SPAN])
+            m = _LIST_AFTER.match(after, 0, _LIST_SPAN)
+            if not m:
+                continue
+            taken = cue.end() + m.end()
+            subject = _last_words(text, cue.start())
             if not _CANDIDATE.search(subject) or _ORG.search(subject):
                 continue
-        found += [r for r in regions_in(m["a"] or m["b"]) if r not in found]
-    return found
+            if _denied(text[max(0, cue.start() - 80) : cue.start()]):
+                continue
+            rest, *ended = _SENTENCE_END.split(after[m.end() :], maxsplit=1)
+            cut |= not ended and cue.end() + _SENTENCE_SPAN < len(text)
+            more = _GOES_ON.match(rest)
+        else:
+            start = max(taken, cue.start() - _SENTENCE_SPAN)
+            before = fold(text[start : cue.start()])
+            # Most "only" follow no place: a look at the last words is enough to tell.
+            if not _ENDS_WITH_REGION.search(before[-30:]):
+                continue
+            m = _LIST_BEFORE.search(before, max(0, len(before) - _LIST_SPAN))
+            if not m or _denied(before[: m.start()]):
+                continue
+            *started, rest = _SENTENCE_START.split(before[: m.start()])
+            cut |= not started and start > taken
+            more = _ENDS_WITH_OR.search(rest)
+        found += [r for r in regions_in(m[0]) if r not in found]
+        around += [m[0], rest]
+        goes_on += [rest] if more else []
+    return _Restriction(found, "\n".join(around), "\n".join(goes_on), cut)
 
 
 # ---- seniority and years
@@ -441,7 +691,10 @@ def enrich(v: VacancyDTO) -> Enriched:
         e.work_format, prov["work_format"] = fmt, "parsed"
 
     explicit_regions = regions_in(location)
-    parsed_regions = [r for r in _restricted_regions(title_desc) if r not in explicit_regions]
+    parsed = _restriction(title_desc)
+    parsed_regions = [r for r in parsed.regions if r not in explicit_regions]
+    e.remote_around, e.remote_goes_on = parsed.around, parsed.goes_on
+    e.remote_cut = parsed.cut
     e.remote_regions = explicit_regions + parsed_regions
     if explicit_regions:
         prov["remote_regions"] = "explicit"

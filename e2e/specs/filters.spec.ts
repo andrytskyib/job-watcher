@@ -25,9 +25,20 @@ test.describe('filters @filters', () => {
     await vacancies.filters.open();
     await page.getByRole('checkbox', { name: 'Hybrid OK' }).check();
     await page.getByLabel('My locations').fill('Kyiv');
-    await page.getByLabel('My country').fill('Ukraine');
-    await page.getByLabel('My country').press('Enter');
+    await vacancies.filters.fillText(page.getByLabel('My countries'), 'Ukraine');
     await expect(vacancies.card('Pechersk Systems').root).toBeVisible();
+    await expect(vacancies.card('Stateside Apps').root).toHaveCount(0);
+  });
+
+  test('two countries survive a reload', async ({ page, vacancies }) => {
+    await vacancies.goto();
+    await vacancies.filters.fillText(page.getByLabel('My countries'), 'Romania');
+    await expect(page).toHaveURL(/[?&]country=Romania/);
+    await vacancies.filters.fillText(page.getByLabel('My countries'), 'Ukraine');
+    await expect(page).toHaveURL(/[?&]country=Romania&country=Ukraine/);
+    await vacancies.reload();
+    await vacancies.filters.open();
+    await expect(vacancies.filters.chips('My countries')).toHaveText(['Romania', 'Ukraine']);
     await expect(vacancies.card('Stateside Apps').root).toHaveCount(0);
   });
 

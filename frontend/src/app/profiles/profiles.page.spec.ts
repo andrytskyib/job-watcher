@@ -72,6 +72,9 @@ describe('summary', () => {
     expect(summary(toProfile({ salary_min: 100, currency: 'EUR', period: 'hour' }))).toEqual([
       '≥ 100 EUR / h',
     ]);
+    expect(summary(toProfile({ office_ok: false, country: ['Romania', 'Ukraine'] }))).toEqual([
+      'remote, hybrid in Romania, Ukraine',
+    ]);
   });
 });
 
@@ -242,6 +245,44 @@ describe('ProfilesPage', () => {
     const dup = http.expectOne((r) => r.method === 'POST');
     expect(dup.request.body.name).toBe('P1 copy 3');
     dup.flush(profile(4));
+  });
+
+  it.each([
+    ['Ukraine', ['Ukraine'], true],
+    ['Europe', ['Romania', 'Ukraine'], true],
+    ['Worldwide', ['Romania', 'Ukraine'], false],
+  ])('adds the ready-made profile %s only when asked', async (name, my_countries, onSite) => {
+    const { http, load, reload, button, snack, el } = await render();
+    await load([]);
+    http.expectNone((r) => r.method === 'POST');
+    button(`Add ${name}`).click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/profiles');
+    const { profile: sent, ...rest } = req.request.body;
+    expect(rest).toEqual({ name }); // not active, no notifications
+    expect(sent.notify).toBe(false);
+    expect(sent.work_format).toEqual({
+      remote_ok: true,
+      hybrid_ok: onSite,
+      office_ok: onSite,
+      my_locations: [],
+      my_countries,
+    });
+    const added = profile(1, { name, profile: sent });
+    req.flush(added);
+    await reload([added]);
+    expect(snack).toHaveBeenCalledWith(`Created "${name}"`, 'OK', expect.anything());
+    expect(el.querySelector('.pl h2')!.textContent).toBe(name);
+  });
+
+  it('a ready-made profile takes the first free name; the profile limit is reported', async () => {
+    const { http, load, button, snack } = await render();
+    await load([profile(1, { name: 'Europe' })]);
+    button('Add Europe').click();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body.name).toBe('Europe 2');
+    const detail = 'At most 20 profiles: delete one first';
+    req.flush({ detail }, { status: 409, statusText: 'Conflict' });
+    await vi.waitFor(() => expect(snack).toHaveBeenCalledWith(detail, 'OK', expect.anything()));
   });
 
   it('says so when the profile limit is reached', async () => {

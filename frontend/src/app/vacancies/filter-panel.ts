@@ -26,7 +26,21 @@ let uid = 0;
         (keydown)="key($event)"
         (blur)="blurred($event)"
         (focus)="pending = null"
+        [attr.list]="options().length ? id + '-list' : null"
+        [attr.aria-describedby]="hint() ? id + '-hint' : null"
       />
+      @if (options().length) {
+        <datalist [id]="id + '-list'">
+          @for (o of options(); track o) {
+            @if (!values()?.includes(o)) {
+              <option [value]="o"></option>
+            }
+          }
+        </datalist>
+      }
+      @if (hint()) {
+        <span class="small muted" [id]="id + '-hint'">{{ hint() }}</span>
+      }
     </div>
     @if (values()?.length) {
       <div class="chips">
@@ -58,6 +72,9 @@ export class Keywords {
   readonly label = input.required<string>();
   readonly note = input('');
   readonly placeholder = input('Type, then Enter to add');
+  /** Suggestions only: any other text is accepted too. */
+  readonly options = input<readonly string[]>([]);
+  readonly hint = input('');
   readonly values = input<string[] | undefined>([]);
   readonly changed = output<string[]>();
   protected readonly id = `kw-${++uid}`;
@@ -154,6 +171,12 @@ export class CheckChips {
     this.changed.emit(next.length ? next : undefined);
   }
 }
+
+/** Suggested for "My countries", named as the engine names them (backend/app/filters/enrich.py). */
+const EUROPE =
+  'Albania,Andorra,Armenia,Austria,Azerbaijan,Belarus,Belgium,Bosnia and Herzegovina,Bulgaria,Croatia,Cyprus,Czechia,Denmark,Estonia,Finland,France,Georgia,Germany,Greece,Hungary,Iceland,Ireland,Italy,Kosovo,Latvia,Liechtenstein,Lithuania,Luxembourg,Malta,Moldova,Monaco,Montenegro,Netherlands,North Macedonia,Norway,Poland,Portugal,Romania,Russia,Serbia,Slovakia,Slovenia,Spain,Sweden,Switzerland,Turkey,UK,Ukraine'.split(
+    ',',
+  );
 
 type Flag = 'remote_ok' | 'hybrid_ok' | 'office_ok';
 
@@ -253,6 +276,7 @@ export class FilterPanel {
   protected readonly seniorities = ['intern', 'junior', 'middle', 'senior', 'lead', 'principal'];
   protected readonly employmentTypes = ['full-time', 'part-time', 'contract', 'b2b', 'freelance'];
   protected readonly english = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  protected readonly countries = EUROPE;
   protected readonly currencies = ['USD', 'EUR', 'GBP', 'PLN', 'UAH'];
   protected readonly flags: { key: Flag; label: string }[] = [
     { key: 'remote_ok', label: 'Remote OK' },
@@ -281,7 +305,7 @@ export class FilterPanel {
     return (
       [q.remote_ok, q.hybrid_ok, q.office_ok].some((f) => f !== undefined) ||
       !!q.locations?.length ||
-      !!q.country
+      !!q.country?.length
     );
   });
 
@@ -294,7 +318,7 @@ export class FilterPanel {
     const next = Object.fromEntries(this.flags.map((f) => [f.key, this.flag(f.key)]));
     next[key] = on;
     const q = this.q();
-    const none = !Object.values(next).some(Boolean) && !q.locations?.length && !q.country;
+    const none = !Object.values(next).some(Boolean) && !q.locations?.length && !q.country?.length;
     this.set(none ? { remote_ok: undefined, hybrid_ok: undefined, office_ok: undefined } : next);
   }
 

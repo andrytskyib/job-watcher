@@ -14,15 +14,34 @@ import {
   scan,
   startWith,
 } from 'rxjs';
-import { ApiService, Profile, VacancyQuery, conflictOr } from '../api.service';
+import { ApiService, FilterProfile, Profile, VacancyQuery, conflictOr } from '../api.service';
 import { prompt } from '../shared/prompt-dialog';
-import { fromProfile } from '../vacancies/profile-params';
+import { ProfileParams, fromProfile, toProfile } from '../vacancies/profile-params';
 
 export interface Counts {
   matches: number;
   filtered: number;
   fresh: number;
 }
+
+/** Starting points the user can add; from then on they are ordinary profiles. */
+export const READY_MADE: { name: string; text: string; rules: ProfileParams }[] = [
+  {
+    name: 'Ukraine',
+    text: 'Remote jobs open to people in Ukraine, plus hybrid and office jobs there.',
+    rules: { country: ['Ukraine'] },
+  },
+  {
+    name: 'Europe',
+    text: 'Remote jobs open to people in Romania or Ukraine, plus hybrid and office jobs there.',
+    rules: { country: ['Romania', 'Ukraine'] },
+  },
+  {
+    name: 'Worldwide',
+    text: 'Only remote jobs, from any country, open to people in Romania or Ukraine.',
+    rules: { country: ['Romania', 'Ukraine'], hybrid_ok: false, office_ok: false },
+  },
+];
 
 /** Screen 4: list, activate, duplicate and delete profiles; per-profile Telegram toggle. */
 @Injectable()
@@ -88,13 +107,20 @@ export class ProfilesStore {
     );
   }
 
-  /** "<name> copy", or "<name> copy 2", 3…: the first name no profile has yet (names are unique). */
   duplicate(p: Profile): Promise<void> {
+    return this.createAs(`${p.name} copy`.slice(0, 96), p.profile);
+  }
+
+  addReadyMade(r: (typeof READY_MADE)[number]): Promise<void> {
+    return this.createAs(r.name, toProfile(r.rules));
+  }
+
+  /** "<base>", or "<base> 2", 3…: the first name no profile has yet (names are unique). */
+  private createAs(base: string, profile: FilterProfile): Promise<void> {
     const taken = new Set((this.profiles.value() ?? []).map((x) => x.name));
-    const base = `${p.name} copy`.slice(0, 96);
     let name = base;
     for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
-    return this.run(this.api.createProfile({ name, profile: p.profile }), `Created "${name}"`);
+    return this.run(this.api.createProfile({ name, profile }), `Created "${name}"`);
   }
 
   async remove(p: Profile): Promise<void> {

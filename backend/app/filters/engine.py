@@ -11,16 +11,21 @@ give MATCH when nothing is found. Text cues are narrow on purpose: a false posit
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Set
 from datetime import UTC, datetime
+from functools import lru_cache
+from itertools import islice
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.filters.enrich import (
+    ALL_REGIONS,
     CEFR,
+    REGION_PARENTS,
     SENIORITY_ORDER,
     Enriched,
     clean_text,
     enrich,
+    fold,
     has_token,
     mentions,
     negated,
@@ -180,7 +185,8 @@ def _exclude_keywords(p: FilterProfile, v: _V) -> FilterResult | None:
 
 # ---- work format
 
-_CITY_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (  # (country, aliases)
+_CITY_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (  # (country, one city's names)
+    # Matched in the location field only. Left out: Nice, Bar, Split, Reading, Cork, Bath, Mobile.
     ("Ukraine", ("kyiv", "kiev", "київ", "києв*", "киев*")),
     ("Ukraine", ("lviv", "lvov", "львів", "львов*")),
     ("Ukraine", ("kharkiv", "kharkov", "харків", "харков*", "харьков*")),
@@ -194,7 +200,170 @@ _CITY_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (  # (country, aliases)
     ("Ukraine", ("chernivtsi", "чернівц*", "черновц*")),
     ("Poland", ("warsaw", "warszawa", "варшав*")),
     ("Poland", ("krakow", "kraków", "краків", "кракові", "краков*")),
+    ("Ukraine", ("cherkasy", "черкаси", "черкассы")),
+    ("Ukraine", ("chernihiv", "chernigov", "чернігів", "чернигов")),
+    ("Ukraine", ("khmelnytskyi", "khmelnitsky", "хмельницький", "хмельницкий")),
+    ("Ukraine", ("zhytomyr", "zhitomir", "житомир")),
+    ("Ukraine", ("rivne", "rovno", "рівне", "ровно")),
+    ("Ukraine", ("lutsk", "луцьк", "луцк")),
+    ("Ukraine", ("poltava", "полтава")),
+    ("Ukraine", ("sumy", "суми", "сумы")),
+    ("Ukraine", ("kropyvnytskyi", "кропивницький", "кропивницкий")),
+    ("Ukraine", ("mykolaiv", "nikolaev", "миколаїв", "николаев")),
+    ("Ukraine", ("kherson", "херсон")),
+    ("Ukraine", ("kryvyi rih", "krivoy rog", "кривий ріг", "кривой рог")),
+    ("Ukraine", ("kremenchuk", "кременчук", "кременчуг")),
+    ("Ukraine", ("bila tserkva", "біла церква", "белая церковь")),
+    ("Ukraine", ("mariupol", "маріуполь", "мариуполь")),
+    ("Ukraine", ("donetsk", "донецьк", "донецк")),
+    ("Ukraine", ("luhansk", "lugansk", "луганськ", "луганск")),
+    ("Ukraine", ("simferopol", "сімферополь", "симферополь")),
+    ("Ukraine", ("irpin", "ірпінь", "ирпень")),
+    ("Ukraine", ("bucha", "буча")),
+    ("Ukraine", ("brovary", "бровари", "бровары")),
+    ("Ukraine", ("mukachevo", "мукачево")),
+    ("Romania", ("bucharest", "bucuresti", "бухарест*")),
+    ("Romania", ("cluj-napoca", "cluj napoca", "cluj", "клуж*")),
+    ("Romania", ("iasi", "ясси", "яси")),
+    ("Romania", ("timisoara", "тімішоар*", "тимишоар*")),
+    ("Romania", ("brasov", "брашов*")),
+    ("Romania", ("constanta", "констанца")),
+    ("Romania", ("sibiu", "сібіу", "сибиу")),
+    ("Romania", ("craiova", "крайова")),
+    ("Romania", ("oradea", "орадя")),
+    ("Romania", ("galati", "галац")),
+    ("Romania", ("ploiesti", "плоєшті")),
+    ("Romania", ("arad",)),
+    ("Romania", ("pitesti",)),
+    ("Romania", ("bacau",)),
+    ("Romania", ("targu mures", "targu-mures", "tirgu mures")),
+    ("Romania", ("baia mare",)),
+    ("Romania", ("satu mare",)),
+    ("Romania", ("suceava", "сучава")),
+    ("Romania", ("botosani",)),
+    ("Romania", ("braila",)),
+    ("Romania", ("buzau",)),
+    ("Romania", ("bistrita",)),
+    ("Romania", ("alba iulia",)),
+    ("Romania", ("ramnicu valcea",)),
+    ("Romania", ("piatra neamt", "piatra-neamt")),
+    ("Romania", ("targoviste",)),
+    ("Romania", ("focsani",)),
+    ("Romania", ("resita",)),
+    ("Romania", ("tulcea",)),
+    ("Romania", ("deva",)),
+    ("Romania", ("hunedoara",)),
+    ("Romania", ("zalau",)),
+    ("Romania", ("otopeni",)),
+    ("Romania", ("voluntari",)),
+    ("Romania", ("ilfov",)),
+    ("Poland", ("wroclaw", "вроцлав*")),
+    ("Poland", ("gdansk", "гданськ*")),
+    ("Poland", ("poznan", "познань")),
+    ("Poland", ("lodz", "лодзь")),
+    ("Poland", ("katowice", "катовіце")),
+    ("Germany", ("berlin", "берлін*", "берлин*")),
+    ("Germany", ("munich", "munchen", "мюнхен*")),
+    ("Germany", ("hamburg", "гамбург*")),
+    ("Germany", ("frankfurt", "франкфурт*")),
+    ("Germany", ("cologne", "koln", "кельн")),
+    ("Germany", ("dusseldorf", "дюссельдорф*")),
+    ("Germany", ("stuttgart", "штутгарт*")),
+    ("Germany", ("leipzig", "лейпциг*")),
+    ("UK", ("london", "лондон*")),
+    ("UK", ("manchester", "манчестер*")),
+    ("UK", ("edinburgh", "единбург*")),
+    ("Netherlands", ("amsterdam", "амстердам*")),
+    ("Netherlands", ("rotterdam", "роттердам*")),
+    ("Netherlands", ("eindhoven",)),
+    ("Czechia", ("prague", "praha", "прага", "празі")),
+    ("Czechia", ("brno", "брно")),
+    ("Austria", ("vienna", "wien", "відень", "вена")),
+    ("Switzerland", ("zurich", "цюрих*")),
+    ("Switzerland", ("geneva", "geneve", "женева")),
+    ("France", ("paris", "париж*")),
+    ("France", ("lyon", "ліон")),
+    ("Spain", ("madrid", "мадрид*")),
+    ("Spain", ("barcelona", "барселон*")),
+    ("Spain", ("valencia", "валенсія")),
+    ("Spain", ("malaga", "малага")),
+    ("Portugal", ("lisbon", "lisboa", "лісабон*", "лиссабон*")),
+    ("Portugal", ("porto", "порту")),
+    ("Italy", ("milan", "milano", "мілан*", "милан*")),
+    ("Italy", ("rome", "roma", "рим")),
+    ("Belgium", ("brussels", "bruxelles", "брюссель")),
+    ("Ireland", ("dublin", "дублін*")),
+    ("Denmark", ("copenhagen", "kobenhavn", "копенгаген*")),
+    ("Sweden", ("stockholm", "стокгольм*")),
+    ("Sweden", ("gothenburg", "goteborg")),
+    ("Norway", ("oslo", "осло")),
+    ("Finland", ("helsinki", "гельсінкі", "хельсинки")),
+    ("Estonia", ("tallinn", "таллінн*", "таллин*")),
+    ("Latvia", ("riga", "рига")),
+    ("Lithuania", ("vilnius", "вільнюс*", "вильнюс*")),
+    ("Lithuania", ("kaunas", "каунас")),
+    ("Slovakia", ("bratislava", "братислав*")),
+    ("Hungary", ("budapest", "будапешт*")),
+    ("Bulgaria", ("sofia", "софія", "софия")),
+    ("Bulgaria", ("varna", "варна")),
+    ("Bulgaria", ("plovdiv",)),
+    ("Serbia", ("belgrade", "beograd", "белград*", "бєлград*")),
+    ("Serbia", ("novi sad",)),
+    ("Croatia", ("zagreb", "загреб*")),
+    ("Slovenia", ("ljubljana", "любляна")),
+    ("Greece", ("athens", "афіни", "афины")),
+    ("Greece", ("thessaloniki",)),
+    ("Cyprus", ("limassol", "лімассол*", "лимассол*")),
+    ("Cyprus", ("nicosia", "нікосія")),
+    ("Moldova", ("chisinau", "kishinev", "кишинів", "кишинев")),
+    ("Turkey", ("istanbul", "стамбул*")),
+    ("Turkey", ("ankara", "анкара")),
+    ("Georgia", ("tbilisi", "тбілісі", "тбилиси")),
+    ("Armenia", ("yerevan", "єреван", "ереван")),
+    ("Israel", ("tel aviv", "tel-aviv", "тель-авів", "тель-авив")),
+    ("UAE", ("dubai", "дубай", "дубаї")),
+    ("UAE", ("abu dhabi",)),
+    ("US", ("new york", "nyc", "нью-йорк*")),
+    ("US", ("san francisco", "bay area", "сан-франциско")),
+    ("US", ("los angeles",)),
+    ("US", ("seattle",)),
+    ("US", ("boston",)),
+    ("US", ("chicago",)),
+    ("US", ("austin",)),
+    ("US", ("denver",)),
+    ("US", ("atlanta",)),
+    ("US", ("miami",)),
+    ("Canada", ("toronto", "торонто")),
+    ("Canada", ("vancouver",)),
+    ("Canada", ("montreal",)),
+    ("India", ("bangalore", "bengaluru")),
+    ("India", ("mumbai",)),
+    ("India", ("hyderabad",)),
+    ("India", ("pune",)),
+    ("India", ("new delhi", "delhi")),
+    ("Australia", ("sydney",)),
+    ("Australia", ("melbourne",)),
+    ("Japan", ("tokyo", "токіо")),
+    ("Brazil", ("sao paulo",)),
+    ("Argentina", ("buenos aires",)),
 )
+# What `_country_only` knew before #30, patterns included. Newer names only make it say UNKNOWN
+# more often, never MISMATCH: a profile without countries hides nothing it used to show.
+_FIRST_CITIES = _CITY_ALIASES[:13]
+_FIRST_REGIONS = {
+    name: word_re(body)
+    for name, body in {
+        "Worldwide": r"worldwide|anywhere|globally",
+        "Europe": r"europe|eu|european union|європ\w*",
+        "Ukraine": r"ukraine|україн\w*",
+        "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states",
+        "UK": r"uk|united kingdom|great britain",
+        "Canada": r"canada",
+        "Poland": r"poland|польщ\w*",
+        "Germany": r"germany|німеччин\w*",
+        "LATAM": r"latam|latin america",
+    }.items()
+}
 # Oblast forms ("Київська область"): the region of my city, the city itself not stated.
 _OBLASTS: dict[str, tuple[str, ...]] = {
     "kyiv": ("київськ*", "киевск*"),
@@ -207,36 +376,175 @@ _OBLASTS: dict[str, tuple[str, ...]] = {
     "ternopil": ("тернопільськ*", "тернопольск*"),
     "uzhhorod": ("закарпатськ*", "закарпатск*"),
     "chernivtsi": ("чернівецьк*", "черновицк*"),
+    "cherkasy": ("черкаськ*", "черкасск*"),
+    "chernihiv": ("чернігівськ*", "черниговск*"),
+    "khmelnytskyi": ("хмельницька", "хмельницкая"),
+    "zhytomyr": ("житомирськ*", "житомирск*"),
+    "rivne": ("рівненськ*", "ровенск*"),
+    "lutsk": ("волинськ*", "волынск*"),
+    "poltava": ("полтавськ*", "полтавск*"),
+    "sumy": ("сумськ*", "сумск*"),
+    "kropyvnytskyi": ("кіровоградськ*", "кировоградск*"),
+    "mykolaiv": ("миколаївськ*", "николаевск*"),
+    "kherson": ("херсонськ*", "херсонск*"),
 }
-# Europe contains these (for "remote, Europe" restrictions).
-_REGION_PARENTS = {"Europe": {"Ukraine", "Poland", "Germany", "UK"}}
 
 
-def _with_parents(regions: set[str]) -> set[str]:
-    """The regions plus the ones containing them (Ukraine → also Europe)."""
-    return regions | {parent for parent, kids in _REGION_PARENTS.items() if regions & kids}
+def _with_parents(regions: Set[str]) -> set[str]:
+    """The regions plus the ones containing them (Ukraine → also Europe, EMEA…)."""
+    return set(regions) | {parent for parent, kids in REGION_PARENTS.items() if regions & kids}
 
 
 def _city_group(mine: str) -> tuple[str | None, tuple[str, ...]]:
-    key = mine.strip().casefold()
+    key = fold(mine.strip()).casefold()
     return next(((c, g) for c, g in _CITY_ALIASES if key in g or f"{key}*" in g), (None, (mine,)))
 
 
 def _names_city(location: str, aliases: tuple[str, ...]) -> bool:
-    return any(has_token(location, alias) for alias in aliases)
+    location = fold(location)
+    return any(has_token(location, fold(alias)) for alias in aliases)
 
 
 def _country_only(location: str, my_locations: list[str]) -> bool:
     """Location is only my cities' oblast, country or its region ("Київська область",
     "Ukraine", "Europe"): the city isn't stated."""
-    if any(_names_city(location, g) for _, g in _CITY_ALIASES):
+    if any(_names_city(location, g) for _, g in _FIRST_CITIES):
         return False
     groups = [_city_group(x) for x in my_locations]
     if any(_names_city(location, _OBLASTS.get(g[0], ())) for _, g in groups):
         return True
     mine = _with_parents({c for c, _ in groups if c})
-    stated = set(regions_in(location))
-    return bool(stated) and stated <= mine
+    if any(name not in mine and rx.search(location) for name, rx in _FIRST_REGIONS.items()):
+        return False
+    return not mine.isdisjoint(regions_in(location))
+
+
+def _cities_named(location: str) -> frozenset[str]:
+    """Countries of the cities (and Ukrainian oblasts) that the location names."""
+    found = {c for c, g in _CITY_ALIASES if _names_city(location, g)}
+    if any(_names_city(location, g) for g in _OBLASTS.values()):
+        found.add("Ukraine")
+    return frozenset(found)
+
+
+_cached_cities = lru_cache(maxsize=4096)(_cities_named)  # few distinct locations, ~150 cities
+
+
+def _city_countries(text: str) -> frozenset[str]:
+    """`_cities_named`, cached for locations; text from a description would fill the cache."""
+    return _cached_cities(text) if len(text) <= 300 else _cities_named(text)
+
+
+# "Dublin, CA", "Athens, GA": a US town that shares its name with a city we know.
+_US_STATE = re.compile(
+    r"(?<=, )(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI"
+    r"|S[CD]|T[NX]|UT|V[AT]|W[AIVY])(?!\w)"
+)
+
+
+def _places(text: str) -> set[str]:
+    """Every region and country the text names, by its cities too. A name that a US place shares
+    counts for both countries."""
+    regions, cities = set(regions_in(text)), _city_countries(text)
+    if _US_STATE.search(text) or ("Georgia" in regions and "Georgia" not in cities):
+        regions.add("US")
+    return regions | cities
+
+
+@lru_cache(maxsize=1024)
+def _selected(country: str) -> tuple[frozenset[str], frozenset[str]]:
+    """(the country, the same plus every region containing it). A region ("Europe") selects its
+    countries. Both are empty for a name we can't place."""
+    named = set(regions_in(country))
+    if "Worldwide" in named:
+        return ALL_REGIONS, ALL_REGIONS
+    home = named.union(*(REGION_PARENTS.get(r, set()) for r in named))
+    return frozenset(home), frozenset(_with_parents(home))
+
+
+_PLACE_SEP = re.compile(
+    r"[,;/|()\[\]·•\n:+&]| [-–—] | (?:or|and|або|та|і|чи|и|или) ", re.IGNORECASE
+)
+_NOT_A_PLACE = word_re(
+    r"remote(?:ly)?|віддален\w*|дистанційн\w*|удал[её]нн\w*|hybrid|гібрид\w*|office|офіс\w*|on-?site"
+    r"|fully|full|only|any|flexible|work|job|from|home|робота|location|the|in|or|and|за кордоном"
+)
+
+
+def _unplaced(location: str, letters: int) -> Iterator[str]:
+    """The parts of the location that name no place we know: "Narnia" in "Berlin, Narnia".
+    Parts with a shorter word than `letters` are codes ("San Francisco, CA"), not names."""
+    for part in _PLACE_SEP.split(location):
+        rest = _NOT_A_PLACE.sub(" ", part).strip(" -–—.")
+        if re.search(rf"[^\W\d_]{{{letters}}}", rest) and not (
+            regions_in(part) or _city_countries(part)
+        ):
+            yield rest
+
+
+_ALTERNATIVES = re.compile(r"[;/|•\n+&]| (?:or|and|або|та|і|чи|и|или) ", re.IGNORECASE)
+
+
+_LOCATION_CAP = 300  # VacancyDTO cuts a longer location: the rest may name my country
+
+
+def _maybe_elsewhere(location: str) -> bool:
+    """A part we can't place may be in my country. Only a plain "Utrecht, Netherlands" says where
+    the unknown town is; in "Kraków, Poland / Drohobych" the country belongs to the known city."""
+    if len(location) >= _LOCATION_CAP:
+        return True
+    rest = list(islice(_unplaced(location, 4), 2))
+    if len(rest) != 1 or len(regions_in(location)) != 1:
+        return bool(rest)
+    if _city_countries(location) or _ALTERNATIVES.search(location):
+        return True
+    named = [p for p in _PLACE_SEP.split(location) if _NOT_A_PLACE.sub("", p).strip(" -–—.")]
+    return not regions_in(named[-1])  # "Poland, Drohobych": two places
+
+
+def _remote_place(countries: list[str], v: _V) -> FilterResult:
+    """Remote: a stated restriction has to include one of my countries."""
+    f, regions = FilterName.work_format, v.e.remote_regions
+    where = _clip(", ".join(regions))
+    if "Worldwide" in regions:
+        return _r(f, MATCH, "remote, no location restriction")
+    if not regions:
+        if countries and (rest := next(_unplaced(v.location, 2), None)):
+            return _r(f, UNKNOWN, f"remote, can't place {_clip(rest)}")
+        return _r(f, MATCH, "remote, no location restriction")
+    if not countries:
+        return _r(f, MATCH, f"remote ({where}); my country not set")
+    explicit = v.e.provenance["remote_regions"] == "explicit"
+    stated = set(regions) | (_places(v.e.remote_around) - {"Worldwide"})
+    if explicit:  # "Київ, Варшава (Польща)"
+        stated |= _places(v.location)
+    if fit := next((c for c in countries if stated & _selected(c)[1]), None):
+        if _selected(fit)[1].isdisjoint(regions):  # a city, or named elsewhere in the sentence
+            return _r(f, MATCH, f"remote, open to {_clip(fit)}")
+        return _r(f, MATCH, f"remote, {where} includes {_clip(fit)}")
+    if lost := next((c for c in countries if not _selected(c)[0]), None):
+        return _r(f, UNKNOWN, f"remote limited to {where}; can't place {_clip(lost)}")
+    unread = v.e.remote_cut or next(_unplaced(v.e.remote_goes_on, 2), None)
+    if unread or (explicit and _maybe_elsewhere(v.dto.location or "")):
+        return _r(f, UNKNOWN, f"remote limited to {where} or a place not recognised")
+    return _r(f, MISMATCH, f"remote limited to {where}, not {_clip(' or '.join(countries))}")
+
+
+def _on_site_place(fmt: str, countries: list[str], v: _V) -> FilterResult:
+    """Hybrid / office without cities: the place has to be in one of my countries."""
+    f, where = FilterName.work_format, _clip(v.location)
+    if not v.location:
+        return _r(f, UNKNOWN, f"{fmt}, location not stated")
+    stated = _places(v.location)
+    if any(stated & _selected(c)[0] for c in countries):
+        return _r(f, MATCH, f"{fmt} in {where}")
+    if lost := next((c for c in countries if not _selected(c)[0]), None):
+        return _r(f, UNKNOWN, f"{fmt} in {where}; can't place {_clip(lost)}")
+    if "Worldwide" in stated or any(stated & _selected(c)[1] for c in countries):
+        return _r(f, UNKNOWN, f"{fmt} in {where}, country not stated")
+    if not stated or _maybe_elsewhere(v.dto.location or ""):
+        return _r(f, UNKNOWN, f"{fmt} in {where}, place not recognised")
+    return _r(f, MISMATCH, f"{fmt} in {where}, not in {_clip(' or '.join(countries))}")
 
 
 def _work_format(p: FilterProfile, v: _V) -> FilterResult | None:
@@ -249,21 +557,11 @@ def _work_format(p: FilterProfile, v: _V) -> FilterResult | None:
     if fmt == "remote":
         if not prefs.remote_ok:
             return _r(f, MISMATCH, "remote, but remote is not accepted")
-        regions = v.e.remote_regions
-        where = _clip(", ".join(regions))
-        if not regions or "Worldwide" in regions:
-            return _r(f, MATCH, "remote, no location restriction")
-        if not prefs.my_country:
-            return _r(f, MATCH, f"remote ({where}); my country not set")
-        mine = _with_parents(set(regions_in(prefs.my_country)))
-        if not mine:
-            mc = _clip(prefs.my_country)
-            return _r(f, UNKNOWN, f"remote limited to {where}; can't place {mc}")
-        if mine & set(regions):
-            return _r(f, MATCH, f"remote, {where} includes {prefs.my_country}")
-        return _r(f, MISMATCH, f"remote limited to {where}, not {prefs.my_country}")
+        return _remote_place(prefs.my_countries, v)
     if not (prefs.hybrid_ok if fmt == "hybrid" else prefs.office_ok):
         return _r(f, MISMATCH, f"{fmt}, but {fmt} is not accepted")
+    if not prefs.my_locations and prefs.my_countries:
+        return _on_site_place(fmt, prefs.my_countries, v)
     if not prefs.my_locations:
         return _r(f, MATCH, f"{fmt}, any city is fine")
     if not v.location:

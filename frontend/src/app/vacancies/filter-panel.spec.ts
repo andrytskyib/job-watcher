@@ -74,7 +74,7 @@ describe('FilterPanel', () => {
     );
     const chips = [...keywords('Must have').querySelectorAll('.kw')].map((c) => c.textContent);
     expect(chips).toEqual(['rxjs', 'signals']);
-    expect(input('My country').value).toBe('Ukraine');
+    expect(keywords('My countries').querySelector('.kw')!.textContent).toBe('Ukraine');
     expect(input('Currency').value).toBe('EUR');
     expect(input('My English level').value).toBe('B2');
     expect(input('Profile min salary (EUR)').value).toBe('3000');
@@ -181,6 +181,45 @@ describe('FilterPanel', () => {
     await vi.waitFor(() => expect(router.url).toBe('/'));
   });
 
+  it('takes several countries: suggested or any other text', async () => {
+    const { el, router, input, keywords, settle } = await render('/?country=Ukraine');
+    const field = input('My countries');
+    const list = el.querySelector('#' + field.getAttribute('list'))!;
+    const suggested = () => [...list.querySelectorAll('option')].map((o) => o.value);
+    expect(suggested()).toContain('Romania');
+    expect(suggested()).not.toContain('Ukraine'); // already chosen
+    const hint = el.querySelector('#' + field.getAttribute('aria-describedby'))!;
+    expect(hint.textContent).toContain('A job has to fit one of these');
+
+    for (const [name, url] of [
+      ['Romania', '/?country=Ukraine&country=Romania'],
+      ['Narnia', '/?country=Ukraine&country=Romania&country=Narnia'],
+    ]) {
+      field.value = name;
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await vi.waitFor(() => expect(router.url).toBe(url));
+      await settle();
+    }
+    expect(suggested()).not.toContain('Romania');
+    keywords('My countries')
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove Ukraine"]')!
+      .click();
+    await vi.waitFor(() => expect(router.url).toBe('/?country=Romania&country=Narnia'));
+    // Fields without suggestions or a hint get neither attribute.
+    expect(input('Must have').hasAttribute('list')).toBe(false);
+    expect(input('Must have').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('all formats off keeps the filter while a country is set', async () => {
+    const { router, checkbox } = await render(
+      '/?remote_ok=1&hybrid_ok=0&office_ok=0&country=Ukraine',
+    );
+    checkbox('Remote OK').click();
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/?country=Ukraine&remote_ok=0&hybrid_ok=0&office_ok=0'),
+    );
+  });
+
   it('clamps numbers and trims text', async () => {
     const { router, input } = await render();
     const hours = input('Work from');
@@ -188,9 +227,9 @@ describe('FilterPanel', () => {
     hours.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(router.url).toBe('/?work_from=24'));
 
-    const country = input('My country');
-    country.value = '  ';
-    country.dispatchEvent(new Event('change'));
+    const tz = input('Time zone');
+    tz.value = '  ';
+    tz.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(router.url).toBe('/?work_from=24'));
 
     const min = input('Profile min salary (USD)');

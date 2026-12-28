@@ -33,6 +33,13 @@ older one makes it a new job (`REPOST_WINDOW` in `backend/app/pipeline.py`).
 Decision 10 (user, 2026-12-28, #29): miltech and military vacancies are hidden by default, on
 positive evidence only; `miltech_mode: show` turns them on [mil-*].
 
+Decision 11 (user, 2026-12-28, #30): `my_country` becomes the list `my_countries`; a vacancy has to
+fit one of them. Remote: a stated restriction must include one; one we can't place is `UNKNOWN`.
+Hybrid/office without `my_locations`: in a selected country → `MATCH`, in another known place →
+`MISMATCH`, otherwise `UNKNOWN`. This narrows decision 7 only when a country is selected [wfc-*].
+Saved profiles are not rewritten: an old `my_country` is read as a list of one, so such a profile
+now also hides offices abroad.
+
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against

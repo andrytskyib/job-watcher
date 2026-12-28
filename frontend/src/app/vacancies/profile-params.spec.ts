@@ -134,7 +134,7 @@ describe('toProfile / fromProfile', () => {
       hybrid_ok: false,
       office_ok: false,
       locations: ['Kyiv'],
-      country: 'Ukraine',
+      country: ['Romania', 'Ukraine'],
       seniority: ['senior' as const],
       employment_type: ['b2b' as const],
       salary_min: 3000,
@@ -183,9 +183,34 @@ describe('toProfile / fromProfile', () => {
     expect(sameProfile({ miltech: 'show' }, toProfile({}))).toBe(false);
   });
 
+  it('reads one country (an old link) or several, in the URL and in a saved profile', () => {
+    expect(parseQuery(map({ country: 'Ukraine' }))).toEqual({ country: ['Ukraine'] });
+    const q = parseQuery(map({ country: ['Romania', 'Ukraine'] }));
+    expect(q).toEqual({ country: ['Romania', 'Ukraine'] });
+    expect(toParams(q)).toEqual({ country: ['Romania', 'Ukraine'] });
+    expect(toProfile(q).work_format!.my_countries).toEqual(['Romania', 'Ukraine']);
+    expect(toProfile({ country: [] }).work_format).toBeNull();
+
+    // Saved with the old single country: the API returns a list of one. Loading it into the URL
+    // and reading it back must not look like an unsaved change.
+    const saved = toProfile({});
+    saved.work_format = {
+      remote_ok: true,
+      hybrid_ok: true,
+      office_ok: true,
+      my_locations: [],
+      my_countries: ['Ukraine'],
+    };
+    const url = toParams(fromProfile(saved)) as Record<string, string | string[]>;
+    expect(sameProfile(parseQuery(map(url)), saved)).toBe(true);
+    expect(sameProfile({ country: ['Ukraine'] }, saved)).toBe(true);
+    expect(sameProfile({ country: ['Romania', 'Ukraine'] }, saved)).toBe(false);
+  });
+
   it('counts configured filters', () => {
     expect(activeCount({})).toBe(0);
     expect(activeCount({ must: ['a', 'b'], remote_ok: true, agency: 'show', profile: 1 })).toBe(2);
+    expect(activeCount({ country: ['Romania', 'Ukraine'] })).toBe(1);
     expect(activeCount({ miltech: 'hide' })).toBe(0); // the default
     expect(activeCount({ miltech: 'show' })).toBe(1);
     expect(activeCount({ agency: 'penalize', relocation: 'hide', days: 1 })).toBe(3);

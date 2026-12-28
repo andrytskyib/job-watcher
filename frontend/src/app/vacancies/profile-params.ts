@@ -11,6 +11,7 @@ const LISTS = [
   'nice',
   'exclude_kw',
   'locations',
+  'country',
   'seniority',
   'employment_type',
   'blacklist',
@@ -45,7 +46,6 @@ const RANGES: Record<(typeof NUMS)[number], [number, number]> = {
 const BOOLS = ['remote_ok', 'hybrid_ok', 'office_ok', 'show_duplicates'] as const;
 const STRS = [
   'must_mode',
-  'country',
   'currency',
   'period',
   'english',
@@ -164,7 +164,7 @@ export function profileParams(q: VacancyQuery): ProfileParams {
 /** Mirror of the backend's ProfileQuery.to_profile (backend/app/schemas.py). */
 export function toProfile(q: ProfileParams): FilterProfile {
   const flags = [q.remote_ok, q.hybrid_ok, q.office_ok];
-  const wf = flags.some((f) => f !== undefined) || q.locations?.length || q.country;
+  const wf = flags.some((f) => f !== undefined) || q.locations?.length || q.country?.length;
   return {
     name: 'default',
     notify: false,
@@ -178,7 +178,7 @@ export function toProfile(q: ProfileParams): FilterProfile {
           hybrid_ok: q.hybrid_ok !== false,
           office_ok: q.office_ok !== false,
           my_locations: q.locations ?? [],
-          my_country: q.country ?? null,
+          my_countries: q.country ?? [],
         }
       : null,
     seniority: q.seniority ?? [],
@@ -226,7 +226,7 @@ export function fromProfile(p: FilterProfile): ProfileParams {
     hybrid_ok: wf?.hybrid_ok,
     office_ok: wf?.office_ok,
     locations: wf?.my_locations,
-    country: wf?.my_country ?? undefined,
+    country: wf?.my_countries,
     seniority: p.seniority,
     employment_type: p.employment_types,
     salary_min: s?.min,
