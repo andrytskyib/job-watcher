@@ -105,9 +105,11 @@ def test_each_profile_param_hides_only_a_mismatch(client, add, name, params, kee
         assert UNKNOWN_FILTER[name] in item["unverified"], item
 
 
-def test_no_params_hides_nothing(client, add):
+def test_no_params_hides_only_miltech(client, add):
     a, b = add("A", "A"), add("B", "B", work_format="office")
-    assert tabs(client) == ([a.id, b.id], [])
+    army = add("C", "Азов, 1 корпус НГУ")
+    assert tabs(client) == ([a.id, b.id], [army.id])
+    assert tabs(client, miltech="show") == ([a.id, b.id, army.id], [])
 
 
 def test_soft_params_only_change_the_score(client, add):
@@ -361,7 +363,7 @@ def test_detail_visible_for_the_active_profile(client, add, saved):
     body = detail(client, v.id)
     d = body["decision"]
     assert d["visible"] and d["profile"] == "main" and d["evaluated_at"]
-    [r] = d["results"]
+    [r] = [x for x in d["results"] if x["filter"] != "miltech"]
     assert (r["filter"], r["verdict"], r["hard"]) == ("seniority", "MATCH", True) and r["reason"]
     assert body["score"] == d["score"] and body["notes"] == "call Monday"
     assert body["duplicates"] == [{"id": dupe.id, "source": "djinni", "url": "https://x"}]
@@ -373,7 +375,7 @@ def test_detail_hidden_by_url_params_named_after_the_base_profile(client, add, s
     body = detail(client, v.id, seniority="senior", profile=pid)
     d = body["decision"]
     assert not d["visible"] and d["profile"] == "main" and body["score"] is None
-    [r] = d["results"]
+    [r] = [x for x in d["results"] if x["filter"] != "miltech"]
     assert (r["filter"], r["verdict"], r["hard"]) == ("seniority", "MISMATCH", True)
     assert body["mismatch_reasons"] == [r["reason"]]
     assert detail(client, v.id, seniority="senior")["decision"]["profile"] is None
@@ -390,9 +392,14 @@ def test_detail_profile_id_alone_is_an_empty_working_copy_like_the_list(client, 
     assert not d["visible"] and d["profile"] is None
 
 
-def test_detail_without_profiles_hides_nothing(client, add):
-    d = detail(client, add().id)["decision"]
-    assert d["visible"] and d["results"] == [] and d["profile"] is None
+def test_detail_without_profiles_hides_only_miltech(client, add):
+    body = detail(client, add().id)
+    d = body["decision"]
+    assert d["visible"] and d["profile"] is None
+    assert [r["filter"] for r in d["results"]] == ["miltech"] and body["match_reasons"] == []
+    army = add("Dev", "Азов, 1 корпус НГУ")
+    assert not detail(client, army.id)["decision"]["visible"]
+    assert detail(client, army.id, miltech="show")["decision"]["visible"]
 
 
 def test_detail_unknown_id_is_404(client, add):

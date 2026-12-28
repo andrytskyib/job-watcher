@@ -104,6 +104,7 @@ Profile params (four reuse today's names and change meaning, see *Retired and ch
 | `whitelist` | `company_whitelist` | text list |
 | `domains` | `excluded_domains` | text list |
 | `agency` | `agency_mode` | `show` \| `penalize` \| `hide` |
+| `miltech` | `miltech_mode` | `show` \| `hide`; absent → `hide` (one checkbox, "Show miltech and military vacancies") |
 | `relocation` | `accept_relocation` | `hide` → `False`; absent → not set (the panel shows one checkbox, "Hide vacancies that require relocation") |
 | `days` | `max_age_days` | int |
 

@@ -150,6 +150,7 @@ describe('toProfile / fromProfile', () => {
       whitelist: ['Good'],
       domains: ['crypto'],
       agency: 'hide' as const,
+      miltech: 'show' as const,
       relocation: 'hide' as const,
       days: 7,
     };
@@ -178,11 +179,15 @@ describe('toProfile / fromProfile', () => {
       true,
     );
     expect(sameProfile({ must: ['a'] }, base)).toBe(false);
+    expect(sameProfile({ miltech: 'hide' }, toProfile({}))).toBe(true);
+    expect(sameProfile({ miltech: 'show' }, toProfile({}))).toBe(false);
   });
 
   it('counts configured filters', () => {
     expect(activeCount({})).toBe(0);
     expect(activeCount({ must: ['a', 'b'], remote_ok: true, agency: 'show', profile: 1 })).toBe(2);
+    expect(activeCount({ miltech: 'hide' })).toBe(0); // the default
+    expect(activeCount({ miltech: 'show' })).toBe(1);
     expect(activeCount({ agency: 'penalize', relocation: 'hide', days: 1 })).toBe(3);
   });
 });

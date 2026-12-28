@@ -32,6 +32,7 @@ class FilterName(StrEnum):
     timezone = "timezone"
     agency = "agency"
     domain = "domain"
+    miltech = "miltech"
 
 
 Category = Literal["javascript", "typescript", "frontend", "backend", "fullstack"]
@@ -71,7 +72,8 @@ class TimezonePrefs(BaseModel):
 
 
 class FilterProfile(BaseModel):
-    """Everything the user filters on. Empty/None = filter not configured (SKIPPED).
+    """Everything the user filters on. Empty/None = filter not configured (SKIPPED);
+    only miltech is on by default.
     Shaped so a future CV parser can fill it."""
 
     name: str = "default"
@@ -94,6 +96,7 @@ class FilterProfile(BaseModel):
     timezone: TimezonePrefs | None = None  # hard
     agency_mode: Literal["show", "penalize", "hide"] = "show"  # hide = hard
     excluded_domains: list[str] = []  # hard, e.g. gambling, crypto, defense, adult
+    miltech_mode: Literal["show", "hide"] = "hide"  # hard; the only filter on by default
 
 
 class FilterResult(BaseModel):

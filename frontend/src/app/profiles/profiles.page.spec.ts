@@ -47,6 +47,7 @@ describe('summary', () => {
           domains: ['crypto'],
           days: 14,
           agency: 'hide',
+          miltech: 'show',
           relocation: 'hide',
         }),
       ),
@@ -65,6 +66,7 @@ describe('summary', () => {
       'no crypto',
       'max age 14 days',
       'agencies: hide',
+      'miltech shown',
       'no relocation',
     ]);
     expect(summary(toProfile({ salary_min: 100, currency: 'EUR', period: 'hour' }))).toEqual([

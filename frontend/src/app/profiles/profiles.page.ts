@@ -37,6 +37,7 @@ export function summary(p: FilterProfile): string[] {
   if (f.domains?.length) out.push(`no ${list(f.domains)}`);
   if (f.days !== undefined) out.push(`max age ${f.days} days`);
   if (f.agency && f.agency !== 'show') out.push(`agencies: ${f.agency}`);
+  if (f.miltech === 'show') out.push('miltech shown');
   if (f.relocation === 'hide') out.push('no relocation');
   return out;
 }

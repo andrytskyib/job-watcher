@@ -19,6 +19,7 @@ the vacancy visible with an `unverified: <field>` badge.
    `explicit` (a source field) > `parsed` (from text) > `unknown`. Explicit always wins.
 3. **Evaluate** each *configured* filter → `FilterResult(filter, verdict, hard, reason)`.
    Unconfigured filters (empty list / `None` in the profile) record nothing (`SKIPPED`).
+   Only miltech is on by default.
 4. **Decide**: `visible = not any(r.hard and r.verdict == MISMATCH)`; compute the score.
 5. **Store** the `Decision` as a `FilterDecision` trace (see `/explain-vacancy`).
 
@@ -30,7 +31,7 @@ clock and first-seen date injected.
 | Kind | Filters | No data / nothing found |
 |---|---|---|
 | **Requirement** (does the vacancy fit me?) | category, must_have, work_format, seniority, salary, employment_type, english | `UNKNOWN` |
-| **Exclusion** (does the vacancy contain something I reject?) | exclude_keywords, company, relocation, timezone, agency, domain, age | `MATCH` |
+| **Exclusion** (does the vacancy contain something I reject?) | exclude_keywords, company, relocation, timezone, agency, domain, miltech, age | `MATCH` |
 
 Exclusion filters look for positive evidence; absence of evidence is a pass, not an unknown
 [ex-nothing-found, tz-not-stated, dom-none-detected]. This keeps "unverified" badges meaningful.
@@ -171,9 +172,29 @@ named "Recruitee" is not an agency). `penalize`: soft
 
 ### Domain: `excluded_domains` (e.g. gambling, crypto, defense, adult)
 From the source industry field or text, including Ukrainian terms (оборонн-, військов-) [dom-*].
+`defense` uses the same cues as Miltech below [dom-defense-military-unit].
 Negated hits ("No gambling", "we don't work with gambling") don't count [dom-negated-gambling,
 dom-negated-dont]; cryptography (Web Crypto,
 crypto-js) is not the crypto domain [dom-web-crypto-api].
+
+### Miltech: `miltech_mode: show|hide` (default `hide`)
+Military units and defence-tech companies are hidden unless the profile says `show` [mil-show].
+It is the only filter on by default, so it also applies with no profile and to profiles saved
+before it existed. `MISMATCH` needs positive evidence:
+- the source industry (`miltech`, `defense`) [mil-djinni-industry];
+- a military employer in the **company or title**: НГУ, ЗСУ, батальйон, "окрема … бригада",
+  Міністерство оборони, військовослужбовець, "military service" [mil-national-guard-corps,
+  mil-assault-brigade, mil-serviceman-in-title];
+- in the **description**, only text about the employer or the job itself: "we are a defence tech
+  startup", "розробляємо військові технології", "передбачає військову службу", "служба за
+  контрактом" [mil-defence-tech-company, mil-we-build-military-tech, mil-service-in-description,
+  mil-contract-service-in-description].
+
+A mention is not evidence: veterans welcome, donations and support, client sectors, experience
+that is a plus [mil-title-supports, mil-client-sectors, mil-experience-plus], "відстрочка від військової служби",
+"military-grade encryption", "корпус 2" [mil-veterans-welcome, mil-donations, mil-reservation,
+mil-military-grade-encryption, mil-building-and-corporate]. Nothing found → `MATCH`
+[mil-none-detected], in the trace only: it is not a chip on the card.
 
 ## Score (0–100), only for visible vacancies
 Start at 50. +8 per must-have hit (max +24), +5 per nice-to-have hit (max +15), +10 salary above
@@ -185,7 +206,7 @@ to 0–100.
 Weights are tunable; tests only pin `min_score`/`max_score` where a case is about score.
 
 ## Display
-- Cards: score, "match reasons" chips (MATCH reasons), `unverified: <field>` badges (UNKNOWN).
+- Cards: score, "match reasons" chips (MATCH reasons, except miltech), `unverified: <field>` badges (UNKNOWN).
 - A **Filtered out** view (hidden by default) lists dropped vacancies with their MISMATCH
   reasons, for spotting bad rules.
 
@@ -212,3 +233,6 @@ health warns when a run finds 0 items or parse errors spike.
 
 ## Decisions (user, 2026-12-14; ADR 0005)
 9. A repost links only to an original last seen within 30 days; an older one makes it a new job.
+
+## Decisions (user, 2026-12-28; ADR 0005)
+10. Miltech and military vacancies are hidden by default, for every profile and with none (#29).

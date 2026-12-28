@@ -25,6 +25,7 @@ def run(profile: dict[str, Any], **vacancy: Any) -> Decision:
         "published_at": datetime(2026, 12, 11, 12, 0),
     }
     v = VacancyDTO.model_validate(base | vacancy)
+    profile = {"miltech_mode": "show"} | profile  # on by default: off here, one filter at a time
     return evaluate(FilterProfile.model_validate(profile), v, rates=RATES, now=NOW)
 
 
@@ -153,6 +154,9 @@ def test_agency_from_text_and_soft_penalty() -> None:
         (["defense"], {"description": "We support the military and donate."}, "MATCH"),
         (["defense"], {"industry": "defense"}, "MISMATCH"),
         (["crypto"], {"description": "A crypto exchange."}, "MISMATCH"),
+        (["defense"], {"title": "Розробник, служба у ЗСУ"}, "MISMATCH"),
+        (["defense"], {"title": "Розробник (донатимо на ЗСУ)"}, "MATCH"),
+        (["defense"], {"description": "Ми підтримуємо 3 окрему штурмову бригаду."}, "MATCH"),
         (["adult"], {"description": "Adult education platform."}, "MATCH"),
     ],
 )
@@ -218,7 +222,7 @@ def test_unusable_rate_is_unknown(rate: float) -> None:
     v = VacancyDTO(source="dou", external_id="1", url="u", title="Dev", salary_min=3500)
     v = v.model_copy(update={"salary_currency": "XXX"})
     d = evaluate(
-        FilterProfile.model_validate({"salary": {"min": 3000}}),
+        FilterProfile.model_validate({"salary": {"min": 3000}, "miltech_mode": "show"}),
         v,
         rates={"USD": 1.0, "XXX": rate},
         now=NOW,
@@ -270,9 +274,15 @@ def test_reasons_clip_untrusted_text() -> None:
     v = VacancyDTO(source="dou", external_id="1", url="u", title="T").model_copy(
         update={"company": long}
     )
-    profile = FilterProfile.model_validate({"company_blacklist": [long]})
+    profile = FilterProfile(company_blacklist=[long], miltech_mode="show")
     r = only(evaluate(profile, v, rates=RATES, now=NOW))
     assert r.verdict == "MISMATCH" and len(r.reason) < 400
+
+
+def test_miltech_is_the_only_filter_on_by_default() -> None:
+    v = VacancyDTO(source="dou", external_id="1", url="u", title="Dev", company="Азов, НГУ")
+    r = only(evaluate(FilterProfile(), v, rates=RATES, now=NOW))
+    assert (r.filter, r.verdict, r.hard) == ("miltech", "MISMATCH", True)
 
 
 def test_blank_domain_entry_is_ignored() -> None:
@@ -292,7 +302,7 @@ def test_long_input_is_fast() -> None:
         "accept_relocation": False,
         "timezone": {"tz": "Europe/Kyiv"},
         "agency_mode": "hide",
-        "excluded_domains": ["gambling", "fintech"],
+        "excluded_domains": ["gambling", "fintech", "defense"],
     }
     start = time.perf_counter()
     run(profile, title=text, description=text, company=text, location=text, category=text)

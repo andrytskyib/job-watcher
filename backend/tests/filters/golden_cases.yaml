@@ -14,7 +14,7 @@ now: 2026-12-12T12:00:00
 rates: { USD: 1.0, EUR: 1.10, UAH: 0.024, PLN: 0.25 } # 1 unit = N USD
 
 defaults:
-  profile: {} # every filter unconfigured
+  profile: {} # every filter unconfigured, except miltech (hidden by default)
   vacancy:
     source: dou
     external_id: '1'
@@ -875,6 +875,303 @@ cases:
     vacancy: { description: We don't work with gambling or betting. }
     expected_result: kept
     expected_reasons: { domain: MATCH }
+
+  # ---------------------------------------------------------------- miltech (hidden by default)
+  - id: mil-national-guard-corps
+    note: Real DOU vacancy; hidden with no filter set.
+    vacancy: { company: 'Азов, 1 корпус НГУ' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+    reason_contains: { miltech: "'НГУ' in company" }
+
+  - id: mil-show
+    note: The user turned miltech vacancies on.
+    profile: { miltech_mode: show }
+    vacancy: { company: 'Азов, 1 корпус НГУ' }
+    expected_result: kept
+    expected_reasons: { miltech: SKIPPED }
+
+  - id: mil-none-detected
+    note: Exclusion filter - nothing found is a pass, not an unknown.
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+    expected_unverified: []
+
+  - id: mil-serviceman-in-title
+    vacancy: { title: 'Front-end розробник, військовослужбовець' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-contract-in-title
+    vacancy: { title: Frontend Engineer (Військовий контракт) }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-service-in-title-english
+    vacancy: { title: Frontend Engineer (Military Service) }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-armed-forces-in-title
+    vacancy:
+      { title: Front-End розробник JavaScript (VueJS) до IT-підрозділу ЗСУ, company: 12-й ОЦСП }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-drone-brigade
+    vacancy: { company: 414 окрема бригада безпілотних систем «Птахи Мадяра» }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-assault-brigade
+    vacancy: { company: NOVA Третя окрема штурмова бригада }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-medical-battalion
+    vacancy: { company: Перший окремий медичний батальйон }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-ministry-of-defence
+    vacancy: { company: Головне управління розвідки Міністерства оборони України }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-djinni-industry
+    note: Real Djinni industry slug; nothing in the text says it.
+    vacancy: { source: djinni, company: NDA Recruitment, industry: miltech }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-service-in-description
+    vacancy: { description: Вакансія передбачає службу у 12-му окремому центрі. }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-contract-service-in-description
+    vacancy: { description: Мобілізація до кінця воєнного стану або служба за контрактом. }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-defence-tech-company
+    vacancy: { description: We are a defence tech startup. }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-veterans-welcome
+    note: Real text (Ciklum) - a mention is not a miltech employer.
+    vacancy: { description: We proudly support diverse talent and military veterans. }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-donations
+    note: Real text (6037).
+    vacancy: { description: 6037 подвоює твої донати на військову допомогу. Ми підтримуємо ЗСУ. }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-reservation
+    note: A civil employer's perk names the service it protects from.
+    vacancy:
+      description: Бронювання та відстрочка від військової служби і мобілізації до кінця воєнного стану.
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-support-in-title
+    vacancy: { title: Frontend Developer (збираємо на ЗСУ) }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-negated
+    vacancy: { description: Вакансія не передбачає військову службу. }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-military-grade-encryption
+    vacancy: { description: Our app protects files with military-grade encryption. }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-building-and-corporate
+    note: '"корпус" is also a building.'
+    vacancy:
+      { company: Корпоративні рішення, location: 'Київ, корпус 2', title: Frontend (корпус 2) }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-donate-equipment
+    vacancy: { description: 'Ми донатимо на військову техніку.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-fund-equipment
+    vacancy: { description: 'Наш фонд допомагає купувати військову техніку.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-critical-for-industry
+    vacancy: { description: 'Компанія є критично важливою для оборонної промисловості.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-reservation-industry
+    vacancy:
+      { description: 'Бронювання для підприємств оборонної галузі та критичної інфраструктури.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-client-sectors
+    vacancy: { description: 'Our clients: healthcare, finance, defense industry, retail.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-experience-plus
+    vacancy: { description: 'Experience in fintech, military tech or healthcare is a plus.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-cyber-defense
+    vacancy: { description: 'We are a cyber defense company.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-deferment-contract
+    vacancy: { description: 'Відстрочка: служба за контрактом чи мобілізація вам не загрожує.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-reservation
+    vacancy: { title: 'Frontend Developer (бронювання від військової служби)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-deferment
+    vacancy: { title: 'Frontend (відстрочка від військової служби)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-exempt
+    vacancy: { title: 'Frontend (exempt from military service)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-supports
+    vacancy: { title: 'Frontend Developer (підтримуємо ЗСУ)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-help
+    vacancy: { title: 'Frontend Developer (допомога ЗСУ)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-donations
+    vacancy: { title: 'Frontend Developer (донати ЗСУ)' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-fund-for-forces
+    vacancy: { title: 'Frontend, благодійний фонд для Збройних Сил' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-we-build-military-tech
+    vacancy: { description: 'Ми розробляємо сучасні військові технології.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-join-service-title
+    vacancy: { title: 'Frontend, запрошуємо на військову службу' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-game-about-tanks
+    vacancy: { description: 'Створюємо ігри про військову техніку.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-game-ww2
+    vacancy: { description: 'Ми розробляємо гру про військову техніку часів Другої світової.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-partner-company
+    vacancy: { description: 'Our partner is a military tech company.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-experience-in-company
+    vacancy: { description: 'Experience in a miltech company is a plus.' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-title-exemption-after
+    vacancy: { title: 'Frontend Developer, Military Service exemption' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-fund-in-company
+    vacancy: { company: 'Фонд підтримки ЗСУ' }
+    expected_result: kept
+    expected_reasons: { miltech: MATCH }
+
+  - id: mil-ua-company
+    vacancy: { description: 'Ми — miltech-компанія, що розробляє дрони.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-ua-defense-tech
+    vacancy: { description: 'Ми українська defense tech компанія.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-leading-company
+    vacancy: { description: 'Leading miltech company.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-building-products
+    vacancy: { description: 'We are building defense tech products.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-hyphenated-gap
+    vacancy: { description: "We're a fast-growing European defence company." }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-ua-defence-sector
+    vacancy: { description: 'Компанія працює в оборонній галузі та виробляє дрони.' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-support-command
+    vacancy: { company: 'Командування Сил підтримки Збройних Сил України' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-it-support-title
+    vacancy: { title: 'IT Support (Military Service)' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-industry-british
+    vacancy: { industry: 'Defence' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: mil-industry-military
+    vacancy: { industry: 'Military' }
+    expected_result: dropped
+    expected_reasons: { miltech: MISMATCH }
+
+  - id: dom-defense-military-unit
+    note: The defense domain uses the same cues as miltech.
+    profile: { miltech_mode: show, excluded_domains: [defense] }
+    vacancy: { company: 'Азов, 1 корпус НГУ' }
+    expected_result: dropped
+    expected_reasons: { domain: MISMATCH }
 
   # ---------------------------------------------------------------- score
   - id: score-unknown-salary-weighs-10

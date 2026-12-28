@@ -30,6 +30,9 @@ Decisions 6–8 (user, 2026-12-13):
 Decision 9 (user, 2026-12-14): a repost links only to an original last seen within 30 days; an
 older one makes it a new job (`REPOST_WINDOW` in `backend/app/pipeline.py`).
 
+Decision 10 (user, 2026-12-28, #29): miltech and military vacancies are hidden by default, on
+positive evidence only; `miltech_mode: show` turns them on [mil-*].
+
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against

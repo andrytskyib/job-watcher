@@ -467,10 +467,12 @@ export interface components {
       | 'relocation'
       | 'timezone'
       | 'agency'
-      | 'domain';
+      | 'domain'
+      | 'miltech';
     /**
      * FilterProfile
-     * @description Everything the user filters on. Empty/None = filter not configured (SKIPPED).
+     * @description Everything the user filters on. Empty/None = filter not configured (SKIPPED);
+     *     only miltech is on by default.
      *     Shaped so a future CV parser can fill it.
      */
     FilterProfile: {
@@ -516,6 +518,12 @@ export interface components {
       excluded_domains: string[];
       /** Max Age Days */
       max_age_days?: number | null;
+      /**
+       * Miltech Mode
+       * @default hide
+       * @enum {string}
+       */
+      miltech_mode: 'show' | 'hide';
       /**
        * @default {
        *       "keywords": [],
@@ -665,6 +673,7 @@ export interface components {
        *       "employment_types": [],
        *       "exclude_keywords": [],
        *       "excluded_domains": [],
+       *       "miltech_mode": "hide",
        *       "must_have": {
        *         "keywords": [],
        *         "mode": "any"
@@ -699,6 +708,7 @@ export interface components {
        *       "employment_types": [],
        *       "exclude_keywords": [],
        *       "excluded_domains": [],
+       *       "miltech_mode": "hide",
        *       "must_have": {
        *         "keywords": [],
        *         "mode": "any"
@@ -1919,6 +1929,8 @@ export interface operations {
         whitelist?: string[];
         domains?: string[];
         agency?: 'show' | 'penalize' | 'hide';
+        /** @description Absent = hidden */
+        miltech?: 'show' | 'hide';
         relocation?: 'hide' | null;
         /** @description Published within N days (1, 3, 7…) */
         days?: number | null;
@@ -2019,6 +2031,8 @@ export interface operations {
         whitelist?: string[];
         domains?: string[];
         agency?: 'show' | 'penalize' | 'hide';
+        /** @description Absent = hidden */
+        miltech?: 'show' | 'hide';
         relocation?: 'hide' | null;
         /** @description Published within N days (1, 3, 7…) */
         days?: number | null;

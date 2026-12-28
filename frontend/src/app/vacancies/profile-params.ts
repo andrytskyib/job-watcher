@@ -3,7 +3,7 @@ import type { FilterProfile, VacancyQuery } from '../api.service';
 
 /**
  * The working copy of a FilterProfile lives in the URL (docs/UI_DESIGN.md, *URL query params*).
- * Absent = filter not configured. Lists repeat the key (`must=a&must=b`), as the API takes them.
+ * Absent = filter not configured (miltech: hidden). Lists repeat the key (`must=a&must=b`), as the API takes them.
  */
 const LISTS = [
   'categories',
@@ -51,6 +51,7 @@ const STRS = [
   'english',
   'tz',
   'agency',
+  'miltech',
   'relocation',
   'q',
   'tab',
@@ -63,6 +64,7 @@ const ENUMS: Partial<Record<(typeof STRS)[number], readonly string[]>> = {
   period: ['hour', 'month', 'year'],
   english: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
   agency: ['show', 'penalize', 'hide'],
+  miltech: ['show', 'hide'],
   relocation: ['hide'],
   tab: ['matches', 'filtered'],
   sort: ['-score', 'date', '-date', 'salary', '-salary'],
@@ -96,6 +98,7 @@ export const PROFILE_KEYS = [
   'whitelist',
   'domains',
   'agency',
+  'miltech',
   'relocation',
   'days',
 ] as const;
@@ -202,6 +205,7 @@ export function toProfile(q: ProfileParams): FilterProfile {
     company_whitelist: q.whitelist ?? [],
     excluded_domains: q.domains ?? [],
     agency_mode: q.agency ?? 'show',
+    miltech_mode: q.miltech ?? 'hide',
     accept_relocation: q.relocation ? false : null,
     max_age_days: q.days ?? null,
   };
@@ -238,6 +242,7 @@ export function fromProfile(p: FilterProfile): ProfileParams {
     whitelist: p.company_whitelist,
     domains: p.excluded_domains,
     agency: p.agency_mode !== 'show' ? p.agency_mode : undefined,
+    miltech: p.miltech_mode === 'show' ? 'show' : undefined,
     relocation: p.accept_relocation === false ? 'hide' : undefined,
     days: p.max_age_days ?? undefined,
   });
@@ -265,6 +270,7 @@ export function activeCount(q: ProfileParams): number {
     p.company_whitelist.length,
     p.excluded_domains.length,
     p.agency_mode !== 'show',
+    p.miltech_mode === 'show',
     p.accept_relocation === false,
     p.max_age_days,
   ].filter(Boolean).length;

@@ -119,7 +119,7 @@ _SYNONYMS["js"] = _SYNONYMS["javascript"]
 _SYNONYMS["ts"] = _SYNONYMS["typescript"]
 
 
-def _mentions(text: str, cues: tuple[str, ...]) -> bool:
+def mentions(text: str, cues: tuple[str, ...]) -> bool:
     """Substring check that lets a scan be skipped: far cheaper than a regex of alternatives."""
     folded = text.casefold()
     return any(c in folded for c in cues)
@@ -326,7 +326,7 @@ def _text_salary(
 ) -> tuple[int | None, int | None, str, SalaryPeriod, bool | None] | None:
     """First amount with a currency and a salary cue in its clause (or, in a title, at the
     very start). Period and gross/net come from the same clause only."""
-    if not _DIGIT.search(text) or not _mentions(text, _CURRENCY_CUES):
+    if not _DIGIT.search(text) or not mentions(text, _CURRENCY_CUES):
         return None  # skip the scan
     for m in _SALARY_RE.finditer(text):
         cur = m["c1"] or m["c2"] or m["c3"] or m["c4"]
@@ -408,7 +408,7 @@ _NOT_ONLY = word_re(r"not (?:only|just)|не (?:тільки|лише|тольк
 
 
 def _employment(text: str) -> set[EmploymentType]:
-    if not _mentions(text, _EMPLOYMENT_CUES):
+    if not mentions(text, _EMPLOYMENT_CUES):
         return set()  # skip the scans
     kinds = {kind for kind, rx in _EMPLOYMENT if rx.search(text)}
     if "freelance" not in kinds:

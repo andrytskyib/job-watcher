@@ -277,6 +277,13 @@
     <label class="chk"
       ><input
         type="checkbox"
+        [checked]="f.miltech === 'show'"
+        (change)="set({ miltech: $any($event.target).checked ? 'show' : undefined })"
+      />Show miltech and military vacancies</label
+    >
+    <label class="chk"
+      ><input
+        type="checkbox"
         [checked]="f.relocation === 'hide'"
         (change)="set({ relocation: $any($event.target).checked ? 'hide' : undefined })"
       />Hide vacancies that require relocation</label

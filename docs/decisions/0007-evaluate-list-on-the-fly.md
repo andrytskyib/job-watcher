@@ -35,7 +35,7 @@
 8. **Detail** (`GET /api/vacancies/{id}`, #15): the same params evaluate one row, uncached, with
    the full trace. Same rule as the list: any profile param (`profile` included) is the whole
    working copy, `profile` only names it (unknown id: no name). No param → the active profile,
-   else an empty profile (all visible).
+   else an empty profile (all visible, except miltech since #29).
 9. Retired view params (`include`, `exclude`, `exclude_companies`, `location`, `remote`) map to
    profile params as in `docs/UI_DESIGN.md`, so old links and today's frontend keep working.
 

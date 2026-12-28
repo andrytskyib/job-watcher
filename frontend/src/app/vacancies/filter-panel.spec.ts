@@ -97,6 +97,19 @@ describe('FilterPanel', () => {
     await vi.waitFor(() => expect(router.url).toBe('/'));
   });
 
+  it('miltech is hidden until its checkbox is ticked', async () => {
+    const { router, checkbox, section, settle } = await render();
+    const label = 'Show miltech and military vacancies';
+    expect(checkbox(label).checked).toBe(false);
+    checkbox(label).click();
+    await vi.waitFor(() => expect(router.url).toBe('/?miltech=show'));
+    await settle();
+    expect(checkbox(label).checked).toBe(true);
+    expect(section('Companies').open).toBe(true);
+    checkbox(label).click();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
   it('adds keywords on Enter or comma, without duplicates, and removes them', async () => {
     const { router, input, keywords, settle } = await render('/?must=a');
     const must = input('Must have');

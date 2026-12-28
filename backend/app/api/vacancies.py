@@ -13,7 +13,7 @@ from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB
 from app.filters.engine import TO_MONTH, evaluate
-from app.filters.profile import Decision, FilterProfile, Verdict
+from app.filters.profile import Decision, FilterName, FilterProfile, Verdict
 from app.models import FilterProfileRow, Status, User, UserVacancyState, Vacancy, utcnow
 from app.schemas import (
     DecisionOut,
@@ -85,7 +85,11 @@ def _out(
     out = _own(r, state)
     out.duplicates = [DuplicateRef.model_validate(x) for x in dupes if x.id != r.id]
     out.score = d.score if d.visible else None
-    out.match_reasons = [x.reason for x in d.results if x.verdict is Verdict.MATCH]
+    out.match_reasons = [  # "not miltech" would be a chip on every card: trace only
+        x.reason
+        for x in d.results
+        if x.verdict is Verdict.MATCH and x.filter is not FilterName.miltech
+    ]
     out.unverified = d.unverified
     out.mismatch_reasons = [x.reason for x in d.results if x.hard and x.verdict is Verdict.MISMATCH]
     out.salary_usd_min = _usd(r.salary_min, r.salary_currency)
@@ -163,7 +167,7 @@ def summary(user: CurrentUser, db: DB) -> Summary:
 def _profile(params: ProfileQuery, user: User, db: DB) -> tuple[FilterProfile, str | None]:
     """As the list (docs/UI_DESIGN.md, URL query params): any profile param, `profile` included,
     is the complete working copy, named after the base profile (null if unknown). Only a URL
-    with none loads the active profile; no active profile = empty (everything visible)."""
+    with none loads the active profile; no active profile = empty (hides only miltech)."""
     mine = select(FilterProfileRow).where(FilterProfileRow.user_id == user.id)
     if params.model_fields_set:
         base = db.scalar(mine.where(FilterProfileRow.id == params.profile))

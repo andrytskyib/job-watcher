@@ -128,7 +128,8 @@ class ProfileQuery(BaseModel):
     """Query params for a FilterProfile working copy (the list and the detail endpoint).
 
     Names and rules: docs/UI_DESIGN.md (*URL query params*). An absent param = filter not
-    configured. Retired params still map to their new names, so old links keep working.
+    configured (miltech: hidden). Retired params still map to their new names, so old links
+    keep working.
     """
 
     # profile fields
@@ -160,6 +161,7 @@ class ProfileQuery(BaseModel):
     whitelist: Kws = []
     domains: Kws = []
     agency: Literal["show", "penalize", "hide"] = "show"
+    miltech: Literal["show", "hide"] = Field("hide", description="Absent = hidden")
     relocation: Literal["hide"] | None = None
     days: int | None = Field(None, ge=1, le=3650, description="Published within N days (1, 3, 7…)")
     # retired (docs/UI_DESIGN.md, *Retired and changed params*)
@@ -215,6 +217,7 @@ class ProfileQuery(BaseModel):
             ),
             agency_mode=self.agency,
             excluded_domains=self.domains,
+            miltech_mode=self.miltech,
         )
 
 

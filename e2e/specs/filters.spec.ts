@@ -82,6 +82,39 @@ test.describe('filters @filters', () => {
     );
   });
 
+  test('miltech is hidden by default, shown on request and after a reload', async ({
+    api,
+    page,
+    vacancies,
+  }) => {
+    await api.seed({
+      vacancies: [
+        {
+          title: 'Frontend Developer',
+          company: 'Азов, 1 корпус НГУ',
+          source: 'dou',
+          external_id: 'miltech-1',
+          published_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    });
+    const card = vacancies.card('Азов, 1 корпус НГУ').root;
+    await vacancies.goto('?tab=filtered');
+    await expect(card).toContainText("miltech/military: 'НГУ' in company");
+    await page.getByRole('tab', { name: 'Matches' }).click();
+    await expect(vacancies.cards.first()).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await vacancies.filters.openSection('Companies');
+    const show = page.getByRole('checkbox', { name: 'Show miltech and military vacancies' });
+    await show.check();
+    await expect(page).toHaveURL(/[?&]miltech=show/);
+    await expect(card).toBeVisible();
+    await vacancies.reload();
+    await expect(card).toBeVisible();
+    await vacancies.filters.open();
+    await expect(show).toBeChecked();
+  });
+
   test('changing a filter re-evaluates without a page reload', async ({ page, vacancies }) => {
     await vacancies.goto();
     await page.evaluate(() => ((window as { __noReload?: boolean }).__noReload = true));

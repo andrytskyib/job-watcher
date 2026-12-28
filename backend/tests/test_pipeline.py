@@ -383,11 +383,17 @@ def test_active_profiles_are_locked_against_deletion(user, db):
     assert any("FROM filter_profiles" in q and q.endswith("FOR KEY SHARE") for q in seen)
 
 
-def test_run_notifies_only_new_jobs(user, db, monkeypatch):
+@pytest.mark.parametrize(
+    ("profile", "told"),
+    [({"miltech_mode": "show"}, 22), ({}, 20)],  # {}: saved before the miltech filter existed
+    ids=["miltech-shown", "miltech-hidden-by-default"],
+)
+def test_run_notifies_only_new_jobs(user, db, monkeypatch, profile, told):
     """Real message building, faked sending: counts what a catch-all profile is told."""
     from app.services import notifier
 
-    db.add(FilterProfileRow(user_id=user.id, name="all", notify=True, profile={"name": "all"}))
+    p = {"name": "all", **profile}
+    db.add(FilterProfileRow(user_id=user.id, name="all", notify=True, profile=p))
     user.telegram_chat_id = 42
     db.commit()
     got: list[int] = []
@@ -399,7 +405,8 @@ def test_run_notifies_only_new_jobs(user, db, monkeypatch):
     monkeypatch.setattr(notifier, "notify", fake)
     run(db)
     jobs = select(func.count(func.distinct(Vacancy.dedupe_key)))
-    assert got[0] == db.scalar(jobs) == 22  # 23 rows: one job is on both sources
+    assert db.scalar(jobs) == 22  # 23 rows: one job is on both sources
+    assert got[0] == told
     run(db)
     twin = {"dou-frontend": lambda xml: xml.replace("</channel>", copy_item(xml) + "</channel>")}
     run(db, edit=twin)  # a new id for a job already on the board

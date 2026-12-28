@@ -22,6 +22,7 @@ from app.filters.enrich import (
     clean_text,
     enrich,
     has_token,
+    mentions,
     negated,
     regions_in,
     token_re,
@@ -606,14 +607,76 @@ _DOMAINS: dict[str, re.Pattern[str]] = {
         r"cryptocurrenc\w*|crypto[- ](?:exchange|wallet|trading|project|company|startup|market"
         r"|platform|fund)s?|blockchain|web3|defi|nft|криптовалют\w*|блокчейн\w*|криптобірж\w*"
     ),
+    # Industry, company and title; a description needs the stricter _DEFENSE_TEXT.
     "defense": word_re(
-        r"defen[cs]e[- ](?:tech\w*|industry|sector|contractor|company)|military[- ]"
-        r"(?:tech\w*|industry|grade|contractor)|оборонн\w* (?:технолог|промисл|галуз|сектор"
-        r"|компан|підприєм|продукт|рішен)\w*|військов\w* (?:служб|техн|технолог|продукт)\w*"
+        r"mil-?tech|(?<!cyber )(?<!cyber-)(?<!self-)defen[cs]e[- ]"
+        r"(?:tech\w*|industry|sector|contractor|company)"
+        r"|military[- ](?:tech\w*|industry|contractor)|оборонн\w* (?:технолог|промисл|галуз|сектор"
+        r"|компан|підприєм|продукт|рішен)\w*|військов\w* (?:техн|технолог|продукт)\w*"
     ),
     "adult": word_re(r"adult (?:content|entertainment)|nsfw|onlyfans|18\+ content"),
 }
+# Who hires, so company and title only: descriptions name the army for many other reasons.
+_MILITARY_EMPLOYER = word_re(
+    r"НГУ|(?<!на )(?<!для )(?:ЗСУ|збройн\w* сил\w*)|національн\w* гварді\w*|нацгварді\w*"
+    r"|міністерств\w* оборони|сил\w* (?:безпілотних систем|оборони)|батальйон\w*"
+    r"|(?:окрем|штурмов|механізован|десантн|артилерійськ|танков)\w*(?: \w+){0,2} (?:бригад\w*|полк)"
+    r"|армійськ\w* корпус|військовослужбов(?:ець|иця)|військов\w* (?:контракт|служб|частин)\w*"
+    r"|military service(?! (?:exempt|defer))|armed forces"
+)
+# In a description only the employer or the job itself counts: donations, client sectors and
+# "experience in military tech is a plus" don't, and miltech is hidden by default for everyone.
+_DEFENSE_TEXT = word_re(
+    r"передбача\w* (?:військову службу|службу [ву])|служба за контрактом"
+    r"|(?:we are|we['’]re|is) an? (?:[\w-]+ ){0,3}(?<!cyber )(?:mil-?tech"
+    r"|(?:defen[cs]e|military)[- ](?:tech\w*|company|contractor|startup))"
+    r"|(?:mil-?tech|(?:defen[cs]e|military)[- ]tech)[- ](?:company|startup|компанія|стартап)"
+    r"|we(?: are|['’]re)? (?:build|develop)(?:ing)? (?:(?!for )[\w-]+ ){0,3}"
+    r"(?:mil-?tech|(?:defen[cs]e|military)[- ]tech\w*)"
+    r"|працює(?:мо)? [ву] (?:\w+ )?оборонн\w* (?:галуз|сектор|сфер)\w*"
+    # "розробляємо гру про військову техніку" is a game studio
+    r"|(?:розробля|виробля|створю)\w* (?:(?!про |для |ігр|гр[ауи] )[\w-]+ ){0,3}"
+    r"(?:оборонн|військов)\w* (?:техн|технолог|продукт|рішен)\w*"
+)
+# "Відстрочка від військової служби", "підтримуємо ЗСУ", "our partner is a military tech company":
+# a perk, support or a third party. "Сили підтримки" and "IT Support" do name the employer.
+_NOT_EMPLOYER = re.compile(
+    r"(?<!\w)(?:(?:(?:відстроч|бронюв|звільнен|підтриму|допом|донат|exempt|donat|experience|досвід)"
+    r"\w*|we support|support(?:s|ing)|(?:на|фонд\w*) підтримк[иу])\W+(?:\w+ ){0,2}"
+    r"|(?:від|from|partner|customer|investor) )$",
+    re.IGNORECASE,
+)
+_DEFENSE_INDUSTRY = word_re(r"defen[cs]e|military")
+# Every _DEFENSE_TEXT phrase holds one of these: most descriptions skip the regex.
+_DEFENSE_CUES = ("miltech", "mil-tech", "defen", "military", "оборон", "військ", "служб")
 _DOMAIN_FIELDS = ("industry", "company", "title", "desc")
+
+
+def _find_domain(domain: str, v: _V) -> str | None:
+    """Why the vacancy belongs to the domain ("'НГУ' in company"), None without evidence."""
+    name = domain.strip().casefold()
+    phrases = _DOMAINS.get(name)
+    for field in _DOMAIN_FIELDS:
+        text = getattr(v, field)
+        if name == "defense" and field == "desc" and not mentions(text, _DEFENSE_CUES):
+            continue
+        rxs = [phrases] if phrases else []
+        if name == "defense" and field == "desc":
+            rxs = [_DEFENSE_TEXT]
+        # the bare name counts in the industry field, or for a domain without a phrase list
+        if field == "industry" or phrases is None:
+            rxs.append(token_re(domain))
+        if name == "defense" and field == "industry":
+            rxs.append(_DEFENSE_INDUSTRY)
+        if name == "defense" and field in ("company", "title"):
+            rxs.append(_MILITARY_EMPLOYER)
+        for rx in rxs:
+            for m in rx.finditer(text):
+                before = text[max(0, m.start() - 60) : m.start()]
+                if negated(text, m.start()) or (name == "defense" and _NOT_EMPLOYER.search(before)):
+                    continue
+                return f"'{_clip(m[0], 60)}' in {_FIELD_NAMES.get(field, field)}"
+    return None
 
 
 def _domain(p: FilterProfile, v: _V) -> FilterResult | None:
@@ -623,18 +686,17 @@ def _domain(p: FilterProfile, v: _V) -> FilterResult | None:
     for domain in p.excluded_domains:
         if not domain.strip().rstrip("*").strip():
             continue
-        phrases = _DOMAINS.get(domain.strip().casefold())
-        for field in _DOMAIN_FIELDS:
-            text = getattr(v, field)
-            # the bare name counts in the industry field, or for a domain without a phrase list
-            rxs = [x for x in (phrases,) if x is not None]
-            if field == "industry" or phrases is None:
-                rxs.append(token_re(domain))
-            for rx in rxs:
-                if m := next((m for m in rx.finditer(text) if not negated(text, m.start())), None):
-                    where = _FIELD_NAMES.get(field, field)
-                    return _r(f, MISMATCH, f"domain {domain}: '{_clip(m[0], 60)}' in {where}")
+        if why := _find_domain(domain, v):
+            return _r(f, MISMATCH, f"domain {domain}: {why}")
     return _r(f, MATCH, f"none of {', '.join(p.excluded_domains)} detected")
+
+
+def _miltech(p: FilterProfile, v: _V) -> FilterResult | None:
+    if p.miltech_mode == "show":
+        return None
+    if why := _find_domain("defense", v):
+        return _r(FilterName.miltech, MISMATCH, f"miltech/military: {why}")
+    return _r(FilterName.miltech, MATCH, "not a miltech or military posting")
 
 
 # ---- decide and score
@@ -655,6 +717,7 @@ _FILTERS: tuple[Callable[[FilterProfile, _V], FilterResult | None], ...] = (
     _timezone,
     _agency,
     _domain,
+    _miltech,
 )
 _UNKNOWN_COST = {FilterName.salary: 10, FilterName.english: 2}
 

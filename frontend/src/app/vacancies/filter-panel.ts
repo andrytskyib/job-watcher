@@ -268,6 +268,7 @@ export class FilterPanel {
       companies:
         !!(f.blacklist?.length || f.whitelist?.length || f.domains?.length) ||
         f.agency !== undefined ||
+        f.miltech === 'show' ||
         f.relocation !== undefined,
       freshness:
         f.days !== undefined || !!f.sources?.length || !!f.status?.length || !!f.show_duplicates,
