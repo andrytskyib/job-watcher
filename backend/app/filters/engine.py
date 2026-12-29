@@ -401,8 +401,11 @@ def _city_group(mine: str) -> tuple[str | None, tuple[str, ...]]:
 
 
 def _names_city(location: str, aliases: tuple[str, ...]) -> bool:
-    location = fold(location)
-    return any(has_token(location, fold(alias)) for alias in aliases)
+    return _has_alias(fold(location), aliases)
+
+
+def _has_alias(folded: str, aliases: tuple[str, ...]) -> bool:
+    return any(has_token(folded, fold(alias)) for alias in aliases)
 
 
 def _country_only(location: str, my_locations: list[str]) -> bool:
@@ -421,8 +424,9 @@ def _country_only(location: str, my_locations: list[str]) -> bool:
 
 def _cities_named(location: str) -> frozenset[str]:
     """Countries of the cities (and Ukrainian oblasts) that the location names."""
-    found = {c for c, g in _CITY_ALIASES if _names_city(location, g)}
-    if any(_names_city(location, g) for g in _OBLASTS.values()):
+    folded = fold(location)  # once: it is slow on a long text, and there are ~180 groups
+    found = {c for c, g in _CITY_ALIASES if _has_alias(folded, g)}
+    if any(_has_alias(folded, g) for g in _OBLASTS.values()):
         found.add("Ukraine")
     return frozenset(found)
 
