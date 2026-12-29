@@ -73,7 +73,9 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   seen within 30 days, is a repost: `reposted_from` is set and the original `first_seen_at`
   kept; only for kinds whose every source answered, as for closing. A vacancy missing from 2
   runs is closed, but only for kinds whose every source answered with items and none is
-  disabled (unknown ≠ missing).
+  disabled (unknown ≠ missing), and only if the scraper lists every open job
+  (`BaseScraper.complete_listing`: Djinni, Happy Monday). A list of the newest jobs (DOU,
+  Himalayas, Jobicy) closes nothing and links no reposts.
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now, first_seen_at=None) -> Decision`. No DB, no
   network; `rates` and `now` injected; the pipeline passes the stored `first_seen_at` (the age

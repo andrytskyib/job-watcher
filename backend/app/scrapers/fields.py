@@ -2,7 +2,7 @@
 
 import html
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from selectolax.lexbor import LexborHTMLParser
@@ -54,12 +54,11 @@ def as_amount(x: Any) -> int | None:
     return x if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 10**9 else None
 
 
-def utc_naive(raw: Any) -> datetime | None:
-    """ISO date → naive UTC, seconds precision. No tz = UTC (ADR 0005 #4)."""
+def utc_naive(raw: Any, tz: tzinfo = UTC) -> datetime | None:
+    """ISO date → naive UTC, seconds precision. A date without an offset is in `tz`."""
     try:
         dt = datetime.fromisoformat(raw)
-        if dt.tzinfo:
-            dt = dt.astimezone(UTC)
+        dt = (dt if dt.tzinfo else dt.replace(tzinfo=tz)).astimezone(UTC)
     except (TypeError, ValueError, OverflowError):  # overflow: "0001-01-01T00:00+05:00"
         return None
     return dt.replace(microsecond=0, tzinfo=None)

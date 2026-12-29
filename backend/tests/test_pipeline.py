@@ -18,6 +18,8 @@ from app.filters.profile import FilterProfile
 from app.models import FilterDecision, FilterProfileRow, ScrapeRun, Source, Vacancy
 from app.pipeline import _columns, error_summary, run_once
 from app.scrapers.base import VacancyDTO
+from app.scrapers.dou import DouScraper
+from app.scrapers.registry import all_scrapers
 from app.services import decision_cache
 from app.services.decision_cache import row_dto
 from app.sources_config import SourcesFile, load_sources
@@ -35,6 +37,31 @@ def with_second_dou(enabled: bool = True) -> SourcesFile:
 
 def dou(db, ext_id: str) -> Vacancy:
     return db.scalar(select(Vacancy).where(Vacancy.source == "dou", Vacancy.external_id == ext_id))
+
+
+@pytest.fixture(autouse=True)
+def dou_lists_every_job(request, monkeypatch):
+    """These tests edit the DOU feed to make a job disappear; the real one lists the newest only."""
+    if "real_listing" not in request.fixturenames:
+        monkeypatch.setattr(DouScraper, "complete_listing", True)
+
+
+@pytest.fixture
+def real_listing():
+    """Opts out of dou_lists_every_job."""
+
+
+def test_a_list_of_the_newest_jobs_closes_and_links_nothing(db, real_listing):
+    run(db)
+    for _ in range(3):  # DOU_ITEM scrolled off, a job with the same title and company came in
+        run(db, edit={"dou-frontend": lambda xml: xml.replace(DOU_ITEM, "999999")})
+    assert (dou(db, DOU_ITEM).missed_runs, dou(db, DOU_ITEM).closed_at) == (0, None)
+    assert dou(db, "999999").reposted_from is None
+
+
+def test_which_sources_list_every_job(real_listing):
+    whole = {c.name for c in all_scrapers().values() if c.complete_listing}
+    assert whole == {"djinni", "happymonday"}
 
 
 def test_unnamed_employers_with_the_same_title_are_not_duplicates():

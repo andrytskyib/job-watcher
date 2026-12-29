@@ -42,7 +42,7 @@ Unique on `(source, external_id)`.
 | industry | str(100) \| null | enrichment |
 | published_at | datetime \| null | |
 | first_seen_at, last_seen_at | datetime | default now |
-| closed_at | datetime \| null | set after missing from 2+ runs |
+| closed_at | datetime \| null | set after missing from 2+ runs of a source that lists every open job |
 | missed_runs | int | consecutive runs it was missing from; default 0 |
 | reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |

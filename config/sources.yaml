@@ -61,9 +61,9 @@ sources:
     params: { category: fullstack-developer, per_page: 100 }
     fixture: happymonday/fullstack/feed.json
 
-  # Himalayas and Jobicy are off until the closing rule for "latest jobs" lists is decided (#31):
-  # the pipeline would close live jobs that only left the list. Himalayas caches a search for 4 h.
-  # The "full stack" entries share the fixture of their country.
+  # Himalayas and Jobicy list only the newest jobs: they never close a vacancy.
+  # Himalayas is off: its terms ask to remove expired jobs, which the app can't do yet. It caches a
+  # search for 4 h. The "full stack" entries share the fixture of their country.
   - name: himalayas-frontend-ro
     enabled: false
     scraper: HimalayasScraper
@@ -97,9 +97,10 @@ sources:
     fixture: himalayas/ua/feed.json
 
   - name: jobicy-engineering
-    enabled: false
+    enabled: true
     scraper: JobicyScraper
     base_url: https://jobicy.com/api/jobs
+    interval_minutes: 120 # the API asks for a pass at most once an hour
     params: { count: 100, industry: engineering, geo: 'romania,ukraine' }
     fixture: jobicy/feed.json
 

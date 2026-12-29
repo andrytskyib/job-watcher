@@ -80,7 +80,7 @@ async def run_once(
     fresh: list[Vacancy] = []  # rows new in this run: repost candidates
     # scraper name -> every source of it succeeded, non-empty. A disabled or skipped (`only`)
     # source of a kind means nobody looked for its vacancies (unknown != missing), so that kind
-    # never closes.
+    # never closes. Nor does a kind that lists only its newest jobs (`complete_listing`).
     # ponytail: vacancies don't record their source, so the kind is the finest scope we have.
     complete = {
         cls.name: False
@@ -120,7 +120,8 @@ async def run_once(
         row.last_run_at = run.finished_at = utcnow()
         db.commit()
 
-    done = {k for k, ok in complete.items() if ok}
+    whole = {c.name for c in scrapers.values() if c.complete_listing}
+    done = {k for k, ok in complete.items() if ok and k in whole}
     _link_reposts(db, [v for v in fresh if v.source in done], seen)  # liveness known: all ran
     for kind in done:
         _mark_missing(db, kind, seen)
@@ -160,8 +161,8 @@ def _link_reposts(
 ) -> None:
     """A new row's original: an earlier row with the same key that no source of this run saw,
     last seen within REPOST_WINDOW. Two live postings with the same key are separate jobs, so a
-    row seen anywhere in this run never counts. Called only for kinds whose every source
-    answered (as for closing): otherwise "not seen" may just mean "not looked at". One clock
+    row seen anywhere in this run never counts. Called only for kinds that may close (complete
+    lists, every source answered): otherwise "not seen" may just mean "not looked at". One clock
     reading for the whole run."""
     cutoff = utcnow() - REPOST_WINDOW
     for v in fresh:
@@ -205,7 +206,7 @@ def _columns(dto: VacancyDTO) -> dict[str, Any]:
 
 
 def _mark_missing(db: Session, kind: str, seen: dict[int, tuple[Vacancy, VacancyDTO]]) -> None:
-    """Only called when every source of `kind` answered with items: unknown != missing."""
+    """Only called when every source of `kind` answered with all its jobs: unknown != missing."""
     now = utcnow()
     open_rows = select(Vacancy).where(Vacancy.source == kind, Vacancy.closed_at.is_(None))
     for v in db.scalars(open_rows):

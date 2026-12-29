@@ -82,6 +82,7 @@ class HappyMondayScraper(BaseScraper):
     """happymonday.ua public job feed, the only access its terms allow: docs/SOURCES.md."""
 
     name = "happymonday"
+    complete_listing = True
 
     async def fetch(self, base_url: str, params: dict[str, Any]) -> list[VacancyDTO]:
         """Every page, or an error: the pipeline takes a returned list as complete and closes

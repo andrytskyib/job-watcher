@@ -2,6 +2,7 @@ import json
 import re
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
@@ -12,6 +13,7 @@ PAGE_SIZE = 15  # postings on a full page
 MAX_POSTINGS = 100  # more is no Djinni page; each one costs a search of its card
 # A runaway guard: the biggest keyword (Fullstack) had 7 pages on 2026-12-28.
 MAX_PAGES = 20
+KYIV = ZoneInfo("Europe/Kyiv")  # datePosted has no offset: it is the site's local time
 
 _PATH = re.compile(r"/jobs/(\d{1,12})-[\w-]+/", re.ASCII)  # full path, see _vacancy_url
 _ENGLISH = re.compile(r"^English - (\S+)$")
@@ -75,6 +77,7 @@ class DjinniScraper(BaseScraper):
     """djinni.co job list: JSON-LD JobPosting + card metadata. See docs/SOURCES.md#djinni."""
 
     name = "djinni"
+    complete_listing = True
 
     async def fetch(self, base_url: str, params: dict[str, Any]) -> list[VacancyDTO]:
         """Every page of the keyword. An error on any page propagates: the pipeline takes a
@@ -129,7 +132,7 @@ class DjinniScraper(BaseScraper):
                     salary_period=_PERIODS.get(as_str(value.get("unitText")) or ""),
                     category=category or keyword,
                     industry=as_str(p.get("industry")),
-                    published_at=utc_naive(p.get("datePosted")),
+                    published_at=utc_naive(p.get("datePosted"), KYIV),
                     description=html_text(p.get("description")),
                     description_is_full=not is_cut(p.get("description")),
                     **_card(cards.get(f"job-item-{ident[0]}")),

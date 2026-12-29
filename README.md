@@ -1,7 +1,7 @@
 # Job Watcher
 
 A small, invite-only job-vacancy monitor for a few people. About every 60 minutes (plus random
-jitter) it collects vacancies from a configurable list of sources (DOU, Djinni, Happy Monday), keeps them in
+jitter) it collects vacancies from a configurable list of sources (DOU, Djinni, Happy Monday, Jobicy), keeps them in
 Postgres, and filters them on its own side. Sources and vacancies are shared; each user keeps
 their own statuses, notes and filter profiles
 ([ADR 0010](docs/decisions/0010-multi-user.md)). An Angular UI shows the results, with a filter form, statuses, a pipeline board and a dashboard.

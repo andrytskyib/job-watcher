@@ -56,7 +56,7 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   `https://jobs.dou.ua/vacancies/feeds/?category=Front%20End`.
 - Param `category`: DOU category names, e.g. `Front End`, `JavaScript`, `Node.js`.
 - robots.txt allows `/vacancies/feeds/`.
-- Feed gives ~25 latest items, each with `<title>`, `<link>`, `<description>`, `<pubDate>`, `<guid>`.
+- **Not a complete listing**, so it never closes a job. Feed gives ~25 latest items, each with `<title>`, `<link>`, `<description>`, `<pubDate>`, `<guid>`.
   - `<description>` is the full vacancy HTML → `description_is_full = true`.
   - `<pubDate>` is RFC 822 with `+0200` offset → convert to naive UTC.
 - No structured salary/location/company fields. `<title>` packs
@@ -92,7 +92,7 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Page embeds one `<script type="application/ld+json">` with a list of schema.org
   `JobPosting` objects, one per card:
   - `identifier`, `url`, `title`, `hiringOrganization.name`;
-  - `datePosted`: ISO, no timezone, treated as UTC (decided 2026-12-12, FILTERS.md Decisions #4);
+  - `datePosted`: ISO, no timezone, Kyiv time (FILTERS.md Decisions #13);
   - `baseSalary {currency, value {minValue, maxValue, unitText: MONTH}}` or absent;
   - `employmentType` (`FULL_TIME`…), `experienceRequirements.monthsOfExperience`;
   - `jobLocationType` (`TELECOMMUTE` or absent), `category`, `industry` (slug, e.g. `saas`);
@@ -115,8 +115,8 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
     (`monthsOfExperience / 12`), salary (whole amounts 0–10⁹, `2500.0` counts; `unitText`
     MONTH/YEAR/HOUR → month/year/hour),
     `category` (spelled like the keyword; fallback: the `primary_keyword` param), `industry` come from JSON-LD.
-  - `published_at`: `datePosted` with microseconds dropped, naive UTC (a tz offset, if one
-    ever appears, is converted to UTC); unparseable → `None`.
+  - `published_at`: `datePosted` with microseconds dropped, Kyiv time → naive UTC (a tz offset,
+    if one ever appears, wins); unparseable → `None`.
   - `description`: plain text in JSON-LD, kept as is apart from decoding entities (`&amp;` →
     `&`; a literal `<Generics>` survives). When it looks like HTML, before or after decoding (a
     known tag such as `<p>`/`<li>`/`<script>` followed by `>`, `/` or attributes with an `=`,
@@ -189,7 +189,8 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Scraper: `HimalayasScraper` (`name = "himalayas"`). Public JSON API, no key:
   `https://himalayas.app/jobs/api/search?q=frontend&country=RO&sort=recent&page=N` (docs:
   <https://himalayas.app/docs/remote-jobs-api>). Checked 2026-12-28.
-- **Off in `sources.yaml`** until the closing rule for "latest jobs" lists is decided (#31).
+- **Off in `sources.yaml`** (2026-12-29): the terms ask to "remove jobs once they expire". The feed
+  states `expiryDate`, but storing it needs a new column, which the user has to approve.
 - Terms (<https://himalayas.app/terms>, clause 113) allow it: "You may use the API in personal and
   commercial integrations, including showing Himalayas jobs on your own job board, website or app."
   Conditions: every Apply link is the API's `applicationLink`, unchanged; Himalayas is named as the
@@ -230,15 +231,14 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Scraper: `JobicyScraper` (`name = "jobicy"`). Public JSON API, no key:
   `https://jobicy.com/api/jobs?count=100&industry=engineering&geo=romania,ukraine` (docs:
   <https://jobi.cy/apidocs>). `/api/v2/remote-jobs` is the legacy address. Checked 2026-12-28.
-- **Off in `sources.yaml`** until the closing rule for "latest jobs" lists is decided (#31).
 - Terms (<https://jobicy.com/terms-and-conditions>, 4.7) allow it: "users may access, store, cache,
   process, display, and integrate API data into personal and commercial products and services".
   Fair use: "Clearly credit Jobicy as the original source" and link to the job's `url` (the card's
   source chip does both).
 - robots.txt allows `/api/jobs` with our params.
 - Rate limit: a new pass "no more than once per hour", and not at minute 00. We send one request per
-  run. Scheduled runs are at least 60 minutes apart; **nothing keeps them off minute 00**, and a
-  manual run can come sooner (only the 10-minute response cache stops it).
+  run, every 2 hours (`interval_minutes: 120`). **Nothing keeps it off minute 00**, and a manual
+  run can come sooner (only the 10-minute response cache stops it).
 - Params: `industry` and `geo` (comma = any of them; Europe, EMEA and "Anywhere" jobs are included).
 - **Not a complete listing:** the last 7 days only, 34 jobs. "Jobs disappearing from the 7-day feed
   are not necessarily closed." One page of 100, newest first; `nextCursor` is not followed.
@@ -278,9 +278,9 @@ JS framework in the title.
 | Work.ua, Robota.ua, eJobs.ro | answer 403 to our client |
 | BestJobs | terms forbid scraping |
 | Hipo.ro | the RSS feed is empty |
-| DevJob.ro | terms not readable without JavaScript; 24 of 134 relevant, 9 of them dated 2026. Open |
+| DevJob.ro | skipped (user, 2026-12-29): terms not readable without JavaScript; 9 relevant jobs dated 2026 |
 | Arbeitnow | allowed, but 3 of 300 relevant |
 | Remote OK | allowed, but 1 of 100 relevant |
 | Working Nomads | terms silent on the API; 3 of 34 relevant, the newest a week old |
-| We Work Remotely | terms not opened; they seem to forbid storing the data. Open |
+| We Work Remotely | dropped (user, 2026-12-29): its API terms seem to forbid storing the data |
 | Remotive, JustJoin.it, No Fluff Jobs | robots.txt disallows `/api/` |

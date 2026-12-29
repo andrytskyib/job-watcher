@@ -72,6 +72,9 @@ class Fetcher(Protocol):
 
 class BaseScraper(ABC):
     name: ClassVar[str]  # registry key; sources.yaml refers to the class name
+    # fetch() returns every open job of the search. Only then does a missing job mean a closed one;
+    # from a list of the newest jobs it may just have scrolled off.
+    complete_listing: ClassVar[bool] = False
 
     def __init__(self, fetcher: Fetcher) -> None:
         self.fetcher = fetcher
