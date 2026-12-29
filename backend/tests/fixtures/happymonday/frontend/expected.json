@@ -23,6 +23,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-11-10T01:15:07",
+    "expires_at": null,
     "description_prefix": "At ClickUp, we're building the future of work: the first tru"
   },
   {
@@ -49,6 +50,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-11-10T01:15:15",
+    "expires_at": null,
     "description_prefix": "At ClickUp, we're building the future of work: the first tru"
   },
   {
@@ -75,6 +77,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-12-06T12:24:36",
+    "expires_at": null,
     "description_prefix": "At ClickUp, we're building the future of work: the first tru"
   },
   {
@@ -103,6 +106,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-12-18T12:40:21",
+    "expires_at": null,
     "description_prefix": "N-iX is a software development service company that helps bus"
   },
   {
@@ -131,6 +135,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-12-21T12:34:26",
+    "expires_at": null,
     "description_prefix": "We are looking for a Senior .NET FullStack Engineer with Rea"
   },
   {
@@ -158,6 +163,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-12-11T14:18:53",
+    "expires_at": null,
     "description_prefix": "We are looking for an experienced Senior Mobile Engineer (Re"
   },
   {
@@ -185,6 +191,7 @@
     "category": "frontend-developer",
     "industry": null,
     "published_at": "2026-12-11T12:34:12",
+    "expires_at": null,
     "description_prefix": "We power people’s progress. At Preply, we create life-changi"
   }
 ]

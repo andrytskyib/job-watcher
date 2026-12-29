@@ -189,6 +189,7 @@ def _columns(dto: VacancyDTO) -> dict[str, Any]:
         "tags": dto.tags,
         "industry": dto.industry,
         "published_at": dto.published_at,
+        "expires_at": dto.expires_at,
         "work_format": e.work_format,
         "english_level": e.english_level,
         "experience_years": e.min_years,

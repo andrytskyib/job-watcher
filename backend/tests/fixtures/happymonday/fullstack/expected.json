@@ -25,6 +25,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-26T12:47:57",
+    "expires_at": null,
     "description_prefix": "You'll be part of a small, cross-functional data team that d"
   },
   {
@@ -51,6 +52,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-11-10T00:18:47",
+    "expires_at": null,
     "description_prefix": "Superhuman offers a dynamic hybrid working model for this ro"
   },
   {
@@ -77,6 +79,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-11-14T12:55:28",
+    "expires_at": null,
     "description_prefix": "Superhuman offers a dynamic hybrid working model for this ro"
   },
   {
@@ -105,6 +108,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-18T12:40:21",
+    "expires_at": null,
     "description_prefix": "N-iX is a software development service company that helps bus"
   },
   {
@@ -133,6 +137,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-21T12:34:26",
+    "expires_at": null,
     "description_prefix": "We are looking for a Senior .NET FullStack Engineer with Rea"
   },
   {
@@ -159,6 +164,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-05T12:40:05",
+    "expires_at": null,
     "description_prefix": "Description Requirements Responsibilities Nice to have Worki"
   },
   {
@@ -187,6 +193,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-25T12:30:28",
+    "expires_at": null,
     "description_prefix": "Our client is a Canadian EdTech company based in Toronto spe"
   },
   {
@@ -213,6 +220,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-24T12:32:27",
+    "expires_at": null,
     "description_prefix": "Avenga is an international engineering firm helping businesse"
   },
   {
@@ -239,6 +247,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-16T12:51:26",
+    "expires_at": null,
     "description_prefix": "About ElevenLabs ElevenLabs is an AI research and product co"
   },
   {
@@ -265,6 +274,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-16T12:51:01",
+    "expires_at": null,
     "description_prefix": "About ElevenLabs ElevenLabs is an AI research and product co"
   },
   {
@@ -291,6 +301,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-09T12:14:39",
+    "expires_at": null,
     "description_prefix": "At SPD Technology, we bring together a team of like-minded p"
   },
   {
@@ -318,6 +329,7 @@
     "category": "fullstack-developer",
     "industry": null,
     "published_at": "2026-12-11T12:34:12",
+    "expires_at": null,
     "description_prefix": "We power people’s progress. At Preply, we create life-changi"
   }
 ]

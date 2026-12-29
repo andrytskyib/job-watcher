@@ -50,6 +50,11 @@ Decision 13 (user, 2026-12-29): Djinni `datePosted` is Kyiv time. It replaces de
 Decision 14 (user, 2026-12-29, #31): only a source that lists every open job can close a vacancy or
 link a repost (`BaseScraper.complete_listing`). A list of the newest jobs says nothing about the rest.
 
+Decision 15 (user, 2026-12-29, #33): `vacancies.expires_at` holds the expiry date a source states
+(Himalayas, whose terms ask to remove expired jobs). Past it the job is not shown; no date never
+hides one. Proposed, not yet confirmed by the user: Jobicy's dates count too, and a job a user gave
+a status or notes stays for that user.
+
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,
 `closed_at`/`missed_runs`, `reposted_from`, and source kinds as free strings validated against

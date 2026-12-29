@@ -43,6 +43,10 @@ def test_minimal_job_leaves_unknowns_none():
         ({"jobType": ["Full-Time", "Contract"]}, {"employment_type": "Full-Time, Contract"}),
         ({"jobIndustry": ["QA &amp; Testing", 5]}, {"tags": ["QA & Testing"]}),
         ({"pubDate": "2026-12-28T05:57:43+02:00"}, {"published_at": "2026-12-28T03:57:43"}),
+        ({"expiryDate": "2027-01-27T23:59:59+02:00"}, {"expires_at": "2027-01-27T21:59:59"}),
+        # A placeholder must not hide the job.
+        ({"expiryDate": "1970-01-01T00:00:00+00:00"}, {"expires_at": None}),
+        ({"expiryDate": "0001-01-01T00:00:00"}, {"expires_at": None}),
         ({"jobDescription": "<p>a</p>"}, {"description": "a", "description_is_full": True}),
         ({"jobDescription": ""}, {"description_is_full": False}),
         ({"jobDescription": "word " * 20_000}, {"description_is_full": False}),
@@ -89,7 +93,7 @@ def test_skips_jobs_that_are_not_jobicy_links(url):
 def test_odd_fields_cost_the_field_not_the_job():
     odd = dict.fromkeys(
         ["jobTitle", "companyName", "jobGeo", "jobType", "jobLevel", "jobIndustry", "salaryMin"]
-        + ["salaryCurrency", "salaryPeriod", "jobDescription", "pubDate"],
+        + ["salaryCurrency", "salaryPeriod", "jobDescription", "pubDate", "expiryDate"],
         {"x": 5},
     )
     (v,) = _parse(_feed(_job(1, **odd)))

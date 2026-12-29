@@ -159,7 +159,8 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 `unverified`, `mismatch_reasons` (hard MISMATCH reasons) and `salary_usd_min/max` (a non-USD
 salary converted with the engine's rates, for display). Param names: `docs/UI_DESIGN.md`.
 `GET /api/vacancies/summary` gives the dashboard's counts (no profile applied): `by_source`
-(global), `by_status` (every status; the caller's own) and `new_24h` (posted, else
+(every user's jobs, less the expired ones the caller hasn't touched: ADR 0005, decision 15),
+`by_status` (every status; the caller's own) and `new_24h` (posted, else
 first seen, within 24 h of the app clock); the dashboard gets its Matches counts from the list
 endpoint.
 

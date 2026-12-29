@@ -158,6 +158,8 @@ def _messages(
             continue
 
         def shows(v: Vacancy, profile: FilterProfile = profile) -> bool:
+            if v.expires_at is not None and v.expires_at <= now:
+                return False  # not in the list either
             dto = row_dto(v)
             return evaluate(
                 profile, dto, rates=settings.rates, now=now, first_seen_at=v.first_seen_at

@@ -41,6 +41,7 @@ Unique on `(source, external_id)`.
 | english_level | str(10) \| null | `A1`..`C2`, or `none` = explicitly not required |
 | industry | str(100) \| null | enrichment |
 | published_at | datetime \| null | |
+| expires_at | datetime \| null | stated by the source, null = it doesn't say. Past it the job leaves the list, counts, detail page and Telegram, except for a user who gave it a status or notes |
 | first_seen_at, last_seen_at | datetime | default now |
 | closed_at | datetime \| null | set after missing from 2+ runs of a source that lists every open job |
 | missed_runs | int | consecutive runs it was missing from; default 0 |
@@ -192,6 +193,6 @@ Defined in `backend/app/scrapers/base.py`. A parser fills only facts the source 
 | description | str | plain text, no HTML |
 | description_is_full | bool | `False` = snippet; must-have can't MISMATCH on it |
 | tags | list[str] | |
-| published_at | datetime \| None | naive UTC |
+| published_at, expires_at | datetime \| None | naive UTC |
 
 See the source of truth for any fields added after this doc.

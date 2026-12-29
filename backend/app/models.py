@@ -144,6 +144,7 @@ class Vacancy(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     tags: Mapped[list[str]] = mapped_column(default=list)
     published_at: Mapped[datetime | None]
+    expires_at: Mapped[datetime | None]  # as the source states it; null = it doesn't say
     first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     dedupe_key: Mapped[str] = mapped_column(String(800), index=True)

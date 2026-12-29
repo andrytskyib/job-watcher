@@ -48,8 +48,8 @@ def _location(x: Any) -> str | None:
     return ", ".join(places) if places and len(places) == len(x) else None
 
 
-def _updated(x: Any) -> datetime | None:
-    """Unix seconds. Before 2001 is a placeholder (0), which the age filter would hide."""
+def _date(x: Any) -> datetime | None:
+    """Unix seconds. Before 2001 is a placeholder (0), which would hide the job."""
     if not isinstance(x, int) or x < 10**9:
         return None
     try:
@@ -98,7 +98,8 @@ class HimalayasScraper(BaseScraper):
                     description=description,
                     description_is_full=bool(description) and not is_cut(j.get("description")),
                     tags=as_texts(j.get("categories")),
-                    published_at=_updated(j.get("pubDate")),
+                    published_at=_date(j.get("pubDate")),  # of the last update
+                    expires_at=_date(j.get("expiryDate")),
                     **pay(j.get("minSalary"), j.get("maxSalary"), j.get("currency"), period),
                 )
             )

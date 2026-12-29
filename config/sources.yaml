@@ -61,11 +61,11 @@ sources:
     params: { category: fullstack-developer, per_page: 100 }
     fixture: happymonday/fullstack/feed.json
 
-  # Himalayas and Jobicy list only the newest jobs: they never close a vacancy.
-  # Himalayas is off: its terms ask to remove expired jobs, which the app can't do yet. It caches a
-  # search for 4 h. The "full stack" entries share the fixture of their country.
+  # Himalayas and Jobicy list only the newest jobs: they never close a vacancy, its expiry date
+  # hides it. Himalayas caches a search for 4 h. The "full stack" entries share the fixture of
+  # their country.
   - name: himalayas-frontend-ro
-    enabled: false
+    enabled: true
     scraper: HimalayasScraper
     base_url: https://himalayas.app/jobs/api/search
     params: { q: frontend, country: RO, sort: recent }
@@ -73,7 +73,7 @@ sources:
     fixture: himalayas/ro/feed.json
 
   - name: himalayas-frontend-ua
-    enabled: false
+    enabled: true
     scraper: HimalayasScraper
     base_url: https://himalayas.app/jobs/api/search
     params: { q: frontend, country: UA, sort: recent }
@@ -81,7 +81,7 @@ sources:
     fixture: himalayas/ua/feed.json
 
   - name: himalayas-fullstack-ro
-    enabled: false
+    enabled: true
     scraper: HimalayasScraper
     base_url: https://himalayas.app/jobs/api/search
     params: { q: full stack, country: RO, sort: recent }
@@ -89,7 +89,7 @@ sources:
     fixture: himalayas/ro/feed.json
 
   - name: himalayas-fullstack-ua
-    enabled: false
+    enabled: true
     scraper: HimalayasScraper
     base_url: https://himalayas.app/jobs/api/search
     params: { q: full stack, country: UA, sort: recent }

@@ -2,7 +2,7 @@
 params, on the fly (ADR 0007): SQL narrows by the cheap view params, the engine decides."""
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
@@ -39,6 +39,13 @@ def _with_state(user: User) -> Select[Vacancy, UserVacancyState]:
     """Every vacancy with this user's own status and notes; no row = new, no notes."""
     mine = and_(UserVacancyState.vacancy_id == Vacancy.id, UserVacancyState.user_id == user.id)
     return select(Vacancy, UserVacancyState).outerjoin(UserVacancyState, mine)
+
+
+def _listed(now: datetime) -> ColumnElement[bool]:
+    """With _with_state. A job past the date its source states is gone, unless this user gave it a
+    status or notes: an application must not vanish from the board."""
+    unexpired = or_(Vacancy.expires_at.is_(None), Vacancy.expires_at > now)
+    return or_(unexpired, _status != Status.new, UserVacancyState.notes != "")
 
 
 def _first_per_key(rows: list[Vacancy]) -> list[Vacancy]:
@@ -102,7 +109,7 @@ def list_vacancies(
     params: Annotated[VacancyQuery, Query()], user: CurrentUser, db: DB
 ) -> VacancyPage:
     now, profile = utcnow(), params.to_profile()
-    conds: list[ColumnElement[bool]] = []
+    conds: list[ColumnElement[bool]] = [_listed(now)]
     if params.q:
         conds.append(
             or_(
@@ -137,7 +144,8 @@ def list_vacancies(
 
     dupes: dict[str, list[Vacancy]] = defaultdict(list)
     if keys := {r.dedupe_key for r in page}:
-        for x in db.scalars(select(Vacancy).where(Vacancy.dedupe_key.in_(keys))):
+        twins = _with_state(user).where(Vacancy.dedupe_key.in_(keys), _listed(now))
+        for x in db.scalars(twins):
             dupes[x.dedupe_key].append(x)
     return VacancyPage(
         items=[_out(r, state[r.id], d[r.id], dupes[r.dedupe_key]) for r in page],
@@ -150,13 +158,13 @@ def list_vacancies(
 
 @router.get("/summary", response_model=Summary)
 def summary(user: CurrentUser, db: DB) -> Summary:
-    count = func.count()
-    by_source = {
-        k: n for k, n in db.execute(select(Vacancy.source, count).group_by(Vacancy.source))
-    }
-    mine = _with_state(user).with_only_columns(_status, count).group_by(_status)
+    count, now = func.count(), utcnow()
+    listed = _with_state(user).where(_listed(now))
+    sources = listed.with_only_columns(Vacancy.source, count).group_by(Vacancy.source)
+    by_source = {k: n for k, n in db.execute(sources)}
+    mine = listed.with_only_columns(_status, count).group_by(_status)
     by_status = {k: n for k, n in db.execute(mine)}
-    fresh = db.scalar(select(count).where(_posted >= utcnow() - timedelta(hours=24)))
+    fresh = db.scalar(listed.with_only_columns(count).where(_posted >= now - timedelta(hours=24)))
     return Summary(
         by_source=by_source,
         by_status={s: by_status.get(s, 0) for s in Status},
@@ -182,12 +190,13 @@ def _profile(params: ProfileQuery, user: User, db: DB) -> tuple[FilterProfile, s
 def get_vacancy(
     vacancy_id: int, params: Annotated[ProfileQuery, Query()], user: CurrentUser, db: DB
 ) -> VacancyDetail:
-    found = db.execute(_with_state(user).where(Vacancy.id == vacancy_id)).one_or_none()
+    now = utcnow()  # one row: no cache, so evaluated_at is exact
+    one = _with_state(user).where(Vacancy.id == vacancy_id, _listed(now))
+    found = db.execute(one).one_or_none()
     if found is None:
         raise HTTPException(404, "Vacancy not found")
     v, state = found
     profile, name = _profile(params, user, db)
-    now = utcnow()  # one row: no cache, so evaluated_at is exact
     d = evaluate(
         profile,
         decision_cache.row_dto(v),
@@ -195,7 +204,8 @@ def get_vacancy(
         now=now,
         first_seen_at=v.first_seen_at,
     )
-    dupes = list(db.scalars(select(Vacancy).where(Vacancy.dedupe_key == v.dedupe_key)))
+    twins = _with_state(user).where(Vacancy.dedupe_key == v.dedupe_key, _listed(now))
+    dupes = list(db.scalars(twins))
     decision = DecisionOut(**d.model_dump(), profile=name, evaluated_at=now)
     return VacancyDetail(**_out(v, state, d, dupes).model_dump(), decision=decision)
 

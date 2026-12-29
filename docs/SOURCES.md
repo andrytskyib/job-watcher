@@ -189,13 +189,12 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
 - Scraper: `HimalayasScraper` (`name = "himalayas"`). Public JSON API, no key:
   `https://himalayas.app/jobs/api/search?q=frontend&country=RO&sort=recent&page=N` (docs:
   <https://himalayas.app/docs/remote-jobs-api>). Checked 2026-12-28.
-- **Off in `sources.yaml`** (2026-12-29): the terms ask to "remove jobs once they expire". The feed
-  states `expiryDate`, but storing it needs a new column, which the user has to approve.
 - Terms (<https://himalayas.app/terms>, clause 113) allow it: "You may use the API in personal and
   commercial integrations, including showing Himalayas jobs on your own job board, website or app."
   Conditions: every Apply link is the API's `applicationLink`, unchanged; Himalayas is named as the
   source with a visible link (the card's source chip); jobs are not passed on to other boards or
-  feeds; "remove jobs once they expire". Scraping the site's pages is forbidden (clause 30).
+  feeds; "remove jobs once they expire" (`expires_at` below). Scraping the site's pages is
+  forbidden (clause 30).
 - robots.txt allows `/jobs/api/` with `page=`.
 - Params: `q` (`frontend`, `full stack`), one `country` per request (`RO`, `UA`; region-wide and
   worldwide jobs are included), `sort: recent`. The search is loose: "frontend" also finds
@@ -223,8 +222,10 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
   - `published_at`: `pubDate`, which is the date of the **last update**, Unix UTC. The source states
     no first publication date. It is never earlier than the publication, so the age filter can't
     hide a job too early, but an updated job looks new again.
+  - `expires_at`: `expiryDate`, Unix UTC, 30 or 60 days after `pubDate`. Past it the job is not shown
+    ([DATA_MODEL.md](DATA_MODEL.md)).
   - Not provided: `experience_years`, `english_level`, `industry`, `category`. Not used:
-    `timezoneRestrictions`, `expiryDate`.
+    `timezoneRestrictions`.
 
 ## jobicy
 
@@ -252,9 +253,10 @@ tests and review the diff of `expected.json` by hand. Never auto-accept.
     nothing to the enricher, which then reads the title.
   - `salary`: `yearly` / `monthly` / `hourly`, another period → no salary. Rare in this search.
   - `tags`: `jobIndustry` (`Software Engineering`, `QA & Testing`). `published_at`: `pubDate`, the
-    original publication date. `description`: full HTML → text.
+    original publication date. `expires_at`: `expiryDate`, a month later. `description`: full HTML →
+    text.
   - Not provided: `experience_years`, `english_level`, `industry`, `category`. Not used:
-    `expiryDate`, `jobExcerpt`.
+    `jobExcerpt`.
 
 ## linkedin
 

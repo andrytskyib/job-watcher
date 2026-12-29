@@ -19,6 +19,11 @@ def _cap_tags(tags: list[str]) -> list[str]:
     return [t[:100] for t in tags[:50]]
 
 
+def _real_expiry(d: datetime | None) -> datetime | None:
+    """A date before 2001 (0, 1970-01-01) is a placeholder: unknown, and unknown never hides."""
+    return d if d is not None and d.year > 2000 else None
+
+
 Short = Annotated[str, _cap(300)]
 MAX_DESCRIPTION = 100_000
 
@@ -52,6 +57,8 @@ class VacancyDTO(BaseModel):
     category: str | None = None
     industry: Annotated[str | None, _cap(100)] = None
     published_at: datetime | None = None  # naive UTC
+    # naive UTC; past it the job is not shown
+    expires_at: Annotated[datetime | None, AfterValidator(_real_expiry)] = None
 
     @model_validator(mode="before")
     @classmethod

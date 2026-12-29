@@ -20,6 +20,7 @@
     "category": "Fullstack",
     "industry": "mobile",
     "published_at": "2026-12-28T13:13:01",
+    "expires_at": null,
     "description_prefix": "Full Stack (Backend focused) Engineer [Freelance, Full-time,"
   },
   {
@@ -43,6 +44,7 @@
     "category": "Fullstack",
     "industry": "saas",
     "published_at": "2026-12-28T12:59:01",
+    "expires_at": null,
     "description_prefix": "**Role Overview** We are seeking a highly skilled Full Stack"
   },
   {
@@ -66,6 +68,7 @@
     "category": "Fullstack",
     "industry": "hardware",
     "published_at": "2026-12-28T09:50:49",
+    "expires_at": null,
     "description_prefix": "CoreWillSoft GmbH is a German-based company working on secur"
   },
   {
@@ -89,6 +92,7 @@
     "category": "Fullstack",
     "industry": "other",
     "published_at": "2026-12-24T12:48:20",
+    "expires_at": null,
     "description_prefix": "Solead Software is looking for an experienced full stack dev"
   },
   {
@@ -112,6 +116,7 @@
     "category": "Fullstack",
     "industry": "edutech",
     "published_at": "2026-12-23T15:23:00",
+    "expires_at": null,
     "description_prefix": "Please write everything yourself: we skip AI-generated appli"
   },
   {
@@ -135,6 +140,7 @@
     "category": "Fullstack",
     "industry": "proptech",
     "published_at": "2026-12-23T12:14:41",
+    "expires_at": null,
     "description_prefix": "Requirements: Strong experience in VoIP telephony and call-r"
   },
   {
@@ -158,6 +164,7 @@
     "category": "Fullstack",
     "industry": "other",
     "published_at": "2026-12-23T11:56:34",
+    "expires_at": null,
     "description_prefix": "We are seeking a full-stack engineer with extensive experien"
   },
   {
@@ -181,6 +188,7 @@
     "category": "Fullstack",
     "industry": "saas",
     "published_at": "2026-12-23T11:13:01",
+    "expires_at": null,
     "description_prefix": "About the Company Digis is a European IT company, part of Fi"
   },
   {
@@ -204,6 +212,7 @@
     "category": "Fullstack",
     "industry": "saas",
     "published_at": "2026-12-23T08:24:34",
+    "expires_at": null,
     "description_prefix": "This is a fantastic opportunity to join a fast-growing compa"
   },
   {
@@ -227,6 +236,7 @@
     "category": "Fullstack",
     "industry": "other",
     "published_at": "2026-12-22T15:10:32",
+    "expires_at": null,
     "description_prefix": "Role title: Senior Fullstack nodejs Engineer Seniority: +10"
   },
   {
@@ -250,6 +260,7 @@
     "category": "Fullstack",
     "industry": "other",
     "published_at": "2026-12-22T11:14:59",
+    "expires_at": null,
     "description_prefix": "🔎About SoftPlus Ukraine SoftPlus Ukraine is a growing softw"
   },
   {
@@ -273,6 +284,7 @@
     "category": "Fullstack",
     "industry": "gambling",
     "published_at": "2026-12-21T16:40:01",
+    "expires_at": null,
     "description_prefix": "About the Role The company is looking for an experienced, ha"
   }
 ]

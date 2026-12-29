@@ -26,6 +26,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-20T23:05:02",
+    "expires_at": "2027-02-18T23:05:01",
     "description_prefix": "Description We are looking for a Senior Full Stack Engineer"
   },
   {
@@ -54,6 +55,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-20T18:04:29",
+    "expires_at": "2027-02-18T18:04:28",
     "description_prefix": "Ciklum is looking for a Senior JavaScript Engineer to join"
   },
   {
@@ -82,6 +84,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-18T13:36:03",
+    "expires_at": "2027-02-16T13:36:03",
     "description_prefix": "Senior Solutions Architect – Oil & Gas and Chemicals Europe"
   },
   {
@@ -110,6 +113,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-16T12:24:36",
+    "expires_at": "2027-02-14T12:24:36",
     "description_prefix": "Your influential mission. You will..."
   },
   {
@@ -138,6 +142,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-22T16:57:05",
+    "expires_at": "2027-02-20T16:57:04",
     "description_prefix": "🚀 Be part of a movement to change the way Europe pays"
   },
   {
@@ -171,6 +176,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-14T00:11:18",
+    "expires_at": "2027-02-12T00:11:17",
     "description_prefix": "About the Role Build a high-performance trading platform"
   },
   {
@@ -204,6 +210,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-12T03:15:21",
+    "expires_at": "2027-02-10T03:15:20",
     "description_prefix": "Join Hire Hangar and work with fast-growing global companies"
   },
   {
@@ -233,6 +240,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-10T00:43:07",
+    "expires_at": "2027-01-09T00:41:05",
     "description_prefix": "Basics Type: Independent Contractor Schedule: Flex-Time"
   },
   {
@@ -262,6 +270,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-13T23:28:28",
+    "expires_at": "2027-02-11T23:03:22",
     "description_prefix": "Avenga is an international engineering firm helping businesses"
   },
   {
@@ -291,6 +300,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-28T03:51:51",
+    "expires_at": "2027-02-26T03:51:51",
     "description_prefix": "Who are we? Billigence is a boutique data consultancy"
   },
   {
@@ -318,6 +328,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-07T19:48:44",
+    "expires_at": "2027-02-05T19:48:43",
     "description_prefix": "Шукаємо автора/ку курсу “Design Engineer”: людину, яка"
   },
   {
@@ -347,6 +358,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-24T07:57:16",
+    "expires_at": "2027-02-22T07:57:16",
     "description_prefix": "This role is part of our Aplano team, one of our growing"
   }
 ]

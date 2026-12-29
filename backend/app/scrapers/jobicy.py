@@ -68,6 +68,7 @@ class JobicyScraper(BaseScraper):
                     description_is_full=bool(description) and not is_cut(j.get("jobDescription")),
                     tags=as_texts(j.get("jobIndustry")),
                     published_at=utc_naive(j.get("pubDate")),
+                    expires_at=utc_naive(j.get("expiryDate")),
                     **pay(j.get("salaryMin"), j.get("salaryMax"), j.get("salaryCurrency"), period),
                 )
             )

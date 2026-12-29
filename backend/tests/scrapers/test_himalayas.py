@@ -56,6 +56,8 @@ def test_minimal_job_leaves_unknowns_none():
         ({"pubDate": 0}, {"published_at": None}),
         ({"pubDate": True}, {"published_at": None}),
         ({"pubDate": "1797207078"}, {"published_at": None}),
+        ({"expiryDate": 1797207078}, {"expires_at": "2026-12-14T00:11:18"}),
+        ({"expiryDate": 0}, {"expires_at": None}),  # a placeholder must not hide the job
         ({"description": "<p>word</p>"}, {"description": "word", "description_is_full": True}),
         ({"description": ""}, {"description_is_full": False}),
         ({"description": "word " * 20_000}, {"description_is_full": False}),
@@ -116,7 +118,15 @@ def test_skips_jobs_that_are_not_himalayas_links(link):
 def test_odd_fields_cost_the_field_not_the_job():
     odd = dict.fromkeys(
         ["title", "companyName", "locationRestrictions", "employmentType", "seniority"]
-        + ["minSalary", "currency", "salaryPeriod", "categories", "description", "pubDate"],
+        + [
+            "minSalary",
+            "currency",
+            "salaryPeriod",
+            "categories",
+            "description",
+            "pubDate",
+            "expiryDate",
+        ],
         {"x": 5},
     )
     (v,) = _parse(_feed(_job("dev", **odd)))

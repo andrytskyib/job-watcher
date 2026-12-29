@@ -173,7 +173,8 @@ any, lists exact origins with credentials, never `*`.
   table filters by the current user; **a foreign id returns 404**, not 403, so ids can't be
   probed. Vacancies are shared, so a vacancy id is never foreign; its status and notes are
   always the caller's own.
-- `GET /api/vacancies/summary`: `by_source` stays global, `by_status` and the pipeline are the
+- `GET /api/vacancies/summary`: `by_source` stays global (since ADR 0005, decision 15, without
+  expired jobs the caller hasn't touched), `by_status` and the pipeline are the
   caller's.
 
 ### 6. Error contract (as the design assumes)

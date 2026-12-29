@@ -20,6 +20,7 @@
     "category": "Node.js",
     "industry": "proptech",
     "published_at": "2026-12-23T12:14:37",
+    "expires_at": null,
     "description_prefix": "We’re looking for a Staff Software Engineer to join a produc"
   },
   {
@@ -43,6 +44,7 @@
     "category": "Node.js",
     "industry": "automotive",
     "published_at": "2026-12-23T11:42:58",
+    "expires_at": null,
     "description_prefix": "Phenomenon Studio is a boutique product design and developme"
   },
   {
@@ -66,6 +68,7 @@
     "category": "Node.js",
     "industry": "ecommerce",
     "published_at": "2026-12-22T18:40:33",
+    "expires_at": null,
     "description_prefix": "Our client is looking for an experienced Lead Backend Engine"
   },
   {
@@ -89,6 +92,7 @@
     "category": "Node.js",
     "industry": "saas",
     "published_at": "2026-12-22T13:46:33",
+    "expires_at": null,
     "description_prefix": "Who We Are: Adaptiq is a technology hub specializing in buil"
   },
   {
@@ -112,6 +116,7 @@
     "category": "Node.js",
     "industry": "other",
     "published_at": "2026-12-21T15:00:45",
+    "expires_at": null,
     "description_prefix": "Who We Are: Adaptiq is a technology hub specializing in buil"
   },
   {
@@ -135,6 +140,7 @@
     "category": "Node.js",
     "industry": "security",
     "published_at": "2026-12-19T12:58:27",
+    "expires_at": null,
     "description_prefix": "Commit Offshore is hiring for an Israel company which is sec"
   },
   {
@@ -158,6 +164,7 @@
     "category": "Node.js",
     "industry": "fintech",
     "published_at": "2026-12-16T14:22:17",
+    "expires_at": null,
     "description_prefix": "We are looking for a self-driven Senior Developer to work pr"
   },
   {
@@ -181,6 +188,7 @@
     "category": "Node.js",
     "industry": "gambling",
     "published_at": "2026-12-16T10:10:17",
+    "expires_at": null,
     "description_prefix": "PrimeFox, a recruitment agency, is looking for a Lead Backen"
   },
   {
@@ -204,6 +212,7 @@
     "category": "Node.js",
     "industry": "healthcare",
     "published_at": "2026-12-09T12:20:04",
+    "expires_at": null,
     "description_prefix": "We are looking for a Senior Backend Engineer (Node.js, AWS S"
   },
   {
@@ -227,6 +236,7 @@
     "category": "Node.js",
     "industry": "other",
     "published_at": "2026-12-09T12:18:04",
+    "expires_at": null,
     "description_prefix": "Discover your next career destination: SKELAR invests in con"
   },
   {
@@ -250,6 +260,7 @@
     "category": "Node.js",
     "industry": "gambling",
     "published_at": "2026-12-08T13:20:01",
+    "expires_at": null,
     "description_prefix": "Overview An international product-based iGaming company, a B2"
   },
   {
@@ -273,6 +284,7 @@
     "category": "Node.js",
     "industry": "fintech",
     "published_at": "2026-12-07T05:37:51",
+    "expires_at": null,
     "description_prefix": "Responsibilities Market data: ingest vendor feeds, normalize"
   }
 ]

@@ -20,6 +20,7 @@
     "category": "JavaScript",
     "industry": "saas",
     "published_at": "2026-12-11T14:00:45",
+    "expires_at": null,
     "description_prefix": "3DFrames is a product company developing 3D solutions for B2"
   },
   {
@@ -43,6 +44,7 @@
     "category": "JavaScript",
     "industry": "other",
     "published_at": "2026-12-01T17:01:40",
+    "expires_at": null,
     "description_prefix": "🚀 Hiring: Senior Front-End Developers & German-Speaking Arch"
   },
   {
@@ -66,6 +68,7 @@
     "category": "JavaScript",
     "industry": "gamedev",
     "published_at": "2026-11-25T14:30:34",
+    "expires_at": null,
     "description_prefix": "Phoenix Games is a next-generation technology company buildi"
   },
   {
@@ -89,6 +92,7 @@
     "category": "JavaScript",
     "industry": "ml",
     "published_at": "2026-11-12T16:08:12",
+    "expires_at": null,
     "description_prefix": "Project Overview Join a high-impact Smart City project in Sa"
   },
   {
@@ -112,6 +116,7 @@
     "category": "JavaScript",
     "industry": "gambling",
     "published_at": "2026-12-10T07:30:20",
+    "expires_at": null,
     "description_prefix": "Про проєкт Ми запускаємо з нуля новий масштабний проєкт — ви"
   },
   {
@@ -135,6 +140,7 @@
     "category": "JavaScript",
     "industry": "agriculture",
     "published_at": "2026-12-09T22:12:51",
+    "expires_at": null,
     "description_prefix": "Шукаємо інженера, який сам пише код і веде продуктову ініціа"
   },
   {
@@ -158,6 +164,7 @@
     "category": "JavaScript",
     "industry": "agriculture",
     "published_at": "2026-12-09T22:12:34",
+    "expires_at": null,
     "description_prefix": "Практичний досвід розробки з AI-агентами — обов’язкова умова"
   },
   {
@@ -181,6 +188,7 @@
     "category": "JavaScript",
     "industry": "saas",
     "published_at": "2026-12-08T12:33:59",
+    "expires_at": null,
     "description_prefix": "Шукаємо React Native Developer з комерційним досвідом мобіль"
   },
   {
@@ -204,6 +212,7 @@
     "category": "JavaScript",
     "industry": "crypto",
     "published_at": "2026-12-04T14:47:48",
+    "expires_at": null,
     "description_prefix": "Win Streak — медіабаїнгова компанія, що оперує на ринку біль"
   },
   {
@@ -227,6 +236,7 @@
     "category": "JavaScript",
     "industry": "gambling",
     "published_at": "2026-11-25T22:47:29",
+    "expires_at": null,
     "description_prefix": "🚀 Junior Technical Specialist (HTML / JS / Binom) 🔥 Твій ста"
   },
   {
@@ -250,6 +260,7 @@
     "category": "JavaScript",
     "industry": "fintech",
     "published_at": "2026-11-24T12:19:03",
+    "expires_at": null,
     "description_prefix": "Moneyveo — перша в Україні продуктова fintech-компанія, яка "
   }
 ]

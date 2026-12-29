@@ -22,6 +22,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-28T03:57:43",
+    "expires_at": "2027-01-27T23:59:59",
     "description_prefix": "Canonical is a leading provider of open source"
   },
   {
@@ -47,6 +48,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-27T13:37:29",
+    "expires_at": "2027-01-26T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -72,6 +74,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-27T12:36:20",
+    "expires_at": "2027-01-26T23:59:59",
     "description_prefix": "What Makes Cloudbeds Unique"
   },
   {
@@ -97,6 +100,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T19:37:13",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -122,6 +126,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T19:36:54",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -147,6 +152,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T18:00:47",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -172,6 +178,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T18:00:20",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -197,6 +204,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T18:00:18",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -222,6 +230,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T12:36:04",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "Canonical is a leading provider of open source"
   },
   {
@@ -247,6 +256,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T11:31:29",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -272,6 +282,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T11:31:14",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   },
   {
@@ -297,6 +308,7 @@
     "category": null,
     "industry": null,
     "published_at": "2026-12-26T11:31:08",
+    "expires_at": "2027-01-25T23:59:59",
     "description_prefix": "About Nebius: Nebius is leading a"
   }
 ]
