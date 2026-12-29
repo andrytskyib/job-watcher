@@ -12,7 +12,8 @@ Filter semantics (each pinned by golden cases in `backend/tests/filters/golden_c
 2. "N+ years" is a lower bound: a senior profile keeps "1+ years" vacancies.
 3. `senior` also accepts lead roles; `principal` must be selected explicitly
    [sen-senior-accepts-lead, sen-senior-rejects-principal, sen-lead-years-fit-senior].
-4. Djinni `datePosted` (no time zone) is treated as UTC.
+4. Djinni `datePosted` (no time zone) is treated as UTC. (Kyiv time since 2026-12-29,
+   FILTERS.md Decisions #13.)
 5. Score: unknown salary −10, unknown English −2, other `UNKNOWN` −5
    [score-unknown-salary-weighs-10, score-unknown-english-weighs-2].
 
@@ -39,6 +40,15 @@ Hybrid/office without `my_locations`: in a selected country → `MATCH`, in anot
 `MISMATCH`, otherwise `UNKNOWN`. This narrows decision 7 only when a country is selected [wfc-*].
 Saved profiles are not rewritten: an old `my_country` is read as a list of one, so such a profile
 now also hides offices abroad.
+
+Decision 12 (user, 2026-12-29, #30): "X only" and "located in X" in a description hide a job only in
+a phrase that is clearly about the candidate, for every country. Anything else is `UNKNOWN`, also
+beside a clear restriction if it names my country [wfc-only-*].
+
+Decision 13 (user, 2026-12-29): Djinni `datePosted` is Kyiv time. It replaces decision 4.
+
+Decision 14 (user, 2026-12-29, #31): only a source that lists every open job can close a vacancy or
+link a repost (`BaseScraper.complete_listing`). A list of the newest jobs says nothing about the rest.
 
 Schema: the "Planned" section of docs/DATA_MODEL.md (since #4 its *Tables* section) is approved: `filter_profiles` and
 `filter_decisions` tables, `work_format` replacing `is_remote`, enrichment and provenance fields,

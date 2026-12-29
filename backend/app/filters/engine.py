@@ -20,7 +20,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.filters.enrich import (
     ALL_REGIONS,
     CEFR,
-    FIRST_REGIONS,
     REGION_PARENTS,
     SENIORITY_ORDER,
     Enriched,
@@ -351,7 +350,20 @@ _CITY_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (  # (country, one city
 # What `_country_only` knew before #30, patterns included. Newer names only make it say UNKNOWN
 # more often, never MISMATCH: a profile without countries hides nothing it used to show.
 _FIRST_CITIES = _CITY_ALIASES[:13]
-_FIRST_REGIONS = {name: word_re(body) for name, body in FIRST_REGIONS.items()}
+_FIRST_REGIONS = {
+    name: word_re(body)
+    for name, body in {
+        "Worldwide": r"worldwide|anywhere|globally",
+        "Europe": r"europe|eu|european union|європ\w*",
+        "Ukraine": r"ukraine|україн\w*",
+        "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states",
+        "UK": r"uk|united kingdom|great britain",
+        "Canada": r"canada",
+        "Poland": r"poland|польщ\w*",
+        "Germany": r"germany|німеччин\w*",
+        "LATAM": r"latam|latin america",
+    }.items()
+}
 # Oblast forms ("Київська область"): the region of my city, the city itself not stated.
 _OBLASTS: dict[str, tuple[str, ...]] = {
     "kyiv": ("київськ*", "киевск*"),
@@ -499,7 +511,7 @@ def _remote_place(countries: list[str], v: _V) -> FilterResult:
     if not regions:
         if countries and (rest := next(_unplaced(v.location), None)):
             return _r(f, UNKNOWN, f"remote, can't place {_clip(rest)}")
-        unclear = set(regions_in(v.e.remote_unclear))
+        unclear = _places(v.e.remote_unclear)
         if unclear and countries and all(unclear.isdisjoint(_selected(c)[1]) for c in countries):
             where = _clip(", ".join(sorted(unclear)))
             return _r(f, UNKNOWN, f"remote; {where} named, maybe not for the candidate")
@@ -516,6 +528,9 @@ def _remote_place(countries: list[str], v: _V) -> FilterResult:
         return _r(f, MATCH, f"remote, {where} includes {_clip(fit)}")
     if lost := next((c for c in countries if not _selected(c)[0]), None):
         return _r(f, UNKNOWN, f"remote limited to {where}; can't place {_clip(lost)}")
+    maybe = _places(v.e.remote_unclear)  # "Candidates based in Ukraine are also welcome"
+    if "Worldwide" in maybe or any(maybe & _selected(c)[1] for c in countries):
+        return _r(f, UNKNOWN, f"remote limited to {where}, but maybe open to my country")
     unread = v.e.remote_cut or next(_unplaced(v.e.remote_goes_on), None)
     if unread or (explicit and _maybe_elsewhere(v.dto.location or "")):
         return _r(f, UNKNOWN, f"remote limited to {where} or a place not recognised")

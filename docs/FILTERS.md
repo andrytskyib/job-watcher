@@ -110,10 +110,9 @@ countries play no part.
   "Candidates from X only" or "You must be based in X" [wfc-only-remote, wfc-only-candidates,
   wfc-only-located-candidates], without a condition, an alternative or another opening
   [wfc-only-located-condition, wfc-only-one-track]; otherwise it is
-  `UNKNOWN` [wfc-only-benefit, wfc-only-alone, wfc-only-located-customers]. The nine places
-  known before #30 (US, UK, Canada, Poland, Germany, Ukraine, Europe, LATAM, Worldwide), in the
-  spellings of that time, still restrict in any sentence [wfc-only-first-places,
-  wfc-only-new-spelling]. Lists count whole: "Ukraine, Poland only"
+  `UNKNOWN` [wfc-only-benefit, wfc-only-alone, wfc-only-located-customers,
+  wfc-only-clients], also beside a clear restriction to another country if it names mine
+  [wfc-only-also-welcome]. Lists count whole: "Ukraine, Poland only"
   [wfc-remote-list-only], and so does every other place in the same sentence or bracket, cities
   too: "in Poland (Warsaw) or Kyiv" [wfc-remote-list-02, wfc-remote-list-07], but not another
   sentence [wfc-remote-list-14]. A list that goes on with a place we can't read ("Germany or
@@ -266,7 +265,7 @@ Weights are tunable; tests only pin `min_score`/`max_score` where a case is abou
 
 ## Related behaviour (not filters; specified in `backend/tests/test_pipeline.py` and `backend/tests/e2e/test_pipeline.py`)
 Dedupe by normalized company + title across sources → one card with all links; repost (same
-content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
+content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs (complete lists only); source
 health warns when a run finds 0 items or parse errors spike.
 
 ## Decisions (user, 2026-12-12; ADR 0005)
@@ -274,7 +273,7 @@ health warns when a run finds 0 items or parse errors spike.
    when nothing is detected, not `UNKNOWN`.
 2. "N+ years" is a lower bound: a senior profile keeps "1+ years" vacancies.
 3. `senior` also accepts lead roles; `principal` must be selected explicitly.
-4. Djinni `datePosted` (no time zone) is treated as UTC.
+4. Djinni `datePosted` (no time zone) is treated as UTC. Replaced by 13.
 5. Unknown salary weighs more than unknown English (−10 vs −2).
 
 ## Decisions (user, 2026-12-13; ADR 0005)
@@ -293,3 +292,9 @@ health warns when a run finds 0 items or parse errors spike.
 11. A profile holds a list of countries, and a vacancy has to fit one of them (#30). This narrows
     decision 7: with countries selected and no cities, hybrid/office abroad is `MISMATCH` instead
     of "any city is fine". Without countries nothing changes.
+
+## Decisions (user, 2026-12-29; ADR 0005)
+12. "X only" and "located in X" in a description hide a job only in a phrase that is clearly about
+    the candidate, for every country (#30): "Our clients are in the US only" is `UNKNOWN`.
+13. Djinni `datePosted` is Kyiv time.
+14. Only a source that lists every open job can close a vacancy or link a repost (#31).

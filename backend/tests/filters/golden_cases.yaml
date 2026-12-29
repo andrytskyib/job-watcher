@@ -645,10 +645,11 @@ cases:
     expected_reasons: { work_format: MISMATCH }
 
   - id: wfc-remote-list-15
+    note: More words after the country, not a clear phrase.
     profile: { work_format: { my_countries: [Ukraine] } }
     vacancy: { work_format: remote, description: 'You must be based in Germany, Berlin.' }
-    expected_result: dropped
-    expected_reasons: { work_format: MISMATCH }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
 
   - id: wfc-remote-list-16
     profile: { work_format: { my_countries: [Ukraine] } }
@@ -983,10 +984,11 @@ cases:
     expected_reasons: { work_format: UNKNOWN }
 
   - id: wfc-only-or-my-city
+    note: My city is one of the options.
     profile: { work_format: { my_countries: [Ukraine] } }
     vacancy: { work_format: remote, description: 'Remote (Spain only) or office in Kyiv' }
     expected_result: kept
-    expected_reasons: { work_format: UNKNOWN }
+    expected_reasons: { work_format: MATCH }
 
   - id: wfc-only-contractors
     profile: { work_format: { my_countries: [Ukraine] } }
@@ -1035,12 +1037,98 @@ cases:
     expected_result: dropped
     expected_reasons: { work_format: MISMATCH }
 
-  - id: wfc-only-first-places
-    note: The nine places known before 2026-12-28 keep the wider rule.
+  - id: wfc-only-clients
     profile: { work_format: { my_countries: [Ukraine] } }
     vacancy: { work_format: remote, description: 'Our clients are in the US only.' }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-us-benefit
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy: { work_format: remote, description: '401k (US only)' }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-us-candidates
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy: { work_format: remote, description: 'Candidates must be located in the US.' }
     expected_result: dropped
     expected_reasons: { work_format: MISMATCH }
+
+  - id: wfc-only-us-remote
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy: { work_format: remote, description: 'Remote (US only)' }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wfc-only-wrapped-line
+    note: The sentence goes on in the next line.
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy: { work_format: remote, description: "You must be located in Spain\nor Ukraine" }
+    expected_result: kept
+    expected_reasons: { work_format: MATCH }
+
+  - id: wfc-only-also-welcome
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy:
+      {
+        work_format: remote,
+        description: 'Candidates must be located in Poland. Candidates based in Ukraine are also welcome.',
+      }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-also-welcome-romania
+    profile: { work_format: { my_countries: [Romania] } }
+    vacancy:
+      {
+        work_format: remote,
+        description: 'You must be based in Poland. Candidates residing in Romania are welcome too.',
+      }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-also-b2b
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy:
+      {
+        work_format: remote,
+        location: Poland,
+        description: 'For the B2B option you must be located in Ukraine.',
+      }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-also-contractors
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy:
+      {
+        work_format: remote,
+        title: 'Angular Developer (Poland only)',
+        description: 'Contractors from Ukraine only, B2B.',
+      }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
+
+  - id: wfc-only-also-elsewhere
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy:
+      {
+        work_format: remote,
+        description: 'You must be based in Poland. Our clients are in Sweden only.',
+      }
+    expected_result: dropped
+    expected_reasons: { work_format: MISMATCH }
+
+  - id: wfc-only-also-city
+    profile: { work_format: { my_countries: [Ukraine] } }
+    vacancy:
+      {
+        work_format: remote,
+        description: 'You must be based in Poland. Candidates based in Kyiv are welcome.',
+      }
+    expected_result: kept
+    expected_reasons: { work_format: UNKNOWN }
 
   # ---------------------------------------------------------------- salary
   - id: sal-missing

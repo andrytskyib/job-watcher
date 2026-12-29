@@ -384,7 +384,7 @@ _ENDS_WITH_REGION = re.compile(rf"(?<!\w){_ANY_REGION}$", re.IGNORECASE)
 _LIST_SPAN = 120
 _SENTENCE_SPAN = 1000
 _MAX_RESTRICTIONS = 20
-_SENTENCE_END = re.compile(r"[!?\n]|\. ")
+_SENTENCE_END = re.compile(r"[!?]|\. |\n(?![a-zа-яіїєґ])")  # not a wrapped line
 _SENTENCE_START = re.compile(r"[!?\n]|\. |[(\[](?=[^)\]]*$)")  # or a bracket still open
 _GOES_ON = re.compile(
     r"(?: ?\([^)]{0,60}\))?(?:[,;/|+&]? ?(?i:or|або|чи|или) |[,;] ?(?=[A-ZА-ЯІЇЄҐ]))"
@@ -404,24 +404,8 @@ def regions_in(text: str) -> list[str]:
     return [name for name, rx in _REGION_RES.items() if rx.search(text)]
 
 
-# The places known before #30, with the spellings of that time.
-FIRST_REGIONS = {
-    "Worldwide": r"worldwide|anywhere|globally",
-    "Europe": r"europe|eu|european union|європ\w*",
-    "Ukraine": r"ukraine|україн\w*",
-    "US": r"(?-i:US|USA)|u\.s\.(?:a\.)?|united states",
-    "UK": r"uk|united kingdom|great britain",
-    "Canada": r"canada",
-    "Poland": r"poland|польщ\w*",
-    "Germany": r"germany|німеччин\w*",
-    "LATAM": r"latam|latin america",
-}
-_FIRST = "(?:" + "|".join(FIRST_REGIONS.values()) + ")"
-_ENDS_WITH_FIRST = re.compile(rf"(?<!\w){_FIRST}$", re.IGNORECASE)
-_STARTS_WITH_FIRST = re.compile(rf"{_FIRST}(?!\w)", re.IGNORECASE)
 # "X only" and "located in X" in a description may be about a benefit, a client or the product.
-# The first places restrict in any sentence, as before #30. The others only right after these
-# phrases; anything else is unclear: UNKNOWN, never a drop.
+# They restrict only right after these phrases; anything else is unclear: UNKNOWN, never a drop.
 _LIMITS_WHO = re.compile(
     r"(?:(?:this|the) (?:position|role|job|vacancy) is )?(?:we(?: are|'re)? )?(?:only |no )?"
     r"(?:(?:accept(?:ing)?|consider(?:ing)?|hir(?:e|ing)|open (?:to|for)|looking for) )*(?:only )?"
@@ -448,8 +432,8 @@ _LEAD_IN = re.compile(
     r"|requirements?|no agencies)\s*[,;:(–—-]\s*)?",
     re.IGNORECASE,
 )
-# "?" and a line that ends with ":" belong to what follows them.
-_NEW_SENTENCE = re.compile(r"!|\. |(?<!:)\n")
+# "?", a line that ends with ":" and a line break before a small letter do not end a sentence.
+_NEW_SENTENCE = re.compile(r"!|\. |(?<!:)\n(?![a-zа-яіїєґ])")
 
 
 _MORE_PLACES = re.compile(
@@ -473,7 +457,7 @@ class _Restriction(NamedTuple):
     around: str  # the sentence or bracket it stands in: other places named there count too
     goes_on: str  # what follows "or" next to the list and is not a region: "or Narnia"
     cut: bool  # part of it was not read: my country may be named there
-    unclear: str  # "X only", "located in X" that may not be about the candidate
+    unclear: str  # sentences with "X only", "located in X", maybe not about the candidate
 
 
 def _denied(before: str) -> bool:
@@ -498,18 +482,21 @@ def _restriction(title: str, desc: str) -> _Restriction:
         if cue["in"]:
             after = fold(text[cue.end() : cue.end() + _SENTENCE_SPAN])
             m = _LIST_AFTER.match(after, 0, _LIST_SPAN)
-            if not m:
-                continue
-            taken = cue.end() + m.end()
+            taken = cue.end() + m.end() if m else taken
             subject = _last_words(text, cue.start())
             if not _CANDIDATE.search(subject) or _ORG.search(subject):
                 continue
+            if not m:  # maybe a city, which only the engine knows: "based in Kyiv"
+                if len(unclear) < _MAX_RESTRICTIONS:
+                    unclear.append(_SENTENCE_END.split(after, maxsplit=1)[0])
+                continue
             if _denied(text[max(0, cue.start() - 80) : cue.start()]):
                 continue
-            if cue.start() > len(title) and not _STARTS_WITH_FIRST.match(m[0]):
+            if cue.start() > len(title):
                 who = text[max(0, cue.start() - _SENTENCE_SPAN) : cue.start()]
                 if not _limits(_MUST_BE, who, _MORE_PLACES.sub("", after[m.end() :])):
-                    unclear.append(m[0])
+                    if len(unclear) < _MAX_RESTRICTIONS:
+                        unclear.append(m[0] + _SENTENCE_END.split(after[m.end() :], maxsplit=1)[0])
                     continue
             rest, *ended = _SENTENCE_END.split(after[m.end() :], maxsplit=1)
             cut |= not ended and cue.end() + _SENTENCE_SPAN < len(text)
@@ -523,11 +510,12 @@ def _restriction(title: str, desc: str) -> _Restriction:
             m = _LIST_BEFORE.search(before, max(0, len(before) - _LIST_SPAN))
             if not m or _denied(before[: m.start()]):
                 continue
-            if cue.start() > len(title) and not _ENDS_WITH_FIRST.search(m[0]):
-                if not _limits(
-                    _LIMITS_WHO, before[: m.start()], text[cue.end() : cue.end() + _SENTENCE_SPAN]
-                ):
-                    unclear.append(m[0])
+            if cue.start() > len(title):
+                rest = text[cue.end() : cue.end() + _SENTENCE_SPAN]
+                if not _limits(_LIMITS_WHO, before[: m.start()], rest):
+                    if len(unclear) < _MAX_RESTRICTIONS:
+                        sentence = _SENTENCE_END.split(before)[-1]
+                        unclear.append(sentence + _SENTENCE_END.split(rest, maxsplit=1)[0])
                     continue
             *started, rest = _SENTENCE_START.split(before[: m.start()])
             cut |= not started and start > taken
@@ -535,6 +523,7 @@ def _restriction(title: str, desc: str) -> _Restriction:
         found += [r for r in regions_in(m[0]) if r not in found]
         around += [m[0], rest]
         goes_on += [rest] if more else []
+    cut |= len(unclear) == _MAX_RESTRICTIONS  # more may have been left out
     return _Restriction(found, "\n".join(around), "\n".join(goes_on), cut, "\n".join(unclear))
 
 
