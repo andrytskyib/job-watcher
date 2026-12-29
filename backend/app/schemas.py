@@ -143,7 +143,7 @@ class ProfileQuery(BaseModel):
     hybrid_ok: bool | None = None
     office_ok: bool | None = None
     locations: Kws = []
-    country: Text | None = None
+    country: Kws = Field([], description="Repeatable: country=Romania&country=Ukraine")
     seniority: list[Seniority] = []
     employment_type: list[EmploymentType] = []
     salary_min: int | None = Field(None, ge=0, le=MAX_SALARY)
@@ -184,7 +184,7 @@ class ProfileQuery(BaseModel):
                 hybrid_ok=hybrid_ok,
                 office_ok=office_ok,
                 my_locations=locations,
-                my_country=self.country,
+                my_countries=self.country,
             )
         must, mode = (self.must, self.must_mode) if self.must else (self.include, "any")
         return FilterProfile(

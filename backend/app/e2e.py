@@ -53,7 +53,14 @@ _WORKER_RE = re.compile(r"\d{1,2}")  # caps the number of worker databases
 _NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _FAKE = "/__fake_sources__/"
 _FAKE_PATH_RE = re.compile(r"w(\d{1,2})/(.+)")  # w<worker>/<path>, as _WorkerFetcher asks
-_DATES = ("published_at", "first_seen_at", "last_seen_at", "last_run_at", "status_changed_at")
+_DATES = (
+    "published_at",
+    "expires_at",
+    "first_seen_at",
+    "last_seen_at",
+    "last_run_at",
+    "status_changed_at",
+)
 _STATE = ("status", "notes", "status_changed_at")  # per user, not columns of vacancies
 
 _worker: ContextVar[str] = ContextVar("e2e_worker", default="0")

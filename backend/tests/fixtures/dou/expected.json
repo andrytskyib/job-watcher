@@ -20,6 +20,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-11T15:46:27",
+    "expires_at": null,
     "description_prefix": "Огляд\nВакансія передбачає військову службу у Центрі інноваці"
   },
   {
@@ -43,6 +44,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-10T10:08:48",
+    "expires_at": null,
     "description_prefix": "We power people’s progress.\nAt Preply, we create life-changi"
   },
   {
@@ -66,6 +68,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-10T09:12:50",
+    "expires_at": null,
     "description_prefix": "Svitla Systems Inc. is looking for a Senior Front End Develo"
   },
   {
@@ -89,6 +92,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-09T13:46:53",
+    "expires_at": null,
     "description_prefix": "Ми шукаємо Middle/Senior Shopify Full-Stack Developer, який "
   },
   {
@@ -112,6 +116,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-09T12:16:29",
+    "expires_at": null,
     "description_prefix": "Data Visualization Specialist\nPosition: Data Visualization S"
   },
   {
@@ -135,6 +140,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-09T08:16:23",
+    "expires_at": null,
     "description_prefix": "Шукаємо інженера, який сам пише код і веде продуктову ініціа"
   },
   {
@@ -158,6 +164,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-07T12:18:06",
+    "expires_at": null,
     "description_prefix": "About you\nYou are a proactive, solutions-oriented engineer w"
   },
   {
@@ -181,6 +188,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-07T11:55:26",
+    "expires_at": null,
     "description_prefix": "About EXB Soft\nEXB Soft helps businesses extend their develo"
   },
   {
@@ -204,6 +212,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-04T17:37:45",
+    "expires_at": null,
     "description_prefix": "At\nLegalpunkt\n, we are building the next-generation Legal AI"
   },
   {
@@ -227,6 +236,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-04T15:07:20",
+    "expires_at": null,
     "description_prefix": "Playtech’s\nCasino unit\nis looking for a proactive\nMiddle Fro"
   },
   {
@@ -250,6 +260,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-03T10:11:44",
+    "expires_at": null,
     "description_prefix": "Про вакансію\n12-та\nбригада спеціального призначення «Азов» —"
   },
   {
@@ -273,6 +284,7 @@
     "category": "Front End",
     "industry": null,
     "published_at": "2026-12-02T13:55:38",
+    "expires_at": null,
     "description_prefix": "LIS (Лабораторія інформаційних систем) — продуктова IT-компа"
   }
 ]

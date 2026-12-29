@@ -94,7 +94,7 @@ Profile params (four reuse today's names and change meaning, see *Retired and ch
 | `nice` | `nice_to_have` | text list |
 | `exclude_kw` | `exclude_keywords` (title + description) | text list |
 | `remote_ok`, `hybrid_ok`, `office_ok` | `work_format.*_ok` | `1` \| `0` |
-| `locations`, `country` | `work_format.my_locations`, `.my_country` | text |
+| `locations`, `country` | `work_format.my_locations`, `.my_countries` | text list (`country=Romania&country=Ukraine`; an old single `country` link still works) |
 | `seniority` | `seniority` | `intern…principal` |
 | `employment_type` | `employment_types` | `full-time,part-time,contract,b2b,freelance` |
 | `salary_min`, `salary_max`, `currency`, `period` | `salary.*` | int; `USD`…; `hour` \| `month` \| `year` |
@@ -176,7 +176,9 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
   time zone · Companies & domains · Freshness & view. Each **section** carries a "can hide" badge
   with a tooltip; soft fields say "(score only)" in their label (nice to have, company whitelist).
   Lists of fixed values (categories, seniority, employment, sources, status) are checkbox chips. The panel root keeps `data-testid="filters"`. Labels match the e2e specs ("Remote OK",
-  "My locations", "Must have", "Profile min salary (USD)", "Exclude keywords (profile)", "Company blacklist", …).
+  "My locations", "My countries", "Must have", "Profile min salary (USD)", "Exclude keywords (profile)", "Company blacklist", …).
+- "My countries" is a chip list like "My locations". It suggests European countries (a native
+  `<datalist>`) and accepts any other text. Its help text says that a job has to fit one of them.
 - Card (`.card`, `data-testid="vacancy-card"`): score badge (0–100, text + colour
   band ≥ 80 / 60–79 / < 60), title link → detail, `new` chip, company, location, work format,
   salary (when not USD, the converted value follows as "(≈ $3,200 USD)"), age; chips: MATCH reasons, `unverified:
@@ -212,6 +214,10 @@ sentence, one action) and **error** (`role="alert"`, what failed, *Retry*) state
   `mat-slide-toggle` ("one message per run"), Edit (→ `/vacancies` with the profile loaded), Duplicate, Delete (confirm dialog).
 - Notice when the Telegram bot is not configured (`TELEGRAM_BOT_TOKEN` in
   `backend/.env`).
+- *Ready-made profiles*, below the list and in the empty state: Ukraine (Ukraine; remote, hybrid,
+  office), Europe (Romania, Ukraine; remote, hybrid, office), Worldwide (Romania, Ukraine; remote
+  only). *Add* creates an ordinary profile: not active, Telegram off, and "Europe 2" if the name
+  is taken. Nothing is added by itself.
 - Empty: "No saved profiles", *Set filters* → `/vacancies`.
 
 ### 5. Pipeline (`/pipeline`)

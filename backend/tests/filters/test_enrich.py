@@ -7,7 +7,17 @@ from typing import Any
 
 import pytest
 
-from app.filters.enrich import _PROVENANCE_KEYS, _text_salary, clean_text, enrich, has_token
+from app.filters.enrich import (
+    _PROVENANCE_KEYS,
+    _REGIONS,
+    REGION_PARENTS,
+    _restriction,
+    _text_salary,
+    clean_text,
+    enrich,
+    has_token,
+    regions_in,
+)
 from app.scrapers.base import VacancyDTO
 
 
@@ -95,6 +105,20 @@ def test_work_format(kw: dict[str, Any], fmt: str | None, prov: str) -> None:
         ({"description": "Our HQ is based in the US. We hire across Ukraine"}, [], "unknown"),
         ({"description": "The company is located in the UK"}, [], "unknown"),
         ({"location": "Kyiv"}, [], "unknown"),
+        # a list is read whole, on either side of the cue
+        ({"title": "Dev (US & Canada only)"}, ["US", "Canada"], "parsed"),
+        (
+            {"description": "You must be based in the EU, UK or Ukraine"},
+            ["Europe", "Ukraine", "UK"],
+            "parsed",
+        ),
+        ({"description": "Our HQ is located in the US only"}, [], "unknown"),
+        ({"description": "Candidates must be living in România"}, ["Romania"], "parsed"),
+        # names inside other names
+        ({"location": "South Africa"}, ["South Africa"], "explicit"),
+        ({"location": "Belfast, Northern Ireland"}, ["UK"], "explicit"),
+        ({"location": "New South Wales"}, [], "unknown"),
+        ({"location": "New Mexico"}, [], "unknown"),
     ],
 )
 def test_remote_regions(kw: dict[str, Any], regions: list[str], prov: str) -> None:
@@ -305,6 +329,18 @@ def test_long_whitespace_is_linear() -> None:
     assert _text_salary(text) is None
     assert enrich(vac(title=text, description=text, location=text)).salary_min is None
     assert time.perf_counter() - start < 0.5
+
+
+def test_region_table_is_consistent() -> None:
+    assert [r for r in _REGIONS if regions_in(r) != [r]] == []  # finds its own name, only that
+    assert {c for kids in REGION_PARENTS.values() for c in kids} <= set(_REGIONS)
+
+
+@pytest.mark.parametrize("text", [" x only" * 7000, " Ukraine only" * 3800, "Ukraine " * 6000])
+def test_restriction_scan_is_bounded(text: str) -> None:
+    start = time.perf_counter()
+    _restriction("", text + " only")
+    assert time.perf_counter() - start < 2
 
 
 def test_clean_text_matches_the_regex_it_replaced() -> None:

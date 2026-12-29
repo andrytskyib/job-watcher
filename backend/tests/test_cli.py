@@ -1,6 +1,7 @@
 """`python -m app.cli`: run-once, scrape, explain. In-process, so the socket guard holds."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -127,6 +128,16 @@ def test_explain_without_decisions(
     v = add()
     assert main(["explain", str(v.id)]) == 0
     assert "no filter decisions" in capsys.readouterr().out
+
+
+def test_explain_says_a_job_has_expired(
+    user: User, add: Callable[..., Vacancy], dev_db: Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    live, gone = add(), add(expires_at=datetime(2026, 1, 2))
+    assert main(["explain", str(live.id)]) == 0
+    assert "expired" not in capsys.readouterr().out
+    assert main(["explain", str(gone.id)]) == 0
+    assert "expired 2026-01-02" in capsys.readouterr().out
 
 
 def test_explain_prints_decision_trace(

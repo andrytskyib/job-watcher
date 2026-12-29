@@ -5,9 +5,9 @@ Missing or unknown data is never a reason to drop.
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 
 class Verdict(StrEnum):
@@ -51,7 +51,21 @@ class WorkFormatPrefs(BaseModel):
     hybrid_ok: bool = True
     office_ok: bool = True
     my_locations: list[str] = []  # cities, matched via aliases (Kyiv/Kiev/Київ)
-    my_country: str | None = None  # for "remote, US only" style restrictions
+    # where I can work: remote restrictions, and offices if no cities. Capped: each name costs
+    # ~100 regex searches (200 chars = the old single field's limit)
+    my_countries: Annotated[
+        list[Annotated[str, StringConstraints(max_length=200)]], Field(max_length=50)
+    ] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_country(cls, data: Any) -> Any:
+        """Profiles saved before #30 hold one `my_country`: read it as a list of one."""
+        if not isinstance(data, dict) or "my_country" not in data:
+            return data
+        old = data["my_country"]
+        rest = {k: v for k, v in data.items() if k != "my_country"}
+        return {"my_countries": [old] if old else [], **rest}
 
 
 MAX_SALARY = 10_000_000

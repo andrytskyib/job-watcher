@@ -15,6 +15,15 @@ def _cap(n: int) -> AfterValidator:
     return AfterValidator(lambda s: s[:n] if s is not None else s)
 
 
+def _cap_tags(tags: list[str]) -> list[str]:
+    return [t[:100] for t in tags[:50]]
+
+
+def _real_expiry(d: datetime | None) -> datetime | None:
+    """A date before 2001 (0, 1970-01-01) is a placeholder: unknown, and unknown never hides."""
+    return d if d is not None and d.year > 2000 else None
+
+
 Short = Annotated[str, _cap(300)]
 MAX_DESCRIPTION = 100_000
 
@@ -34,8 +43,8 @@ class VacancyDTO(BaseModel):
     # raw, e.g. "Київ, Львів" or "Countries of Europe or Ukraine"
     location: Annotated[str | None, _cap(300)] = None
     work_format: WorkFormat | None = None
-    employment_type: str | None = None
-    seniority: str | None = None
+    employment_type: Annotated[str | None, _cap(300)] = None
+    seniority: Annotated[str | None, _cap(300)] = None
     experience_years: float | None = None
     english_level: str | None = None  # "A1".."C2", or "none" = explicitly not required
     salary_min: int | None = None
@@ -44,10 +53,12 @@ class VacancyDTO(BaseModel):
     salary_period: SalaryPeriod | None = None
     description: Annotated[str, _cap(MAX_DESCRIPTION)] = ""  # plain text, no HTML
     description_is_full: bool = False  # False = snippet only: must-have can't MISMATCH on it
-    tags: list[str] = Field(default_factory=list)
+    tags: Annotated[list[str], AfterValidator(_cap_tags)] = Field(default_factory=list)
     category: str | None = None
-    industry: str | None = None
+    industry: Annotated[str | None, _cap(100)] = None
     published_at: datetime | None = None  # naive UTC
+    # naive UTC; past it the job is not shown
+    expires_at: Annotated[datetime | None, AfterValidator(_real_expiry)] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -68,6 +79,9 @@ class Fetcher(Protocol):
 
 class BaseScraper(ABC):
     name: ClassVar[str]  # registry key; sources.yaml refers to the class name
+    # fetch() returns every open job of the search. Only then does a missing job mean a closed one;
+    # from a list of the newest jobs it may just have scrolled off.
+    complete_listing: ClassVar[bool] = False
 
     def __init__(self, fetcher: Fetcher) -> None:
         self.fetcher = fetcher

@@ -47,6 +47,9 @@ CASES: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], dict[str,
      {"work_format": "remote"},
      {"work_format": "remote", "title": "Dev (Remote, US only)",
       "description": "Candidates must be located in the US."}, None),
+    ("countries", {"country": ["Romania", "Ukraine"]},
+     {"work_format": "office", "location": "Cluj-Napoca"},
+     {"work_format": "office", "location": "Berlin"}, {"work_format": "office"}),
     ("seniority", {"seniority": ["senior"]},
      {"seniority": "senior"}, {"seniority": "junior"}, {"title": "Developer"}),
     ("employment_type", {"employment_type": ["full-time"]},
@@ -82,7 +85,8 @@ CASES: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], dict[str,
 
 UNKNOWN_FILTER = {
     "categories": "category", "must": "must_have", "remote_ok": "work_format",
-    "locations": "work_format", "seniority": "seniority", "employment_type": "employment_type",
+    "locations": "work_format", "countries": "work_format", "seniority": "seniority",
+    "employment_type": "employment_type",
     "salary_min": "salary", "english": "english",
 }  # fmt: skip
 

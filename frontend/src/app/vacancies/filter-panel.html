@@ -89,16 +89,14 @@
       [values]="f.locations"
       (changed)="set({ locations: $event })"
     />
-    <div class="field">
-      <label for="ctry">My country</label>
-      <input
-        id="ctry"
-        maxlength="200"
-        placeholder="e.g. Ukraine"
-        [value]="f.country ?? ''"
-        (change)="set({ country: text($any($event.target).value) })"
-      />
-    </div>
+    <app-keywords
+      label="My countries"
+      placeholder="e.g. Ukraine, Enter to add"
+      hint="A job has to fit one of these. Hybrid and office jobs must be located there, or in My locations if you set any."
+      [options]="countries"
+      [values]="f.country"
+      (changed)="set({ country: $event })"
+    />
   </div>
 </details>
 

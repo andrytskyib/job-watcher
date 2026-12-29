@@ -42,6 +42,15 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _fixed_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+    """load_sources() reads a fixed list: a new source must not change unrelated tests. Tests of
+    the real config/sources.yaml pass CONFIG_PATH."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "sources_file", FIXTURES / "sources.yaml")
+
+
+@pytest.fixture(autouse=True)
 def _no_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
     """A bot token in backend/.env must not reach tests; test_notifier sets its own."""
     from app.config import settings

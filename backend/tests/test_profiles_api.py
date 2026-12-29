@@ -95,6 +95,24 @@ def test_profile_names_are_unique_per_user(user, client, db: Session):
     assert client.patch(f"/api/profiles/{b}", json={"name": "theirs"}).status_code == 200
 
 
+def test_saved_my_country_comes_back_as_a_list(user, client, db: Session):
+    """Saved before #30. The stored JSON stays as it is until the next save."""
+    old = {"work_format": {"remote_ok": True, "my_country": "Ukraine"}}
+    db.add(FilterProfileRow(name="old", profile=old, user_id=user.id))
+    db.commit()
+    work_format = client.get("/api/profiles").json()[0]["profile"]["work_format"]
+    assert work_format["my_countries"] == ["Ukraine"] and "my_country" not in work_format
+
+
+def test_countries_are_capped(client):
+    for countries, status in ((["Ukraine"] * 50, 201), (["Ukraine"] * 51, 422), (["x" * 201], 422)):
+        body = {
+            "name": f"n{len(countries)}",
+            "profile": {"work_format": {"my_countries": countries}},
+        }
+        assert client.post("/api/profiles", json=body).status_code == status
+
+
 def test_invalid_stored_profile_is_left_out_not_a_500(user, client, db: Session, caplog):
     db.add_all(
         [

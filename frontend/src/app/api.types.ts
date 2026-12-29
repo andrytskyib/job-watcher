@@ -1199,8 +1199,11 @@ export interface components {
        * @default true
        */
       hybrid_ok: boolean;
-      /** My Country */
-      my_country?: string | null;
+      /**
+       * My Countries
+       * @default []
+       */
+      my_countries: string[];
       /**
        * My Locations
        * @default []
@@ -1912,7 +1915,8 @@ export interface operations {
         hybrid_ok?: boolean | null;
         office_ok?: boolean | null;
         locations?: string[];
-        country?: string | null;
+        /** @description Repeatable: country=Romania&country=Ukraine */
+        country?: string[];
         seniority?: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
         employment_type?: ('full-time' | 'part-time' | 'contract' | 'b2b' | 'freelance')[];
         salary_min?: number | null;
@@ -2014,7 +2018,8 @@ export interface operations {
         hybrid_ok?: boolean | null;
         office_ok?: boolean | null;
         locations?: string[];
-        country?: string | null;
+        /** @description Repeatable: country=Romania&country=Ukraine */
+        country?: string[];
         seniority?: ('intern' | 'junior' | 'middle' | 'senior' | 'lead' | 'principal')[];
         employment_type?: ('full-time' | 'part-time' | 'contract' | 'b2b' | 'freelance')[];
         salary_min?: number | null;

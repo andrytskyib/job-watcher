@@ -21,7 +21,7 @@ Unique on `(source, external_id)`.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| source | str(50) | scraper `name` (`dou`, `djinni`, `linkedin`), see *Source kind* |
+| source | str(50) | scraper `name` (`dou`, `djinni`, …), see *Source kind* |
 | external_id | str(200) | id at the source |
 | url | str(1000) | |
 | title | str(500) | |
@@ -41,8 +41,9 @@ Unique on `(source, external_id)`.
 | english_level | str(10) \| null | `A1`..`C2`, or `none` = explicitly not required |
 | industry | str(100) \| null | enrichment |
 | published_at | datetime \| null | |
+| expires_at | datetime \| null | stated by the source, null = it doesn't say. Past it the job leaves the list, counts, detail page and Telegram, except for a user who gave it a status or notes |
 | first_seen_at, last_seen_at | datetime | default now |
-| closed_at | datetime \| null | set after missing from 2+ runs |
+| closed_at | datetime \| null | set after missing from 2+ runs of a source that lists every open job |
 | missed_runs | int | consecutive runs it was missing from; default 0 |
 | reposted_from | FK → `vacancies.id` \| null | original of a repost; `SET NULL` on delete |
 | dedupe_key | str(800), indexed | `app/services/dedupe.py` |
@@ -124,8 +125,8 @@ Runtime state for a source; the declarative list lives in `config/sources.yaml`.
 
 `Vacancy.source` and `Source.kind` are free strings validated against the scraper registry
 (`scraper_names()` in `app/scrapers/registry.py`): the value must be a scraper's `name`, so
-adding a source needs no model or enum change. Keys today: `dou`, `djinni`, `linkedin`
-(`LinkedInEmailScraper`, module `linkedin_email.py`).
+adding a source needs no model or enum change. Keys today: `dou`, `djinni`, `happymonday`,
+`himalayas`, `jobicy`, `linkedin` (`LinkedInEmailScraper`, module `linkedin_email.py`).
 
 ### `filter_profiles` (`FilterProfileRow`)
 
@@ -192,6 +193,6 @@ Defined in `backend/app/scrapers/base.py`. A parser fills only facts the source 
 | description | str | plain text, no HTML |
 | description_is_full | bool | `False` = snippet; must-have can't MISMATCH on it |
 | tags | list[str] | |
-| published_at | datetime \| None | naive UTC |
+| published_at, expires_at | datetime \| None | naive UTC |
 
 See the source of truth for any fields added after this doc.

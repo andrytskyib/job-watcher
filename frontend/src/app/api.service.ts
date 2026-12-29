@@ -6,7 +6,7 @@ import { toParams } from './vacancies/profile-params';
 
 type Schemas = components['schemas'];
 
-export const SOURCES = ['dou', 'djinni', 'linkedin'] as const;
+export const SOURCES = ['dou', 'djinni', 'happymonday', 'himalayas', 'jobicy', 'linkedin'] as const;
 export const STATUSES = ['new', 'saved', 'applied', 'interview', 'rejected', 'hidden'] as const;
 export type Status = (typeof STATUSES)[number];
 export type Sort = '-score' | 'date' | '-date' | 'salary' | '-salary';

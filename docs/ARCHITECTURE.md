@@ -73,7 +73,9 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   seen within 30 days, is a repost: `reposted_from` is set and the original `first_seen_at`
   kept; only for kinds whose every source answered, as for closing. A vacancy missing from 2
   runs is closed, but only for kinds whose every source answered with items and none is
-  disabled (unknown ≠ missing).
+  disabled (unknown ≠ missing), and only if the scraper lists every open job
+  (`BaseScraper.complete_listing`: Djinni, Happy Monday). A list of the newest jobs (DOU,
+  Himalayas, Jobicy) closes nothing and links no reposts.
 - **Filter engine** (`app/filters/engine.py`): pure function
   `evaluate(profile, vacancy, *, rates, now, first_seen_at=None) -> Decision`. No DB, no
   network; `rates` and `now` injected; the pipeline passes the stored `first_seen_at` (the age
@@ -157,7 +159,8 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
 `unverified`, `mismatch_reasons` (hard MISMATCH reasons) and `salary_usd_min/max` (a non-USD
 salary converted with the engine's rates, for display). Param names: `docs/UI_DESIGN.md`.
 `GET /api/vacancies/summary` gives the dashboard's counts (no profile applied): `by_source`
-(global), `by_status` (every status; the caller's own) and `new_24h` (posted, else
+(every user's jobs, less the expired ones the caller hasn't touched: ADR 0005, decision 15),
+`by_status` (every status; the caller's own) and `new_24h` (posted, else
 first seen, within 24 h of the app clock); the dashboard gets its Matches counts from the list
 endpoint.
 

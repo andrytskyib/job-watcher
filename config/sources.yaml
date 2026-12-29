@@ -26,6 +26,84 @@ sources:
     params: { primary_keyword: JavaScript }
     fixture: djinni/page.html
 
+  - name: djinni-fullstack
+    enabled: true
+    scraper: DjinniScraper
+    base_url: https://djinni.co/jobs/
+    params: { primary_keyword: Fullstack }
+    fixture: djinni/fullstack/page.html
+
+  - name: djinni-nodejs
+    enabled: true
+    scraper: DjinniScraper
+    base_url: https://djinni.co/jobs/
+    params: { primary_keyword: Node.js }
+    fixture: djinni/nodejs/page.html
+
+  - name: djinni-reactjs
+    enabled: true
+    scraper: DjinniScraper
+    base_url: https://djinni.co/jobs/
+    params: { primary_keyword: React.js }
+    fixture: djinni/reactjs/page.html
+
+  - name: happymonday-frontend
+    enabled: true
+    scraper: HappyMondayScraper
+    base_url: https://happymonday.ua/jobs-feed.json
+    params: { category: frontend-developer, per_page: 100 }
+    fixture: happymonday/frontend/feed.json
+
+  - name: happymonday-fullstack
+    enabled: true
+    scraper: HappyMondayScraper
+    base_url: https://happymonday.ua/jobs-feed.json
+    params: { category: fullstack-developer, per_page: 100 }
+    fixture: happymonday/fullstack/feed.json
+
+  # Himalayas and Jobicy list only the newest jobs: they never close a vacancy, its expiry date
+  # hides it. Himalayas caches a search for 4 h. The "full stack" entries share the fixture of
+  # their country.
+  - name: himalayas-frontend-ro
+    enabled: true
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: frontend, country: RO, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-frontend-ua
+    enabled: true
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: frontend, country: UA, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ua/feed.json
+
+  - name: himalayas-fullstack-ro
+    enabled: true
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: full stack, country: RO, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-fullstack-ua
+    enabled: true
+    scraper: HimalayasScraper
+    base_url: https://himalayas.app/jobs/api/search
+    params: { q: full stack, country: UA, sort: recent }
+    interval_minutes: 240
+    fixture: himalayas/ua/feed.json
+
+  - name: jobicy-engineering
+    enabled: true
+    scraper: JobicyScraper
+    base_url: https://jobicy.com/api/jobs
+    interval_minutes: 120 # the API asks for a pass at most once an hour
+    params: { count: 100, industry: engineering, geo: 'romania,ukraine' }
+    fixture: jobicy/feed.json
+
   - name: linkedin-alerts
     enabled: false # IMAP job-alert emails only; never scrape LinkedIn (ADR 0003)
     scraper: LinkedInEmailScraper

@@ -1,0 +1,644 @@
+{
+ "comments": "Search results come 20 to a page. Pass ?page=2, ?page=3 and so on for more; there is no cursor on search. Cursor pagination (nextCursor) is only on /jobs/api, the browse feed. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1798122763,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 12,
+ "jobs": [
+  {
+   "title": "Front End Engineer",
+   "excerpt": "Position: Front End Engineer Salary: £50k - £65k Line Manager/Reports to: Front End Team Lead Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain About MillTech FX is the world's largest financial market, with over $9.",
+   "companyName": "MillTech",
+   "companySlug": "milltech",
+   "companyLogo": "https://cdn-images.himalayas.app/7wnnej3j8d74k6u9cmnnd3fvwbje",
+   "employmentType": "Full Time",
+   "minSalary": 50000,
+   "maxSalary": 65000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "GBP",
+   "locationRestrictions": [
+    "Hungary",
+    "Italy",
+    "Romania",
+    "Slovakia",
+    "Spain",
+    "United Kingdom"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Frontend-Engineer",
+    "Front-End-Developer",
+    "Web-Developer",
+    "React-Developer",
+    "Typescript-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Position: <strong>Front End Engineer</strong></p><p>Salary: £50k - £65k</p><p>Line Manager/Reports to: Front End Team Lead</p><p>Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain</p><h3>About <a href=\"https://himalayas.app/companies/milltech\">MillTech</a>\n</h3><p>FX is the world's largest financial market, with over $9.6 trillion traded every day.[1] <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was built to bring transparency and fairness to it.</p><p>Every year, organisations lose millions to currency moves they never hedged.[2] They also lose money to FX pricing they can't see and treasury processes that still run on spreadsheets and phone calls. <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives corporates, asset managers and institutions direct access to transparent, multi-bank FX execution and hedging. Through a single platform, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives its clients access to preferential exchange rates from more than 15 leading global banks. Its independent, fixed-fee business model and third-party analysis of trading costs bring greater transparency, while its technology automates many of the manual tasks involved in managing currencies.</p><p><a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was founded in 2019, and our platform supports over $500bn of FX transactions a year. Euromoney named us the world's best FX risk management solution for three years running, and we were recently named on the 2026 Deloitte Technology Fast 50. In April 2026, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> secured a $60 million minority investment from Apax Digital Funds, valuing the business at $325 million. Apax is also a client.</p><h3>About the role</h3><p>You'll be a front end engineer in a cross-functional team, working with product, design, QA and FX and treasury specialists. The products you'll work on include FX execution, Cash management, Interest rate hedging and our Risk advisory, analytics and AI services.</p><p>Our users are treasurers, CFOs and fund operations teams. Your job is to make complex financial workflows feel simple, while keeping the systems behind them correct, auditable and fast.</p><p>We're an AI-native engineering team. We use AI across the software lifecycle: discovery, design, coding, review, testing and operations. We want people who'll push that further. We also work in a domain where correctness, audit-ability and security come first, and we hold AI-assisted work to the same bar as everything else. It's move fast and don't break things. If you're excited by both, you'll fit in well.</p><h3>In this role, you will:</h3><ul> <li>Own and ship end-to-end product features from first sketch to production on AWS, used every day by clients managing real money.</li> <li>Build React/TypeScript interfaces for complex financial workflows integrated with banks, client systems and fund platforms.</li> <li>Prototype and ship new data, analytics and AI capabilities to production in our platform that solve real client needs</li> <li>Collaborate with our Product and Research teams to evolve our platform and improve the end user experience: ideating and testing product ideas, contributing to architecture decisions, and helping us balance speed with long-term sustainability.</li> <li>Make correctness, security, observability and automation part of everything you do.</li> <li>Use AI tools across the whole development lifecycle, sharing and systematising what works so the team gets faster together.</li> </ul><h3>You may be a good fit if you:</h3><ul> <li>Are proficient in JavaScript, TypeScript or similar languages and have experience shipping production cloud-native web applications.</li> <li>Have cloud-native experience on AWS, infrastructure as code (CDK, Terraform or similar) and event-driven architectures (SQS, Kafka, RabbitMQ or similar).</li> <li>Have experience with coding agents, AI coding tools, context engineering or building AI features natively into user-facing products.</li> <li>Maintain strong knowledge of the latest developments in LLM capabilities, implementation patterns, and AI product development stacks.</li> <li>Have a track record of improving engineering practice: testing, CI/CD, observability or developer experience.</li> <li>Have experience building FX, payments, trading, treasury, cash management or other financial systems.</li> <li>Like owning a problem end-to-end and can navigate ambiguity with ease.</li> <li>Operate with a high degree of honesty and personal integrity and an eagerness to help others with empathy.</li> </ul><p><strong>We encourage you to apply even if you do not believe you meet every single qualification.</strong> We'd rather see your work than have you rule yourself out.</p><h3>What we offer</h3><ul> <li>Competitive salary, reviewed annually.</li> <li>25 days of annual leave plus bank holidays and an additional day per year of service</li> <li>Pension scheme with employer contributions.</li> <li>Remote-first working, within ±2 hours of UK time.</li> <li>Excellent staff development and training opportunities.</li> <li>Gym membership contributions.</li> <li>Medical insurance.</li> <li>Life insurance.</li> <li>Enhanced maternity and paternity leave.</li> <li>Monthly lifestyle and wellness contribution (up to £70 a month).</li> <li>EV and cycle to work scheme.</li> </ul><h3>How to apply?</h3><p>We would love to hear from you if you think that you’re a good fit for this role. To apply you should complete the online application form and upload your CV before the date the offer for this role closes. One of the team will then be in touch with you to discuss the next steps.</p><p>[1] Bank for International Settlements, Triennial Central Bank Survey: OTC foreign exchange turnover in April 2025 (September 2025). </p><p>[2] Kyriba, Currency Impact Report (January 2023): North American and European multinationals reported $47.2bn of currency headwinds to earnings in Q3 2022 alone. </p><p>Salary: £50,000 - £65,000</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1798122763,
+   "expiryDate": 1803306762,
+   "applicationLink": "https://himalayas.app/companies/milltech/jobs/front-end-engineer?utm_source=api",
+   "guid": "https://himalayas.app/companies/milltech/jobs/front-end-engineer"
+  },
+  {
+   "title": "Full Stack Engineer",
+   "excerpt": "Position: Full Stack Engineer Salary: £60k - £75k Line Manager/Reports to: the Team Lead Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain About MillTech FX is the world's largest financial market, with over $9.",
+   "companyName": "MillTech",
+   "companySlug": "milltech",
+   "companyLogo": "https://cdn-images.himalayas.app/7wnnej3j8d74k6u9cmnnd3fvwbje",
+   "employmentType": "Full Time",
+   "minSalary": 60000,
+   "maxSalary": 75000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "GBP",
+   "locationRestrictions": [
+    "Hungary",
+    "Italy",
+    "Romania",
+    "Slovakia",
+    "Spain",
+    "United Kingdom"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Full-Stack-Engineer",
+    "Full-Stack-Developer",
+    "Software-Engineer",
+    "Backend-Engineer",
+    "Frontend-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Position: <strong>Full Stack Engineer</strong></p><p>Salary: £60k - £75k</p><p>Line Manager/Reports to: the Team Lead</p><p>Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain</p><h3>About <a href=\"https://himalayas.app/companies/milltech\">MillTech</a>\n</h3><p>FX is the world's largest financial market, with over $9.6 trillion traded every day.[1] <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was built to bring transparency and fairness to it.</p><p>Every year, organisations lose millions to currency moves they never hedged.[2] They also lose money to FX pricing they can't see and treasury processes that still run on spreadsheets and phone calls. <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives corporates, asset managers and institutions direct access to transparent, multi-bank FX execution and hedging. Through a single platform, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives its clients access to preferential exchange rates from more than 15 leading global banks. Its independent, fixed-fee business model and third-party analysis of trading costs bring greater transparency, while its technology automates many of the manual tasks involved in managing currencies.</p><p><a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was founded in 2019, and our platform supports over $500bn of FX transactions a year. Euromoney named us the world's best FX risk management solution for three years running, and we were recently named on the 2026 Deloitte Technology Fast 50. In April 2026, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> secured a $60 million minority investment from Apax Digital Funds, valuing the business at $325 million. Apax is also a client.</p><h3>About the role</h3><p>You'll be a full stack engineer in a cross-functional team, working with product, design, QA and FX and treasury specialists. The products you'll work on include FX execution, Cash management, Interest rate hedging and our Risk advisory, analytics and AI services.</p><p>Our users are treasurers, CFOs and fund operations teams. Your job is to make complex financial workflows feel simple, while keeping the systems behind them correct, auditable and fast.</p><p>We're an AI-native engineering team. We use AI across the software lifecycle: discovery, design, coding, review, testing and operations. We want people who'll push that further. We also work in a domain where correctness, audit-ability and security come first, and we hold AI-assisted work to the same bar as everything else. It's move fast and don't break things. If you're excited by both, you'll fit in well.</p><h3>In this role, you will:</h3><ul> <li>Own and ship end-to-end product features from first sketch to production on AWS, used every day by clients managing real money.</li> <li>Build React/TypeScript interfaces and event-driven Node.js services for complex financial workflows integrated with banks, client systems and fund platforms.</li> <li>Prototype and ship new data, analytics and AI capabilities to production in our platform that solve real client needs</li> <li>Collaborate with our Product and Research teams to evolve our platform and improve the end user experience: ideating and testing product ideas, contributing to architecture decisions, and helping us balance speed with long-term sustainability.</li> <li>Make correctness, security, observability and automation part of everything you do.</li> <li>Use AI tools across the whole development lifecycle, sharing and systematising what works so the team gets faster together.</li> </ul><h3>You may be a good fit if you:</h3><ul> <li>Are proficient in JavaScript, TypeScript, NodeJS or similar languages and have experience shipping production cloud-native web applications.</li> <li>Have cloud-native experience on AWS, infrastructure as code (CDK, Terraform or similar) and event-driven architectures (SQS, Kafka, RabbitMQ or similar).</li> <li>Have experience with coding agents, AI coding tools, context engineering or building AI features natively into user-facing products.</li> <li>Maintain strong knowledge of the latest developments in LLM capabilities, implementation patterns, and AI product development stacks.</li> <li>Have a track record of improving engineering practice: testing, CI/CD, observability or developer experience.</li> <li>Have experience building FX, payments, trading, treasury, cash management or other financial systems.</li> <li>Like owning a problem end-to-end and can navigate ambiguity with ease.</li> <li>Operate with a high degree of honesty and personal integrity and an eagerness to help others with empathy.</li> </ul><p><strong>We encourage you to apply even if you do not believe you meet every single qualification.</strong> We'd rather see your work than have you rule yourself out.</p><h3>What we offer</h3><ul> <li>Competitive salary, reviewed annually.</li> <li>25 days of annual leave plus bank holidays and an additional day per year of service</li> <li>Pension scheme with employer contributions.</li> <li>Remote-first working, within ±2 hours of UK time.</li> <li>Excellent staff development and training opportunities.</li> <li>Gym membership contributions.</li> <li>Medical insurance.</li> <li>Life insurance.</li> <li>Enhanced maternity and paternity leave.</li> <li>Monthly lifestyle and wellness contribution (up to £70 a month).</li> <li>EV and cycle to work scheme.</li> </ul><h3>How to apply?</h3><p>We would love to hear from you if you think that you’re a good fit for this role. To apply you should complete the online application form and upload your CV before the date the offer for this role closes. One of the team will then be in touch with you to discuss the next steps.</p><p>[1] Bank for International Settlements, Triennial Central Bank Survey: OTC foreign exchange turnover in April 2025 (September 2025). </p><p>[2] Kyriba, Currency Impact Report (January 2023): North American and European multinationals reported $47.2bn of currency headwinds to earnings in Q3 2022 alone. </p><p>Salary: £60,000 - £75,000</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1798115896,
+   "expiryDate": 1803299895,
+   "applicationLink": "https://himalayas.app/companies/milltech/jobs/full-stack-engineer?utm_source=api",
+   "guid": "https://himalayas.app/companies/milltech/jobs/full-stack-engineer"
+  },
+  {
+   "title": "Senior Full Stack Engineer",
+   "excerpt": "Position: Senior Full Stack Engineer Salary: £80k - £100k Line Manager/Reports to: the Team Lead Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain About MillTech FX is the world's largest financial market, with over $9.",
+   "companyName": "MillTech",
+   "companySlug": "milltech",
+   "companyLogo": "https://cdn-images.himalayas.app/7wnnej3j8d74k6u9cmnnd3fvwbje",
+   "employmentType": "Full Time",
+   "minSalary": 80000,
+   "maxSalary": 100000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": "GBP",
+   "locationRestrictions": [
+    "Hungary",
+    "Italy",
+    "Romania",
+    "Slovakia",
+    "Spain",
+    "United Kingdom"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Full-Stack-Engineer",
+    "Software-Engineer",
+    "Backend-Engineer",
+    "Frontend-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Position: <strong>Senior Full Stack Engineer</strong></p><p>Salary: £80k - £100k</p><p>Line Manager/Reports to: the Team Lead</p><p>Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain</p><h3>About <a href=\"https://himalayas.app/companies/milltech\">MillTech</a>\n</h3><p>FX is the world's largest financial market, with over $9.6 trillion traded every day.[1] <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was built to bring transparency and fairness to it.</p><p>Every year, organisations lose millions to currency moves they never hedged.[2] They also lose money to FX pricing they can't see and treasury processes that still run on spreadsheets and phone calls. <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives corporates, asset managers and institutions direct access to transparent, multi-bank FX execution and hedging. Through a single platform, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives its clients access to preferential exchange rates from more than 15 leading global banks. Its independent, fixed-fee business model and third-party analysis of trading costs bring greater transparency, while its technology automates many of the manual tasks involved in managing currencies.</p><p><a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was founded in 2019, and our platform supports over $500bn of FX transactions a year. Euromoney named us the world's best FX risk management solution for three years running, and we were recently named on the 2026 Deloitte Technology Fast 50. In April 2026, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> secured a $60 million minority investment from Apax Digital Funds, valuing the business at $325 million. Apax is also a client.</p><h3>About the role</h3><p>You'll be a senior full stack engineer in a cross-functional team, working with product, design, QA and FX and treasury specialists. The products you'll work on include FX execution, Cash management, Interest rate hedging and our Risk advisory, analytics and AI services.</p><p>Our users are treasurers, CFOs and fund operations teams. Your job is to make complex financial workflows feel simple, while keeping the systems behind them correct, auditable and fast.</p><p>We're an AI-native engineering team. We use AI across the software lifecycle: discovery, design, coding, review, testing and operations. We want people who'll push that further. We also work in a domain where correctness, audit-ability and security come first, and we hold AI-assisted work to the same bar as everything else. It's move fast and don't break things. If you're excited by both, you'll fit in well.</p><h3>In this role, you will:</h3><ul> <li>Own and ship end-to-end product features from first sketch to production on AWS, used every day by clients managing real money.</li> <li>Build React/TypeScript interfaces and event-driven Node.js services for complex financial workflows integrated with banks, client systems and fund platforms.</li> <li>Prototype and ship new data, analytics and AI capabilities to production in our platform that solve real client needs</li> <li>Collaborate with our Product and Research teams to evolve our platform and improve the end user experience: ideating and testing product ideas, contributing to architecture decisions, and helping us balance speed with long-term sustainability.</li> <li>Make correctness, security, observability and automation part of everything you do.</li> <li>Use AI tools across the whole development lifecycle, sharing and systematising what works so the team gets faster together.</li> </ul><h3>You may be a good fit if you:</h3><ul> <li>Are proficient in JavaScript, TypeScript, NodeJS or similar languages and have experience shipping production cloud-native web applications.</li> <li>Have cloud-native experience on AWS, infrastructure as code (CDK, Terraform or similar) and event-driven architectures (SQS, Kafka, RabbitMQ or similar).</li> <li>Have experience with coding agents, AI coding tools, context engineering or building AI features natively into user-facing products.</li> <li>Maintain strong knowledge of the latest developments in LLM capabilities, implementation patterns, and AI product development stacks.</li> <li>Have a track record of improving engineering practice: testing, CI/CD, observability or developer experience.</li> <li>Have experience building FX, payments, trading, treasury, cash management or other financial systems.</li> <li>Like owning a problem end-to-end and can navigate ambiguity with ease.</li> <li>Operate with a high degree of honesty and personal integrity and an eagerness to help others with empathy.</li> </ul><p><strong>We encourage you to apply even if you do not believe you meet every single qualification.</strong> We'd rather see your work than have you rule yourself out.</p><h3>What we offer</h3><ul> <li>Competitive salary, reviewed annually.</li> <li>25 days of annual leave plus bank holidays and an additional day per year of service</li> <li>Pension scheme with employer contributions.</li> <li>Remote-first working, within ±2 hours of UK time.</li> <li>Excellent staff development and training opportunities.</li> <li>Gym membership contributions.</li> <li>Medical insurance.</li> <li>Life insurance.</li> <li>Enhanced maternity and paternity leave.</li> <li>Monthly lifestyle and wellness contribution (up to £70 a month).</li> <li>EV and cycle to work scheme.</li> </ul><h3>How to apply?</h3><p>We would love to hear from you if you think that you’re a good fit for this role. To apply you should complete the online application form and upload your CV before the date the offer for this role closes. One of the team will then be in touch with you to discuss the next steps.</p><p>[1] Bank for International Settlements, Triennial Central Bank Survey: OTC foreign exchange turnover in April 2025 (September 2025). </p><p>[2] Kyriba, Currency Impact Report (January 2023): North American and European multinationals reported $47.2bn of currency headwinds to earnings in Q3 2022 alone. </p><p>Salary: £80,000 - £100,000</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1798105146,
+   "expiryDate": 1803289146,
+   "applicationLink": "https://himalayas.app/companies/milltech/jobs/senior-full-stack-engineer?utm_source=api",
+   "guid": "https://himalayas.app/companies/milltech/jobs/senior-full-stack-engineer"
+  },
+  {
+   "title": "Full Stack Engineer (FX)",
+   "excerpt": "Position: Full Stack Engineer (FX) Salary: £60k - £75k Line Manager/Reports to: the Team Lead Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain About MillTech FX is the world's largest financial market, with over $9.",
+   "companyName": "MillTech",
+   "companySlug": "milltech",
+   "companyLogo": "https://cdn-images.himalayas.app/7wnnej3j8d74k6u9cmnnd3fvwbje",
+   "employmentType": "Full Time",
+   "minSalary": 60000,
+   "maxSalary": 75000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "GBP",
+   "locationRestrictions": [
+    "Hungary",
+    "Italy",
+    "Romania",
+    "Slovakia",
+    "Spain",
+    "United Kingdom"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Full-Stack-Engineer",
+    "Software-Engineer",
+    "Frontend-Engineer",
+    "Backend-Engineer",
+    "Cloud-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Position: <strong>Full Stack Engineer (FX)</strong></p><p>Salary: £60k - £75k</p><p>Line Manager/Reports to: the Team Lead</p><p>Location: Remote-first, within UK, Hungary, Italy, Romania, Slovakia or Spain</p><h3>About <a href=\"https://himalayas.app/companies/milltech\">MillTech</a>\n</h3><p>FX is the world's largest financial market, with over $9.6 trillion traded every day.[1] <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was built to bring transparency and fairness to it.</p><p>Every year, organisations lose millions to currency moves they never hedged.[2] They also lose money to FX pricing they can't see and treasury processes that still run on spreadsheets and phone calls. <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives corporates, asset managers and institutions direct access to transparent, multi-bank FX execution and hedging. Through a single platform, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> gives its clients access to preferential exchange rates from more than 15 leading global banks. Its independent, fixed-fee business model and third-party analysis of trading costs bring greater transparency, while its technology automates many of the manual tasks involved in managing currencies.</p><p><a href=\"https://himalayas.app/companies/milltech\">MillTech</a> was founded in 2019, and our platform supports over $500bn of FX transactions a year. Euromoney named us the world's best FX risk management solution for three years running, and we were recently named on the 2026 Deloitte Technology Fast 50. In April 2026, <a href=\"https://himalayas.app/companies/milltech\">MillTech</a> secured a $60 million minority investment from Apax Digital Funds, valuing the business at $325 million. Apax is also a client.</p><h3>About the role</h3><p>You'll be a full stack engineer in a cross-functional team, working with product, design, QA and FX and treasury specialists. The products you'll work on include FX execution, Cash management, Interest rate hedging and our Risk advisory, analytics and AI services.</p><p>Our users are treasurers, CFOs and fund operations teams. Your job is to make complex financial workflows feel simple, while keeping the systems behind them correct, auditable and fast.</p><p>We're an AI-native engineering team. We use AI across the software lifecycle: discovery, design, coding, review, testing and operations. We want people who'll push that further. We also work in a domain where correctness, audit-ability and security come first, and we hold AI-assisted work to the same bar as everything else. It's move fast and don't break things. If you're excited by both, you'll fit in well.</p><h3>In this role, you will:</h3><ul> <li>Own and ship end-to-end product features from first sketch to production on AWS, used every day by clients managing real money.</li> <li>Build React/TypeScript interfaces and event-driven Node.js services for complex financial workflows integrated with banks, client systems and fund platforms.</li> <li>Prototype and ship new data, analytics and AI capabilities to production in our platform that solve real client needs</li> <li>Collaborate with our Product and Research teams to evolve our platform and improve the end user experience: ideating and testing product ideas, contributing to architecture decisions, and helping us balance speed with long-term sustainability.</li> <li>Make correctness, security, observability and automation part of everything you do.</li> <li>Use AI tools across the whole development lifecycle, sharing and systematising what works so the team gets faster together.</li> </ul><h3>You may be a good fit if you:</h3><ul> <li>Are proficient in JavaScript, TypeScript, NodeJS or similar languages and have experience shipping production cloud-native web applications.</li> <li>Have cloud-native experience on AWS, infrastructure as code (CDK, Terraform or similar) and event-driven architectures (SQS, Kafka, RabbitMQ or similar).</li> <li>Have experience with coding agents, AI coding tools, context engineering or building AI features natively into user-facing products.</li> <li>Maintain strong knowledge of the latest developments in LLM capabilities, implementation patterns, and AI product development stacks.</li> <li>Have a track record of improving engineering practice: testing, CI/CD, observability or developer experience.</li> <li>Have experience building FX, payments, trading, treasury, cash management or other financial systems.</li> <li>Like owning a problem end-to-end and can navigate ambiguity with ease.</li> <li>Operate with a high degree of honesty and personal integrity and an eagerness to help others with empathy.</li> </ul><p><strong>We encourage you to apply even if you do not believe you meet every single qualification.</strong> We'd rather see your work than have you rule yourself out.</p><h3>What we offer</h3><ul> <li>Competitive salary, reviewed annually.</li> <li>25 days of annual leave plus bank holidays and an additional day per year of service</li> <li>Pension scheme with employer contributions.</li> <li>Remote-first working, within ±2 hours of UK time.</li> <li>Excellent staff development and training opportunities.</li> <li>Gym membership contributions.</li> <li>Medical insurance.</li> <li>Life insurance.</li> <li>Enhanced maternity and paternity leave.</li> <li>Monthly lifestyle and wellness contribution (up to £70 a month).</li> <li>EV and cycle to work scheme.</li> </ul><h3>How to apply?</h3><p>We would love to hear from you if you think that you’re a good fit for this role. To apply you should complete the online application form and upload your CV before the date the offer for this role closes. One of the team will then be in touch with you to discuss the next steps.</p><p>[1] Bank for International Settlements, Triennial Central Bank Survey: OTC foreign exchange turnover in April 2025 (September 2025). </p><p>[2] Kyriba, Currency Impact Report (January 2023): North American and European multinationals reported $47.2bn of currency headwinds to earnings in Q3 2022 alone. </p><p>Salary: £60,000 - £75,000</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1798097540,
+   "expiryDate": 1803281539,
+   "applicationLink": "https://himalayas.app/companies/milltech/jobs/full-stack-engineer-fx?utm_source=api",
+   "guid": "https://himalayas.app/companies/milltech/jobs/full-stack-engineer-fx"
+  },
+  {
+   "title": "Full-Stack Software Engineer",
+   "excerpt": "Software is not just vital but a strategic cornerstone of our operations.",
+   "companyName": "SkyCell AG",
+   "companySlug": "skycell-ag",
+   "companyLogo": "https://cdn-images.himalayas.app/7gwou6jtacn0mtsmeo4kdelwbr9e",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Poland",
+    "Romania",
+    "Spain"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Full-Stack-Engineer",
+    "Software-Engineer",
+    "Backend-Engineer",
+    "Frontend-Engineer",
+    "Java-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Software is not just vital but a strategic cornerstone of our operations. We're looking for a Full-Stack Software Engineer (Java/TypeScript) to build the software our customers rely on - from pharma cold-chain visibility that helps temperature-sensitive medicines move safely around the world, to ULD tracking for airlines. You'll own features from refinement to production, across backend and frontend, in a regulated environment where quality and reliability matter.</p><p>📍 <strong>Location:</strong> We are open to candidates based anywhere within Poland, Spain and Romania, with <strong>remote full working available within these countries</strong>.</p><p>Founded in Switzerland in 2012, SkyCell is transforming global pharmaceutical supply chains through a combination of advanced temperature-controlled containers, IoT connectivity, and digital solutions.</p><p>Our integrated product ecosystem helps leading pharmaceutical companies reduce risk, improve operational efficiency, and ensure the safe delivery of life-saving medicines worldwide.</p><p>Today, SkyCell operates at the intersection of hardware, software, data, and logistics - combining Swiss engineering excellence with a growing digital platform to shape the future of connected pharma supply chains.</p><h3>Why SkyCell?</h3><p>🌱 Purpose-Driven Work: Make a real difference by contributing to a more sustainable future in global logistics and healthcare.</p><p>🚀 Innovation at Heart: Work with cutting-edge technology and be at the forefront of supply chain innovation.</p><p>🌎 Stronger together: Join a supportive team of talented individuals from over 40 countries, where we work together every step of the way.</p><p>💡 Growth Opportunities: We believe in investing in our people – continuous learning and development are key pillars of SkyCell.</p><p>🏆 Award-Winning Culture: Join a workplace recognized for its commitment to excellence with a ‘Great Place to work’ award, as well as a Platinum Ecovadis rating highlighting our sustainability and employee well-being.</p><h3>What You'll Do:</h3><p>You'll work closely with Product Managers, QA and designers, owning features across our Java/Quarkus backend and TypeScript/React frontend. Our customers are pharmaceutical companies, so our software is built to GxP standards: security, testing and documentation are part of everyday work.</p><h3>You will:</h3><ul>\n<li>Own features end to end, from refinement to production: backend (Java, Quarkus), frontend (TypeScript, React) and the API contract between them</li>\n<li>Design and evolve REST APIs and event-driven integrations (Kafka), with clear contracts, validation, error codes and backward compatibility</li>\n<li>Clarify requirements with Product Owners and QA, spotting gaps and edge cases early and proposing solutions with clear reasoning</li>\n<li>Build UI that matches designs, with attention to UX, accessibility and internationalisation</li>\n<li>Write secure, clean and maintainable code, and review colleagues' code quickly and constructively</li>\n<li>Develop and maintain automated tests (unit, integration, Gherkin, Playwright)</li>\n<li>Keep technical documentation for new and existing systems up to date</li>\n<li>Build and maintain AI-powered features (LLM integration, model versioning, evaluation) in a GxP-regulated context</li>\n<li>Make sure our software meets regulatory standards such as FDA 21 CFR Part 11 and EU GMP Annex 11</li>\n<li>Monitor, troubleshoot and improve performance and reliability in production, along with the services, tools and processes around them</li>\n</ul><h3>Requirements</h3><h3>What You'll Bring:</h3><ul>\n<li>Professional experience building and running software in production, on both backend and frontend</li>\n<li>Strong Java and TypeScript, with hands-on experience of Quarkus or Spring, and React</li>\n<li>Solid PostgreSQL/SQL skills, including query optimisation and migrations</li>\n<li>Experience with Domain-Driven Design or similar architectural patterns</li>\n<li>Secure coding in practice, including authentication and authorisation (OAuth2/OIDC, role-based access)</li>\n<li>Good testing habits and experience with CI/CD, such as GitHub Actions and Docker</li>\n<li>Everyday use of AI coding assistants, with the judgement to review and verify what they produce</li>\n<li>Comfortable working in English and collaborating across teams</li>\n</ul><p>Nice to have, not required:</p><ul><li>Experience in a regulated (GxP) environment, or with building LLM-based features</li></ul><p><em>If you don’t meet every requirement but bring relevant experience and skills, we’d still like to hear from you.</em></p><h3>What's In It For You?</h3><p>⚡ Flexibility &amp; Balance: Flexible working hours and work-life balance allow you to tailor work to fit your life.</p><p>🌟 Recognition &amp; Growth: Opportunities for career advancement in a company that values your contributions.</p><p>🌍 Flexible ways of working: Our global teams work across our offices in Zurich, Zug, Hyderabad and Basel, with a mix of on-site, hybrid and remote working. <strong>Role-specific locations and working arrangements are detailed above.</strong></p><p>🎉 Company-wide Events: Join us for company events to celebrate successes, build teams, and share our vision. Plus, new joiners experience SkyWeek, our immersive onboarding program.</p><p>👶 Generous Maternity &amp; Paternity Leave: Support for new parents with competitive maternity and paternity leave.</p><p>🏖️ Annual Leave &amp; Bank Holidays: Enjoy a generous annual leave package, plus local bank holidays to recharge and unwind.</p><h3>Ready to Make an Impact?</h3><p>We’re not just offering a job; we’re offering a chance to be part of something bigger. At SkyCell, you’ll help build a future where pharmaceutical delivery is efficient, sustainable, and transformative.</p><h3>Stay Connected with SkyCell</h3><p>Visit  and explore #WeAreSkyCell on LinkedIn</p><h3>How to Apply</h3><p>Simply click ‘apply for this job’ below! We can’t wait to meet you and discuss how you can contribute to our mission! Please note, we are unable to consider applications sent to us via email.</p><p>If you have any questions, you can contact our Talent Team ().</p><p><em><a href=\"https://himalayas.app/companies/skycell-ag\">SkyCell AG</a> is an equal opportunity employer that values diversity and is committed to creating an inclusive environment for all. We do not discriminate based on race, religion, colour, national origin, gender, sexual orientation, gender identity, age, disability, or any other legally protected characteristic.</em></p><p><em>For this position, if you are not located in, or able to relocate (without sponsorship) to one of the advertised locations, your application cannot be considered.</em></p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797986738,
+   "expiryDate": 1803170738,
+   "applicationLink": "https://himalayas.app/companies/skycell-ag/jobs/full-stack-software-engineer?utm_source=api",
+   "guid": "https://himalayas.app/companies/skycell-ag/jobs/full-stack-software-engineer"
+  },
+  {
+   "title": "Desarrollador/a Full Stack Angular y .NET",
+   "excerpt": "Buscamos un/a Desarrollador/a Full Stack especializado/a en Angular y .",
+   "companyName": "Seidor Gesein",
+   "companySlug": "seidor-gesein",
+   "companyLogo": "https://cdn-images.himalayas.app/xieo4a40tubkhl7ekwytvjbwo322",
+   "employmentType": "Full Time",
+   "minSalary": 40000,
+   "maxSalary": 45000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": "EUR",
+   "locationRestrictions": [
+    "Austria",
+    "Belgium",
+    "Bulgaria",
+    "Croatia",
+    "Cyprus",
+    "Czechia",
+    "Denmark",
+    "Estonia",
+    "Finland",
+    "France",
+    "Germany",
+    "Greece",
+    "Hungary",
+    "Ireland",
+    "Italy",
+    "Latvia",
+    "Lithuania",
+    "Luxembourg",
+    "Malta",
+    "Netherlands",
+    "Poland",
+    "Portugal",
+    "Romania",
+    "Slovakia",
+    "Slovenia",
+    "Spain",
+    "Sweden"
+   ],
+   "timezoneRestrictions": [
+    -1,
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Full-Stack-Developer",
+    "Front-End-Developer",
+    "Backend-Engineer",
+    "Software-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Buscamos un/a Desarrollador/a Full Stack especializado/a en Angular y .NET para incorporarse a un proyecto internacional dentro de la Unión Europea.</p><p>La persona seleccionada contará con una sólida experiencia en desarrollo frontend, conocimientos de backend y experiencia en el desarrollo de soluciones software empresariales complejas.</p><h3>¿Cuáles serán tus funciones?</h3><ul>\n<li>Diseñar, desarrollar y mantener aplicaciones empresariales utilizando Angular y .NET.</li>\n<li>Desarrollar e integrar las distintas capas de frontend, backend, datos y lógica de negocio.</li>\n<li>Participar en el ciclo de vida completo del desarrollo de software, desde el diseño hasta la implementación.</li>\n<li>Aplicar metodologías UML para el diseño y la documentación de soluciones software.</li>\n<li>Trabajar en entornos ágiles bajo metodología Scrum.</li>\n<li>Participar en la toma de decisiones técnicas, resolución de problemas y coordinación de equipos técnicos.</li>\n<li>Trabajar con sistemas ERP complejos relacionados con la gestión de activos, recursos humanos y cálculos financieros.</li>\n<li>Aplicar principios de diseño UI/UX para desarrollar soluciones eficientes y orientadas al usuario.</li>\n</ul><h3>¿Qué buscamos?</h3><ul>\n<li>Grado universitario (nivel 6) en una disciplina relacionada. Requisito obligatorio.</li>\n<li>Al menos 5 años de experiencia profesional en desarrollo frontend con Angular.</li>\n<li>Mínimo 2 años de experiencia en desarrollo backend con .NET.</li>\n<li>Experiencia previa con aplicaciones ERP empresariales complejas similares a OPERA EVO, especialmente aquellas relacionadas con la gestión de activos, recursos humanos y cálculos financieros complejos.</li>\n<li>Conocimientos de UML y experiencia en diseño y arquitectura de aplicaciones.</li>\n<li>Experiencia en al menos un ciclo de vida completo de desarrollo de software.</li>\n<li>Experiencia trabajando con metodologías ágiles, especialmente Scrum.</li>\n<li>Capacidad para liderar equipos técnicos y documentar soluciones técnicas de forma eficaz.</li>\n<li>Conocimientos y experiencia en principios de diseño UI/UX.</li>\n<li>Al menos una certificación relevante en desarrollo de software.</li>\n<li>Nivel de inglés B2 o superior, acreditado mediante certificado oficial.</li>\n</ul><h3>Condiciones del puesto</h3><p>Modalidad: Far-site dentro de la Unión Europea.</p><p>Desplazamientos: Viajes ocasionales dentro de la UE, aproximadamente dos veces al año, con una duración de 2–3 días por viaje.</p><h3>Salario</h3><p>Tipo (bruto)Año</p><p>Salario mínimo40.000 €</p><p>Salario máximo45.000 €</p><p>Variable</p><h3>Beneficios</h3><h3>Contrato y categoría</h3><p>Tipo de contratoIndefinido</p><p>Jornada laboralCompleta</p><p>CategoríaInformática y telecomunicaciones</p><p>SubcategoríaProgramación</p><p>SectorProgramación, Consultoria y otras Activ. informaticas</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797917693,
+   "expiryDate": 1803101692,
+   "applicationLink": "https://himalayas.app/companies/seidor-gesein/jobs/desarrollador-a-full-stack-angular-y-net?utm_source=api",
+   "guid": "https://himalayas.app/companies/seidor-gesein/jobs/desarrollador-a-full-stack-angular-y-net"
+  },
+  {
+   "title": "Imaging Frontend Engineer (OHIF / Cornerstone3D)",
+   "excerpt": "About Entrada AI Entrada AI is a specialized consulting partner and a strategic portfolio company of Databricks Ventures.",
+   "companyName": "Entrada AI",
+   "companySlug": "entrada-ai",
+   "companyLogo": "https://cdn-images.himalayas.app/27thni8hwj6zzg8rtivzilqq0bwp",
+   "employmentType": "Contractor",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "PLN",
+   "locationRestrictions": [
+    "Greece",
+    "Poland",
+    "Romania"
+   ],
+   "timezoneRestrictions": [
+    1,
+    2
+   ],
+   "categories": [
+    "Frontend-Engineer",
+    "Front-End-Developer",
+    "Web-Developer",
+    "Medical-Imaging-Software-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<h3>About <a href=\"https://himalayas.app/companies/entrada-ai\">Entrada AI</a>\n</h3><p><a href=\"https://himalayas.app/companies/entrada-ai\">Entrada AI</a> is a specialized consulting partner and a strategic portfolio company of Databricks Ventures. We were recently named the <strong>Genie Partner of the Year (2026) </strong>for our work deploying Databricks Genie at enterprise scale—bridging the gap between AI ambition and the trusted, governed data required for accurate responses. With over 150 Databricks projects delivered, we unlock self-service analytics for Fortune 500 leaders.</p><p>Databricks invested in us because of our technical excellence, placing us in the \"inner circle\" of the ecosystem. For our engineers, this means direct access to product roadmaps, private previews, and the teams building the platform. You will join a team of industry veterans who value clean architecture over quick fixes. We don't just maintain pipelines; we solve complex architectural challenges.</p><h3>What You’ll Build</h3><p>You will build the core clinical viewer that doctors rely on every day. Your work will power smooth 2D and 3D views of CT scans, render AI-generated outlines directly on top of medical images, deliver interactive measurement tools that physicians can edit, accept, or reject, and bring intuitive clinical reporting screens to life.</p><h3>What You’ll Do</h3><ul>\n<li>Architect and extend custom workflows, panels, modes, and extensions within our web-based medical imaging viewer.</li>\n<li>Build responsive, high-precision annotation, segmentation, and measurement tools tailored for clinical review.</li>\n<li>Ensure fast, reliable rendering and smooth interaction in the browser when working with large volumetric datasets.</li>\n<li>Collaborate closely with backend, AI, and clinical product teams to translate complex radiology workflows into clean, dependable user experiences.</li>\n</ul><h3>Must-Have Qualifications</h3><ul>\n<li>\n<strong>4+ years</strong> of production frontend engineering experience using <strong>TypeScript and React</strong>.</li>\n<li>\n<strong>Hands-on development experience inside OHIF Viewer</strong> (ideally v3—building custom extensions, modes, and panels) <strong>or Cornerstone3D / cornerstone.js</strong>. We are looking for engineers who have actively written and extended code inside these frameworks, not just configured or used them out of the box.</li>\n<li>Deep experience working with medical images in the browser, including <strong>DICOM</strong> handling, window/level adjustments, viewports, annotations, and segmentations.</li>\n<li>Proven track record solving browser performance, caching, and memory challenges for large image volumes.</li>\n</ul><h3>Nice to Have</h3><ul>\n<li>Experience with <strong>vtk.js</strong> or <strong>dcmjs</strong>.</li>\n<li>Familiarity with developing regulated medical software (<strong>SaMD</strong>).</li>\n<li>Working knowledge of <strong>Python</strong> to occasionally collaborate on backend tasks.</li>\n<li>Exposure to <strong>Databricks Apps</strong>. <em>(Note: No Databricks experience is required—we will gladly teach you that. Deep medical imaging frontend experience is what matters most.)</em>\n</li>\n</ul><h3>The Offer</h3><p><strong>Cooperation Models</strong>:</p><p><strong>Poland:</strong> Available via B2B.</p><p><strong>Romania/ Greece: </strong>Available via B2B only.</p><ul>\n<li>\n<strong>100% Remote</strong>: Full flexibility to work from anywhere in Poland/ Romania / Greece</li>\n<li>\n<strong>High-End Tech</strong>: Apple MacBook Air M4 15\" provided to all engineers.</li>\n<li>\n<strong>Referral Bonus</strong>: Bonus for bringing other top-tier engineers to the team.</li>\n<li>\n<p><strong>Professional Growth</strong>:</p>\n<ul>\n<li>\n<strong>Certification Support</strong>: Coverage for all Databricks technical certifications.</li>\n<li>\n<strong>Industry Leadership</strong>: Support in reaching the highest tiers of Databricks expertise (such as the Champion program) tailored to your specific career track.</li>\n<li>\n<strong>Personal Branding</strong>: Opportunities to present at global industry conferences and contribute to technical thought leadership.</li>\n<li>\n<strong>Expert Mentorship</strong>: Direct collaboration with Databricks MVPs and core product teams, giving you a front-row seat to the platform's evolution.</li>\n</ul>\n</li>\n</ul><h3>Recruitment Process</h3><ul>\n<li>\n<strong>Introductory Call (20 min)</strong>: Short conversation with our Recruiter to discuss your background and expectations.</li>\n<li>\n<strong>Technical Interview (60 min)</strong>: Deep dive into your technical skills with our engineering team.</li>\n<li>\n<strong>Optional Client Interview</strong>: Required only in specific cases.</li>\n<li>\n<strong>Decision &amp; Offer</strong>: We aim to close the process and provide feedback efficiently.</li>\n</ul><p>The controller of your personal data is ENTRADA AI Sp. z o.o., with its registered office in Kraków, Poland, at ul. Szlak 77/222, 31-153 Kraków.<br>Before submitting your application, please read our Recruitment Privacy Notice.</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797738846,
+   "expiryDate": 1802922845,
+   "applicationLink": "https://himalayas.app/companies/entrada-ai/jobs/imaging-frontend-engineer-ohif-cornerstone3d?utm_source=api",
+   "guid": "https://himalayas.app/companies/entrada-ai/jobs/imaging-frontend-engineer-ohif-cornerstone3d"
+  },
+  {
+   "title": "Front End Developer - remote from EU - Deadline 08/01/27",
+   "excerpt": "Development of front-end website architecture.  Design of user interactions on web pages.",
+   "companyName": "AlmavivA de Belgique",
+   "companySlug": "almaviva",
+   "companyLogo": "",
+   "employmentType": "Contractor",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Austria",
+    "Belgium",
+    "Bulgaria",
+    "Croatia",
+    "Cyprus",
+    "Czechia",
+    "Denmark",
+    "Estonia",
+    "Finland",
+    "France",
+    "Germany",
+    "Greece",
+    "Hungary",
+    "Ireland",
+    "Italy",
+    "Latvia",
+    "Lithuania",
+    "Luxembourg",
+    "Malta",
+    "Netherlands",
+    "Poland",
+    "Portugal",
+    "Romania",
+    "Slovakia",
+    "Slovenia",
+    "Spain",
+    "Sweden"
+   ],
+   "timezoneRestrictions": [
+    -1,
+    0,
+    1,
+    2
+   ],
+   "categories": [
+    "Front-End-Developer",
+    "Frontend-Engineer",
+    "Web-Developer",
+    "UI-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Development of front-end website architecture.</p><p>Design of user interactions on web pages.</p><p>Development of features to enhance the user experience.</p><p>Building reusable code for future use.</p><p>Apply data and security best practices: input validation, authentication/authorization, secure storage, compliant logging and monitoring.</p><p>Ensure web applications are optimized for performance and functionality across different browsers and devices.</p><p>Design responsive applications.</p><p>Participating in the design and creation of scalable software.</p><p>Maintenance of code integrity and organisation.</p><p>Writing clean, functional code on the front-end.</p><p>Compile and analyse data, processes, and codes to troubleshoot problems and identify areas for improvement.</p><p>Perform unit/integration testing, debug, fix, and validate code changes.</p><p>Deliver solutions that fulfil functional and non-functional requirements and align with user expectations.</p><p>Write technical documentation.</p><p>Collaborate with UX/UI designers to translate wireframes and mock-ups into functional, high-fidelity web pages and components.</p><p>Build user interfaces using modern front-end frameworks, libraries and web standards.</p><p>Implement state management solutions to manage data flow within complex applications.</p><p>Develop and maintain the front-ends of the sector's web applications and hybrid mobile applications, including their builds for iOS and Android.</p><p>Integrate the front-ends with REST APIs and with the organisation's authentication service.</p><p>Build and document reusable user-interface components shared across the sector's applications.</p><p>Where the team uses AI-assisted coding tools or AI agents, check and test their output before it is merged.</p><p>SPECIFIC EXPERTISE AND TECHNOLOGIES</p><ul>\n<li>Proficiency in HTML5, Javascript, ES6, CSS3 and SASS.</li>\n<li>Proficiency in Angular (v14+), Bootstrap, and TypeScript, including build tooling (Angular CLI, Webpack, Vite).</li>\n<li>Good knowledge of building complex, modular client-side applications using modern frameworks, Web Components, and state management patterns.</li>\n<li>Experience in Web security, authentication and authorization protocols (OAuth, Open ID Connect).</li>\n<li>Experience with development and DevSecOps tooling, including version control (Git), issue tracking (JIRA), collaboration (Confluence), and CI/CD pipelines (Jenkins, Bamboo).</li>\n<li>Experience with using client-side monitoring tools like Dynatrace Real User Monitoring and Azure Application Insights.</li>\n<li>Experience with responsive and adaptive design.</li>\n<li>Experience with leveraging Content Delivery Networks (CDNs) like Cloudflare or AWS CloudFront to optimize asset delivery and improve application performance.</li>\n<li>Understanding of key design principles.</li>\n<li>Understanding of SEO principles.</li>\n<li>Experience in Redux architecture is a plus.</li>\n<li>Knowledge of accessibility standards.</li>\n<li>Proficiency in at least one modern front-end framework (e.g., React, Vue.js, Angular) and its core principles.</li>\n<li>Knowledge of front-end testing frameworks and tools (e.g., Jest, Karma, Cypress) for unit and integration testing.</li>\n<li>Hybrid or cross-platform mobile development with Ionic, Capacitor, Apache Cordova, React Native or NativeScript, including builds for iOS and Android.</li>\n<li>Integration of front-ends with REST APIs and with OAuth 2.0, OpenID Connect, SAML 2.0 or CAS authentication</li>\n<li>Professional use of AI-assisted coding tools</li>\n</ul><p>Level : Senior</p><p>Deadline 08/01/27</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797601496,
+   "expiryDate": 1802785495,
+   "applicationLink": "https://himalayas.app/companies/almaviva/jobs/front-end-developer-remote-from-eu-deadline-08-01-27?utm_source=api",
+   "guid": "https://himalayas.app/companies/almaviva/jobs/front-end-developer-remote-from-eu-deadline-08-01-27"
+  },
+  {
+   "title": "Senior Solutions Architect – Oil & Gas and Chemicals",
+   "excerpt": "Senior Solutions Architect – Oil & Gas and Chemicals Europe - Remote (preferred location is Italy) Reports To EMEA Director of Client Program Management and Business Development Employment Type Full-Time Position Overview As a Solutions Architect, you will focus on Oil&Gas and Chemical industries, driving the technical positioning of Picarro industrial solutions portfolio for emissions measurement associated to fenceline systems for multiple Volatile Organic Compounds (VOCs), workplace air quality monitoring systems (WMS) and Continuous Emissions Monitoring Systems (CEMS).",
+   "companyName": "Picarro",
+   "companySlug": "picarro",
+   "companyLogo": "https://cdn-images.himalayas.app/5a78duny6rfcrchx76ow898wru8o",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Albania",
+    "Andorra",
+    "Austria",
+    "Belarus",
+    "Belgium",
+    "Bosnia and Herzegovina",
+    "Bulgaria",
+    "Croatia",
+    "Cyprus",
+    "Czechia",
+    "Denmark",
+    "Estonia",
+    "Faroe Islands",
+    "Finland",
+    "France",
+    "Germany",
+    "Gibraltar",
+    "Greece",
+    "Guernsey",
+    "Holy See (Vatican City State)",
+    "Hungary",
+    "Iceland",
+    "Ireland",
+    "Isle of Man",
+    "Italy",
+    "Jersey",
+    "Kosovo",
+    "Latvia",
+    "Liechtenstein",
+    "Lithuania",
+    "Luxembourg",
+    "Malta",
+    "Moldova",
+    "Monaco",
+    "Montenegro",
+    "Netherlands",
+    "North Macedonia",
+    "Norway",
+    "Poland",
+    "Portugal",
+    "Romania",
+    "San Marino",
+    "Serbia",
+    "Slovakia",
+    "Slovenia",
+    "Spain",
+    "Svalbard and Jan Mayen",
+    "Sweden",
+    "Switzerland",
+    "Ukraine",
+    "United Kingdom",
+    "Åland Islands"
+   ],
+   "timezoneRestrictions": [
+    -1,
+    0,
+    1,
+    2,
+    3
+   ],
+   "categories": [
+    "Solutions-Architect",
+    "Technical-Solutions-Architect",
+    "Sales-Engineer",
+    "Pre-Sales-Engineer"
+   ],
+   "parentCategories": [
+    "Developer",
+    "Sales"
+   ],
+   "description": "<h3>Senior Solutions Architect – Oil &amp; Gas and Chemicals</h3><p>Europe - Remote (preferred location is Italy)</p><h3>Reports To</h3><p>EMEA Director of Client Program Management and Business Development</p><h3>Employment Type</h3><p>Full-Time</p><h3>Position Overview</h3><p>As a Solutions Architect, you will focus on <strong>Oil&amp;Gas and Chemical industries,</strong> driving the technical positioning of <a href=\"https://himalayas.app/companies/picarro\">Picarro</a> industrial solutions portfolio for emissions measurement associated to fenceline systems for multiple Volatile Organic Compounds (VOCs), workplace air quality monitoring systems (WMS) and Continuous Emissions Monitoring Systems (CEMS).</p><p>You will be responsible for developing innovative technical concepts and FEED designs for large-scale projects as well coordinate strategic bids managing a multi-disciplinary capture team composed by different functions. The role is also key in collecting market requirements related to Technologies and Solutions trends for portfolio enhancements.</p><p>The role coordinates partners, clients, and internal teams with a proven track record in complex solution architecture in Refineries and Chemicals and able to work in close partnership with our Regional Sales Managers and Product Owners to win major projects and achieve our business targets.</p><h3>Key Responsibilities</h3><ul> <li>\n<strong>Lead Solution Design:</strong> Architect technical solutions and Front-End Engineering Design (FEED) concepts based on deep knowledge of customer processes and the optimal application of <a href=\"https://himalayas.app/companies/picarro\">Picarro</a>’s portfolio.</li> <li>\n<strong>Act as Technical Expert:</strong> Serve as the primary technical authority during the pre-acquisition phase, clarifying project scope and translating customer and industry requirements into a winning technical strategy.</li> <li>\n<strong>Orchestrate Technical Bids:</strong> Lead the preparation of complex technical offers, drive technical clarifications with customers, and manage technical interfaces with sub-vendors and partners.</li> <li>\n<strong>Collaborate for Success:</strong> Work hand-in-hand with the Regional Sales and Program Management team to provide continuous technical evaluation of opportunities, articulate our value proposition, and ensure the proposed solution is both competitive and deliverable.</li> <li>\n<strong>Manage Resources:</strong> Identify and engage the necessary technical resources from global and regional engineering teams required for comprehensive offer preparation.</li> <li>\n<strong>Support Product Development and Strategy:</strong> Provide insights from customer engagements back to the portfolio and R&amp;D teams to influence future product development as well <a href=\"https://himalayas.app/companies/picarro\">Picarro</a> Portfolio strategy and integrated offerings lead</li> <li>\n<strong>Uphold Values:</strong> Act as a role model for our Pircarro technology values and Leadership Essentials coordinating the Solution Architect Team in operational activities.</li> </ul><h3>Qualifications</h3><ul> <li>10 years of B2B, customer success experience, Strong customer orientation and relationship-building skills</li> <li>Professional proficiency in Italian and English.</li> <li>Excellent communication and presentation skills</li> <li>Experience using CRM systems, AI and analytics tools</li> <li>Willingness to travel approximately 25–30%</li> </ul><h3>Career Development Opportunity</h3><ul> <li>Clear pathway to broader responsibilities over time</li> <li>Joint Company growth plan working in an international environment with talent people</li> <li>Opportunity to gain a strong technology background on Energy Transition requirements</li> </ul><h3>What Success Looks Like</h3><ul> <li>Versatility, flexibility, and willingness to work with constantly changing priorities.</li> <li>Ability to travel to customer sites, conferences, and other outreach activities.</li> <li>Ability to be a good listener, understanding customer questions and assisting them to find the right solutions.</li> <li>Ability to effectively communicate technical information to non-technical audiences.</li> </ul><h3>About <a href=\"https://himalayas.app/companies/picarro\">Picarro</a>:</h3><p>We are the world's leader in timely, trusted, and actionable data using enhanced optical spectroscopy. Our solutions are used in a wide variety of applications, including natural gas leak detection, ethylene oxide emissions monitoring, semiconductor fabrication, pharmaceutical, petrochemical, atmospheric science, air quality, greenhouse gas measurements, food safety, hydrology, ecology, and more. Our software and hardware are designed and manufactured in Santa Clara, California and are used in over 90 countries worldwide based on over 65 patents related to cavity ring-down spectroscopy (CRDS) technology and are unparalleled in their precision, ease of use, and reliability.</p><p><em>At <a href=\"https://himalayas.app/companies/picarro\">Picarro</a>, we are committed to fostering a diverse and inclusive workplace. All qualified applicants will receive consideration for employment without regard to race, sex, color, religion, national origin, protected veteran status, gender identity, social orientation, or disability. Posted positions are not open to third-party recruiters/agencies, and unsolicited resume submissions will be considered free referrals. </em></p><p><em>At <a href=\"https://himalayas.app/companies/picarro\">Picarro</a>, we strive to ensure that all individuals, regardless of their abilities, have equal opportunities. If you are an individual with a disability and require reasonable accommodation to complete any part of the application process or are limited in the ability or unable to access or use this online application process and need an alternative method for applying, please contact <a href=\"https://himalayas.app/companies/picarro\">Picarro</a>, Inc. at  for assistance. </em></p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797600963,
+   "expiryDate": 1802784963,
+   "applicationLink": "https://himalayas.app/companies/picarro/jobs/senior-solutions-architect-oil-gas-and-chemicals?utm_source=api",
+   "guid": "https://himalayas.app/companies/picarro/jobs/senior-solutions-architect-oil-gas-and-chemicals"
+  },
+  {
+   "title": "Fullstack-Developer (100% Remote)",
+   "excerpt": "We're looking for Junior and Senior Developers for our fully remote team who want to be responsible for a part of the product: talking to the property managers who use it, deciding what to build next and making sure it works for them.",
+   "companyName": "Powerprozesse",
+   "companySlug": "powerprozesse",
+   "companyLogo": "https://cdn-images.himalayas.app/eii4c5efx6zylrz0uozis45hp614",
+   "employmentType": "Full Time",
+   "minSalary": 1500,
+   "maxSalary": 3000,
+   "salaryPeriod": "monthly",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "Albania",
+    "Bosnia and Herzegovina",
+    "Bulgaria",
+    "Croatia",
+    "Czechia",
+    "Egypt",
+    "Estonia",
+    "Hungary",
+    "Latvia",
+    "Lithuania",
+    "Morocco",
+    "North Macedonia",
+    "Romania",
+    "Serbia",
+    "Slovakia",
+    "Slovenia",
+    "Tunisia",
+    "Turkey"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "categories": [
+    "Full-Stack-Developer",
+    "Backend-Engineer",
+    "Front-End-Developer",
+    "Software-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>We're looking for Junior and Senior Developers for our fully remote team who want to be responsible for a part of the product: talking to the property managers who use it, deciding what to build next and making sure it works for them.</p><h3>About Us</h3><p> is an all-in-one platform for property management companies with features like an Inbox, CRM, Documents, Telephony, Video Calls, Team Chat and AI-Agents. We want to automate as much of a property manager's daily work as we can.</p><h3>What you'll do</h3><p>You'll build with Claude and work on your own area of the product. Which one depends on where you fit best. Our work splits roughly like this:</p><ul><li>\n<strong>Product (Full-Stack).</strong> Work on the software property managers use all day. Talk to them about where they lose time, decide what to improve, own new features and refine them until they're as easy to use as the Uber app.</li></ul><ul><li>\n<strong>Integrations (Backend)</strong>. Handle every way data gets into our platform. Email, phone calls (Twilio &amp; Vonage), WhatsApp. The other half is moving customers off whatever they used before. You work on this directly with the customer: importing years of email, hundreds of thousands of documents, and every record on their buildings, apartments, contracts and contacts, plus syncing with systems a customer still runs alongside us.</li></ul><ul><li>\n<strong>Agents (Backend).</strong> Improve the agent platform behind  with 200+ tools and a built-in knowledge base. Customers build and train their own agents in a sandbox or use agents we've already built for them. Both text and voice. When an agent gets something wrong for a customer, you find out why and fix it.</li></ul><h3>Our minimalistic tech stack</h3><p>Everything is TypeScript. From our database schema to the frontend.</p><p>Backend: Convex (Database &amp; serverless functions)</p><p>Frontend: , React, Tailwind, shadcn/ui</p><h3>Salary</h3><ul>\n<li>$1500 - $3000 per month before taxes with room for growth and promotion in the months &amp; years ahead</li>\n<li>Permanent employment contract in your country of residence through our partner Deel (EOR)</li>\n</ul><h3>Benefits</h3><ul>\n<li>100% remote work</li>\n<li>Flexible hours</li>\n<li>As many AI-tokens as you need</li>\n<li>We’re self-funded &amp; profitable (and not burning VC money to survive)</li>\n<li>Small team, real ownership — what you build actually goes live</li>\n<li>Quick decisions, no pointless meetings and no layers of approval to get through</li>\n</ul><h3>Our special Health Program</h3><ul>\n<li>Private room in hospital, worldwide coverage</li>\n<li>Free choice of doctors &amp; specialists, no health check, pre-existing conditions don't matter</li>\n<li>Partner and kids are covered as well</li>\n<li>Surgery, cancer care, MRI/CT/PET scans and diagnostics fully covered</li>\n<li>Dental treatment &amp; surgery covered at 90%</li>\n<li>$675/year for physio, osteopathy, chiropractic and acupuncture</li>\n<li>$100 per night in-patient cash benefit, up to 20 nights</li>\n<li>Prescription drugs, vaccinations, glasses/contacts, home nursing and ambulance covered</li>\n</ul><h3>Our core principles</h3><ul>\n<li>\n<strong>Speed of implementation:</strong> we ship fast. A first version goes live early and gets better with customer feedback.</li>\n<li>\n<strong>Radical honesty:</strong> we say openly what is true, within the team and to our customers. Especially when it is uncomfortable.</li>\n<li>High standards for our own work and each other's</li>\n</ul><p>For a closer look at what we're building, check out our YouTube channel — heads up, it's in German.</p><h3>Requirements</h3><p>You are:</p><ul>\n<li>fluent in English.</li>\n<li>a seasoned developer with more than a year of experience shipping production code</li>\n<li>a builder first. You'd rather get the first iteration of a feature in front of fifty customers than spend three weeks fretting over a perfect PR. You ship.</li>\n<li>used to working independently and taking full responsibility for your area, also after it goes live.</li>\n<li>writing almost all of your code with AI.</li>\n<li>comfortable talking to customers and turning what they tell you into product decisions.</li>\n<li>quick to learn new things and consider yourself a generalist, not a specialist.</li>\n</ul><p>Your techstack:</p><p>is not important to us, since AI will be writing 100% of your code.</p><p>Nice to have:</p><ul>\n<li>Solid backend and systems-design experience – experience designing a database from the ground up (tables, relationships, indexes) and also with optimizing query performance &amp; cost</li>\n<li>Experience building production agents</li>\n<li>Comfort with queues and long-running workflows</li>\n</ul><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797488701,
+   "expiryDate": 1802672700,
+   "applicationLink": "https://himalayas.app/companies/powerprozesse/jobs/fullstack-developer-100-remote?utm_source=api",
+   "guid": "https://himalayas.app/companies/powerprozesse/jobs/fullstack-developer-100-remote"
+  },
+  {
+   "title": "🇩🇪 Softwareentwickler für Datenmigration und Kunden-Onboarding (100% Remote) – D",
+   "excerpt": "Jede Hausverwaltung, die zu uns wechselt, kommt aus einer anderen Softwarelandschaft: ein altes Verwaltungsprogramm, ein eigenes Buchhaltungssystem, Tausende Dokumente in Ordnern auf dem Server, eine Telefonanlage und ein paar Excel-Listen, die nur eine Kollegin versteht.",
+   "companyName": "Powerprozesse",
+   "companySlug": "powerprozesse",
+   "companyLogo": "https://cdn-images.himalayas.app/eii4c5efx6zylrz0uozis45hp614",
+   "employmentType": "Full Time",
+   "minSalary": 1500,
+   "maxSalary": 3000,
+   "salaryPeriod": "monthly",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "Albania",
+    "Bosnia and Herzegovina",
+    "Bulgaria",
+    "Croatia",
+    "Czechia",
+    "Egypt",
+    "Estonia",
+    "Hungary",
+    "Latvia",
+    "Lithuania",
+    "Morocco",
+    "North Macedonia",
+    "Romania",
+    "Serbia",
+    "Slovakia",
+    "Slovenia",
+    "Tunisia",
+    "Turkey"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "categories": [
+    "Software-Developer",
+    "Data-Migration-Specialist",
+    "Customer-Onboarding-Specialist",
+    "Backend-Engineer",
+    "Front-End-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Jede Hausverwaltung, die zu uns wechselt, kommt aus einer anderen Softwarelandschaft: ein altes Verwaltungsprogramm, ein eigenes Buchhaltungssystem, Tausende Dokumente in Ordnern auf dem Server, eine Telefonanlage und ein paar Excel-Listen, die nur eine Kollegin versteht. Kein Umzug ist wie der andere.</p><p>Dein Job ist, die ganze Firma zu uns umzuziehen. Dafür arbeitest du mit internen Tools, die wir genau für solche Umzüge gebaut haben, und baust dir mit Claude Code eigene, wenn ein Kunde etwas mitbringt, das wir noch nicht kennen. Manchmal reicht ein einmaliger Import nicht. Dann sorgst du dafür, dass die Daten in der Übergangszeit zwischen dem alten System und uns hin und her synchronisiert werden.</p><p>Dabei betreust du den Kunden persönlich, vom ersten Gespräch, bis er bei uns richtig angekommen ist. Unsere Kunden sind Hausverwaltungen in Deutschland, deshalb ist fließendes Deutsch für diese Stelle Pflicht.</p><h3>Über uns</h3><p> ist Software für Hausverwaltungen in Deutschland. Inbox, CRM, Dokumente, Telefonie, Videocalls, Team-Chat und KI-Agenten in einer Plattform, damit Hausverwalter ihre tägliche Arbeit an einem Ort erledigen. Wir sind ein kleines Team mit Sitz in Worms und arbeiten komplett remote. Wir finanzieren uns selbst und sind profitabel.</p><h3>Was du bei uns machst</h3><ul>\n<li>\n<strong>Du ziehst ganze Firmen um.</strong> Dokumente, Stammdaten, Buchhaltung, E-Mails, alte Vorgänge, Telefonanlage: Du holst alles aus den bisherigen Systemen zu uns, egal woher der Kunde kommt.</li>\n<li>\n<strong>Du arbeitest mit unseren Umzugs-Tools und baust dir eigene.</strong> Für viele Systeme haben wir schon interne Tools. Bringt ein Kunde etwas mit, das wir noch nicht kennen, baust du dir mit Claude Code das passende Werkzeug, so dass der nächste Umzug damit schneller geht.</li>\n<li>\n<strong>Du hältst altes und neues System synchron.</strong> Kann ein Kunde nicht von heute auf morgen umsteigen, laufen die Daten in der Übergangszeit zwischen seinem bisherigen System und uns hin und her, ohne dass etwas verloren geht oder doppelt ankommt.</li>\n<li>\n<strong>Du betreust den Kunden persönlich.</strong> Vom ersten Gespräch bis zum Start bist du sein Ansprechpartner, per Videocall, Telefon und Chat. Du verstehst, wie sein Team arbeitet, und richtest die Software so ein, dass sie dazu passt.</li>\n<li>\n<strong>Du sorgst dafür, dass alles stimmt.</strong> Am Ende liegt jedes Dokument, jeder Kontakt und jede Buchung am richtigen Platz. Das gehst du mit dem Kunden durch, bevor er umschaltet.</li>\n<li>\n<strong>Du bleibst dran, bis der Kunde zufrieden ist.</strong> Nach dem Start schaust du, ob das Team gut mit der Software arbeitet, und klärst Probleme, bevor sie groß werden.</li>\n</ul><h3>Beispiele, woran du arbeiten könntest</h3><ul>\n<li>Eine Hausverwaltung arbeitet seit vielen Jahren mit demselben Verwaltungsprogramm. Du holst Gebäude, Einheiten, Eigentümer, Mieter und die Buchhaltung rüber, gleichst alles mit den Dokumenten ab und gehst es mit dem Kunden in einem Call durch.</li>\n<li>Ein Kunde kann seine Buchhaltung erst zum Jahreswechsel umstellen, will aber schon jetzt mit uns arbeiten. Du baust eine Synchronisation, die Kontakte und Vorgänge bis dahin zwischen seinem alten System und uns abgleicht.</li>\n<li>Ein Kunde hat seine Dateien seit Jahren auf dem eigenen Server in Ordnern abgelegt. Du übernimmst sie in unsere Dokumentenverwaltung und prüfst, ob jedes Dokument beim richtigen Gebäude, der richtigen Wohnung oder dem richtigen Kontakt liegt.</li>\n<li>Ein Kunde kommt aus einem System, das wir noch nie gesehen haben. Du schaust dir Export oder Schnittstelle an, baust mit Claude Code den Import dafür, und der nächste Kunde mit diesem System zieht viel schneller um.</li>\n</ul><h3>Unser Tech-Stack</h3><p>Alles ist TypeScript, vom Datenbankschema bis zum Frontend.</p><p>Backend: Convex (Datenbank &amp; Serverless Functions)</p><p>Frontend: Next.js, React, Tailwind, shadcn/ui</p><p>Du arbeitest mit Claude Code und bekommst so viele KI-Tokens, wie du brauchst.</p><h3>Gehalt</h3><ul>\n<li>1.500 – 3.000 $ pro Monat brutto, mit Luft nach oben in den nächsten Monaten und Jahren</li>\n<li>Unbefristeter Arbeitsvertrag in deinem Wohnland über unseren Partner Deel (EOR)</li>\n<li>Vollzeit und feste Anstellung, keine Freelancer oder Contractors</li>\n</ul><h3>Benefits</h3><ul>\n<li>100 % remote</li>\n<li>Flexible Arbeitszeiten</li>\n<li>Selbst finanziert und profitabel, kein Investorengeld, das verbrannt werden muss</li>\n<li>Kleines Team, was du baust, geht live</li>\n<li>Schnelle Entscheidungen, keine unnötigen Meetings und keine Freigabeschleifen</li>\n</ul><h3>Unser Gesundheitsprogramm</h3><ul>\n<li>Einzelzimmer im Krankenhaus, weltweiter Schutz</li>\n<li>Freie Arzt- und Facharztwahl, keine Gesundheitsprüfung, Vorerkrankungen spielen keine Rolle</li>\n<li>Partner und Kinder sind mitversichert</li>\n<li>Operationen, Krebsbehandlung, MRT/CT/PET und Diagnostik voll abgedeckt</li>\n<li>Zahnbehandlung und Zahn-OP zu 90 % abgedeckt</li>\n<li>675 $ pro Jahr für Physiotherapie, Osteopathie, Chiropraktik und Akupunktur</li>\n<li>100 $ Krankenhaustagegeld pro Nacht, bis zu 20 Nächte</li>\n<li>Medikamente, Impfungen, Brillen/Kontaktlinsen, häusliche Pflege und Krankentransport abgedeckt</li>\n</ul><h3>Unsere Grundprinzipien</h3><ul>\n<li>\n<strong>Speed of Implementation:</strong> Wir setzen schnell um. Eine erste Version geht früh live und wird mit dem Feedback der Kunden besser.</li>\n<li>\n<strong>Radikale Ehrlichkeit:</strong> Wir sagen offen, was ist, im Team und gegenüber unseren Kunden. Gerade dann, wenn es unangenehm ist.</li>\n<li>Hohe Ansprüche an die eigene Arbeit und an die der anderen</li>\n</ul><h3>Requirements</h3><h3>Voraussetzungen</h3><ul>\n<li>Fließendes Deutsch (mindestens C1) und gutes Englisch</li>\n<li>Mehr als ein Jahr Erfahrung mit Code, der produktiv im Einsatz ist</li>\n<li>Du arbeitest sicher mit Daten: SQL, CSV, Excel und Schnittstellen (APIs)</li>\n<li>Du schreibst fast deinen gesamten Code mit KI, zum Beispiel mit Claude Code</li>\n<li>Du arbeitest genau, redest gern mit Kunden und machst Dinge fertig</li>\n</ul><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797459471,
+   "expiryDate": 1802643471,
+   "applicationLink": "https://himalayas.app/companies/powerprozesse/jobs/softwareentwickler-fur-datenmigration-und-kunden-onboarding-100-remote-d-710503826?utm_source=api",
+   "guid": "https://himalayas.app/companies/powerprozesse/jobs/softwareentwickler-fur-datenmigration-und-kunden-onboarding-100-remote-d-710503826"
+  },
+  {
+   "title": "🇩🇪 Fullstack-Developer (100% Remote) – Deutsch fließend",
+   "excerpt": "Wir suchen Junior- und Senior-Entwickler für unser Remote-Team, die einen Teil des Produkts verantworten wollen.",
+   "companyName": "Powerprozesse",
+   "companySlug": "powerprozesse",
+   "companyLogo": "https://cdn-images.himalayas.app/eii4c5efx6zylrz0uozis45hp614",
+   "employmentType": "Full Time",
+   "minSalary": 1500,
+   "maxSalary": 3000,
+   "salaryPeriod": "monthly",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "Albania",
+    "Bosnia and Herzegovina",
+    "Bulgaria",
+    "Croatia",
+    "Czechia",
+    "Egypt",
+    "Estonia",
+    "Hungary",
+    "Latvia",
+    "Lithuania",
+    "Morocco",
+    "North Macedonia",
+    "Romania",
+    "Serbia",
+    "Slovakia",
+    "Slovenia",
+    "Tunisia",
+    "Turkey"
+   ],
+   "timezoneRestrictions": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "categories": [
+    "Full-Stack-Developer",
+    "Full-Stack-Engineer",
+    "Software-Engineer",
+    "Backend-Engineer",
+    "Frontend-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Wir suchen Junior- und Senior-Entwickler für unser Remote-Team, die einen Teil des Produkts verantworten wollen. Du sprichst direkt mit unseren Kunden, hilfst ihnen beim Onboarding und übernimmst ihre Daten aus der alten Software (Datenmigration). Deshalb ist fließendes Deutsch Pflicht.</p><h3>Über uns</h3><p> ist Software für Hausverwaltungen in Deutschland. Inbox, CRM, Dokumente, Telefonie, Videocalls, Team-Chat und KI-Agenten in einer Plattform, damit Hausverwalter ihre tägliche Arbeit an einem Ort erledigen. Wir sind ein kleines Team mit Sitz in Worms und arbeiten komplett remote. Wir finanzieren uns selbst und sind profitabel.</p><h3>Was du machst</h3><p>Du baust mit Claude und arbeitest an deinem eigenen Bereich des Produkts. Welcher das ist, hängt davon ab, wo du am besten passt:</p><ul>\n<li>\n<strong>Produkt (Full-Stack).</strong> Du arbeitest an der Software, die Hausverwalter den ganzen Tag nutzen, findest mit ihnen heraus, wo sie Zeit verlieren, und verbesserst es.</li>\n<li>\n<strong>Integrationen (Backend).</strong> E-Mail, Telefonie, WhatsApp und der Umzug neuer Kunden aus ihrer alten Software: E-Mails, Dokumente und alle Daten zu Gebäuden, Wohnungen, Verträgen und Kontakten.</li>\n<li>\n<strong>Agenten (Backend).</strong> Du verbesserst unsere KI-Agenten mit über 200 Tools und eingebauter Wissensbasis, für Text und Telefon.</li>\n</ul><h3>Unser Tech-Stack</h3><p>Alles ist TypeScript, vom Datenbankschema bis zum Frontend.</p><p>Backend: Convex (Datenbank &amp; Serverless Functions)</p><p>Frontend: Next.js, React, Tailwind, shadcn/ui</p><p>Agenten: Vercel AI SDK, LiveKit für Telefonie</p><p>Du baust mit Claude und bekommst so viele KI-Tokens, wie du brauchst.</p><h3>Gehalt</h3><ul>\n<li>1.500 – 3.000 $ pro Monat brutto, mit Luft nach oben in den nächsten Monaten und Jahren</li>\n<li>Unbefristeter Arbeitsvertrag in deinem Wohnland über unseren Partner Deel (EOR)</li>\n</ul><h3>Benefits</h3><ul>\n<li>100 % remote</li>\n<li>Flexible Arbeitszeiten</li>\n<li>Selbst finanziert und profitabel, kein Investorengeld, das verbrannt werden muss</li>\n<li>Kleines Team, was du baust, geht live</li>\n<li>Schnelle Entscheidungen, keine unnötigen Meetings und keine Freigabeschleifen</li>\n</ul><h3>Unser Gesundheitsprogramm</h3><ul>\n<li>Einzelzimmer im Krankenhaus, weltweiter Schutz</li>\n<li>Freie Arzt- und Facharztwahl, keine Gesundheitsprüfung, Vorerkrankungen spielen keine Rolle</li>\n<li>Partner und Kinder sind mitversichert</li>\n<li>Operationen, Krebsbehandlung, MRT/CT/PET und Diagnostik voll abgedeckt</li>\n<li>Zahnbehandlung und Zahn-OP zu 90 % abgedeckt</li>\n<li>675 $ pro Jahr für Physiotherapie, Osteopathie, Chiropraktik und Akupunktur</li>\n<li>100 $ Krankenhaustagegeld pro Nacht, bis zu 20 Nächte</li>\n<li>Medikamente, Impfungen, Brillen/Kontaktlinsen, häusliche Pflege und Krankentransport abgedeckt</li>\n</ul><h3>Unsere Grundprinzipien</h3><ul>\n<li>\n<strong>Speed of Implementation:</strong> Wir setzen schnell um. Eine erste Version geht früh live und wird mit dem Feedback der Kunden besser.</li>\n<li>\n<strong>Radikale Ehrlichkeit:</strong> Wir sagen offen, was ist, im Team und gegenüber unseren Kunden. Gerade dann, wenn es unangenehm ist.</li>\n<li>Hohe Ansprüche an die eigene Arbeit und an die der anderen</li>\n</ul><h3>Requirements</h3><h3>Voraussetzungen</h3><ul>\n<li>Fließendes Deutsch (mindestens C1) und gutes Englisch</li>\n<li>Mehr als ein Jahr Erfahrung mit Code, der produktiv im Einsatz ist</li>\n<li>Du schreibst fast deinen gesamten Code mit KI und kannst beurteilen, was sie schreibt</li>\n<li>Du hast ein gutes Auge für einfache, aufgeräumte Oberflächen</li>\n<li>Du redest gern mit Kunden und machst Dinge fertig</li>\n</ul><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+   "pubDate": 1797437273,
+   "expiryDate": 1802621272,
+   "applicationLink": "https://himalayas.app/companies/powerprozesse/jobs/fullstack-developer-100-remote-deutsch-fliessend-2392134856?utm_source=api",
+   "guid": "https://himalayas.app/companies/powerprozesse/jobs/fullstack-developer-100-remote-deutsch-fliessend-2392134856"
+  }
+ ]
+}

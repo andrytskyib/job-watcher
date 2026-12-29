@@ -24,6 +24,78 @@ sources:
     params: { primary_keyword: JavaScript }
     fixture: djinni/page.html
 
+  # Off here: one page per scraper is enough for the UI tests, and there are no fake pages for
+  # these. Names must match sources.yaml (backend/tests/test_e2e_mode.py).
+  - name: djinni-fullstack
+    enabled: false
+    scraper: DjinniScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/djinni/page.html
+    params: { primary_keyword: Fullstack }
+    fixture: djinni/fullstack/page.html
+
+  - name: djinni-nodejs
+    enabled: false
+    scraper: DjinniScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/djinni/page.html
+    params: { primary_keyword: Node.js }
+    fixture: djinni/nodejs/page.html
+
+  - name: djinni-reactjs
+    enabled: false
+    scraper: DjinniScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/djinni/page.html
+    params: { primary_keyword: React.js }
+    fixture: djinni/reactjs/page.html
+
+  - name: happymonday-frontend
+    enabled: false
+    scraper: HappyMondayScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/happymonday/feed.json
+    params: { category: frontend-developer, per_page: 100 }
+    fixture: happymonday/frontend/feed.json
+
+  - name: happymonday-fullstack
+    enabled: false
+    scraper: HappyMondayScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/happymonday/feed.json
+    params: { category: fullstack-developer, per_page: 100 }
+    fixture: happymonday/fullstack/feed.json
+
+  - name: himalayas-frontend-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: frontend, country: RO, sort: recent }
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-frontend-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: frontend, country: UA, sort: recent }
+    fixture: himalayas/ua/feed.json
+
+  - name: himalayas-fullstack-ro
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: full stack, country: RO, sort: recent }
+    fixture: himalayas/ro/feed.json
+
+  - name: himalayas-fullstack-ua
+    enabled: false
+    scraper: HimalayasScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/himalayas/feed.json
+    params: { q: full stack, country: UA, sort: recent }
+    fixture: himalayas/ua/feed.json
+
+  - name: jobicy-engineering
+    enabled: false
+    scraper: JobicyScraper
+    base_url: http://127.0.0.1:8100/__fake_sources__/jobicy/feed.json
+    params: { count: 100, industry: engineering, geo: 'romania,ukraine' }
+    fixture: jobicy/feed.json
+
   - name: linkedin-alerts
     enabled: false
     scraper: LinkedInEmailScraper

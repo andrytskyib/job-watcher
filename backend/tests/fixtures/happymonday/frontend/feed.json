@@ -1,0 +1,326 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": 2100338,
+   "title": "Senior Frontend Engineer",
+   "url": "https://happymonday.ua/jobs/2100338",
+   "description": "<p style=\"min-height:1.5em\">At ClickUp, we're building the future of work: the first truly converged AI workspace unifying tasks, docs, chat, calendar, and enterprise search, all supercharged by context-driven AI. We are an AI-native company. Every team member is expected to leverage AI daily, and we evaluate AI fluency as part of our hiring process. Join us and help redefine what's possible. 🚀</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Collaboration and partnership are vital to how ClickUp operates. A significant portion of your responsibilities will include working closely with members of the backend team and Integrations team to develop features together. Engineers at ClickUp are also responsible for the quality of their own code, so you will work with a QA counterpart to ensure all edge cases are tested. We’re scaling quickly, so we’re recruiting teammates who share our core values, know how to get sh*t done, and add to our very driven culture. You should be proficient in using one or more of the modern JavaScript frameworks (Angular//Vue/etc.) and have a strong understanding of building reusable components and developing for performance.</p><p style=\"min-height:1.5em\"><strong>The Role:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Build features in Angular 2+ while collaborating with designers, engineers, and product</p></li><li><p style=\"min-height:1.5em\">Architect efficient and reusable front-end code that drive the ClickUp user experience</p></li><li><p style=\"min-height:1.5em\">Manage individual project priorities, deadlines and deliverables</p></li><li><p style=\"min-height:1.5em\">Identify and resolve performance and scalability issues</p></li><li><p style=\"min-height:1.5em\">Build and maintain unit and integration tests</p></li><li><p style=\"min-height:1.5em\">Fixing bugs fast and finding robust solutions to tackle hard problems</p></li><li><p style=\"min-height:1.5em\">Follow established practices for maintaining state inside ClickUp</p></li></ul><p style=\"min-height:1.5em\"><strong>Qualifications:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">5+ years working with JavaScript and one or more modern frameworks <strong>(Angular 2+ required)</strong></p></li><li><p style=\"min-height:1.5em\">Experience with Redux style state management NgRx, Typescript, and RxJs</p></li><li><p style=\"min-height:1.5em\">HTML/CSS experience, including concepts like layout, specificity, cross browser compatibility, and accessibility</p></li><li><p style=\"min-height:1.5em\">A strong self-starter, operationally-focused; a problem-solver</p></li><li><p style=\"min-height:1.5em\">Excellent interpersonal, written, and oral communication skills</p></li><li><p style=\"min-height:1.5em\">You’ve mentored teammates on new ways to deepen their technical craft</p></li></ul><p style=\"min-height:1.5em\"><strong>Equal Opportunity Employer </strong></p><p style=\"min-height:1.5em\"><em>ClickUp is an Equal Opportunity Employer, and qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, or national origin.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Privacy Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp collects and processes personal data in accordance with applicable data protection laws. You can find further details by viewing our </em><em>Global Candidate Privacy Notice.</em></p><p style=\"min-height:1.5em\"><em>If you are a Philippine Job Applicant, please also see our </em><em>Philippine Data Privacy Notice</em><em> for further details.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Visa Sponsorship</strong></p><p style=\"min-height:1.5em\"><em>Please note we are unable to sponsor or take over sponsorship of an employment visa for roles outside of engineering and product at this time. Sponsorship for engineering and product roles is not guaranteed, but is instead based on the business needs for that specific role at that time. Please reach out to the recruiter with any questions.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Fraud Alert</strong></p><p style=\"min-height:1.5em\"><em>ClickUp Talent Acquisition will only initiate contact via an <strong>@</strong></em><em><strong>clickup.com</strong></em><em> email or through our official careers portal on </em><em>clickup.com</em><em>. We will never request fees, payments, or sensitive personal information. Please disregard any offers received outside these channels and report them to removed@example.com.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>AI Processing Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp may use artificial intelligence and machine learning technologies to help review and screen candidates' employment applications against role-related criteria. These tools support, but do not replace, human decision‑making. If you have questions or need an accommodation in the recruitment process, please contact us at removed@example.com.</em></p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1860602,
+    "name": "ClickUp"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [
+    "advanced"
+   ],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-11-10T01:15:07+00:00",
+   "updated_at": "2026-12-28T12:34:41+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2100339,
+   "title": "Staff Frontend Engineer",
+   "url": "https://happymonday.ua/jobs/2100339",
+   "description": "<p style=\"min-height:1.5em\">At ClickUp, we're building the future of work: the first truly converged AI workspace unifying tasks, docs, chat, calendar, and enterprise search, all supercharged by context-driven AI. We are an AI-native company. Every team member is expected to leverage AI daily, and we evaluate AI fluency as part of our hiring process. Join us and help redefine what's possible. 🚀</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Collaboration and partnership are vital to how ClickUp operates. A significant portion of your responsibilities will include working closely with members of the backend team and Integrations team to develop features together. Engineers at ClickUp are also responsible for the quality of their own code, so you will work with a QA counterpart to ensure all edge cases are tested. We’re scaling quickly, so we’re recruiting teammates who share our core values, know how to get sh*t done, and add to our very driven culture. You should be proficient in using one or more of the modern JavaScript frameworks (Angular//Vue/etc.) and have a strong understanding of building reusable components and developing for performance.</p><p style=\"min-height:1.5em\"><strong>The Role:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Build features in Angular 2+ while collaborating with designers, engineers, and product</p></li><li><p style=\"min-height:1.5em\">Architect efficient and reusable front-end code that drive the ClickUp user experience</p></li><li><p style=\"min-height:1.5em\">Manage individual project priorities, deadlines and deliverables</p></li><li><p style=\"min-height:1.5em\">Identify and resolve performance and scalability issues</p></li><li><p style=\"min-height:1.5em\">Build and maintain unit and integration tests</p></li><li><p style=\"min-height:1.5em\">Fixing bugs fast and finding robust solutions to tackle hard problems</p></li><li><p style=\"min-height:1.5em\">Follow established practices for maintaining state inside ClickUp</p></li></ul><p style=\"min-height:1.5em\"><strong>Qualifications:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">8+ years working with JavaScript and one or more modern frameworks <strong>(Angular 2+ required)</strong></p></li><li><p style=\"min-height:1.5em\">Experience with Redux style state management NgRx, Typescript, and RxJs</p></li><li><p style=\"min-height:1.5em\">HTML/CSS experience, including concepts like layout, specificity, cross browser compatibility, and accessibility</p></li><li><p style=\"min-height:1.5em\">A strong self-starter, operationally-focused; a problem-solver</p></li><li><p style=\"min-height:1.5em\">Excellent interpersonal, written, and oral communication skills</p></li><li><p style=\"min-height:1.5em\">You’ve mentored teammates on new ways to deepen their technical craft</p></li></ul><p style=\"min-height:1.5em\"><strong>Equal Opportunity Employer </strong></p><p style=\"min-height:1.5em\"><em>ClickUp is an Equal Opportunity Employer, and qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, or national origin.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Privacy Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp collects and processes personal data in accordance with applicable data protection laws. You can find further details by viewing our </em><em>Global Candidate Privacy Notice.</em></p><p style=\"min-height:1.5em\"><em>If you are a Philippine Job Applicant, please also see our </em><em>Philippine Data Privacy Notice</em><em> for further details.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Visa Sponsorship</strong></p><p style=\"min-height:1.5em\"><em>Please note we are unable to sponsor or take over sponsorship of an employment visa for roles outside of engineering and product at this time. Sponsorship for engineering and product roles is not guaranteed, but is instead based on the business needs for that specific role at that time. Please reach out to the recruiter with any questions.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Fraud Alert</strong></p><p style=\"min-height:1.5em\"><em>ClickUp Talent Acquisition will only initiate contact via an <strong>@</strong></em><em><strong>clickup.com</strong></em><em> email or through our official careers portal on </em><em>clickup.com</em><em>. We will never request fees, payments, or sensitive personal information. Please disregard any offers received outside these channels and report them to removed@example.com.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>AI Processing Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp may use artificial intelligence and machine learning technologies to help review and screen candidates' employment applications against role-related criteria. These tools support, but do not replace, human decision‑making. If you have questions or need an accommodation in the recruitment process, please contact us at removed@example.com.</em></p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1860602,
+    "name": "ClickUp"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [
+    "advanced"
+   ],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-11-10T01:15:15+00:00",
+   "updated_at": "2026-12-28T12:34:41+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2147722,
+   "title": "Principal Frontend Engineer",
+   "url": "https://happymonday.ua/jobs/2147722",
+   "description": "<p style=\"min-height:1.5em\">At ClickUp, we're building the future of work: the first truly converged AI workspace unifying tasks, docs, chat, calendar, and enterprise search, all supercharged by context-driven AI. We are an AI-native company. Every team member is expected to leverage AI daily, and we evaluate AI fluency as part of our hiring process. Join us and help redefine what's possible. 🚀</p><p style=\"min-height:1.5em\"></p><h3>Role Overview</h3><p style=\"min-height:1.5em\">We’re seeking a Principal Frontend Engineer to drive the long-term technical vision for frontend engineering at ClickUp. In this role, you will lead architectural strategy across major product surfaces, solve company-wide frontend challenges, and influence how teams build and ship at scale. You will partner deeply with engineering, product, design, backend, and integrations leadership to ensure ClickUp’s frontend systems remain fast, reliable, and adaptable as the business grows.</p><div style=\"min-height:1.2em;margin-top:0px;margin-bottom:0px\"> </div><p style=\"min-height:1.5em\">This is a hands-on technical leadership role for someone who can operate at both strategic and implementation levels, especially in a high-growth, fast-paced environment.</p><p style=\"min-height:1.5em\"></p><h3>What You’ll Do</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Define and drive frontend architecture strategy across product areas and platform investments</p></li><li><p style=\"min-height:1.5em\">Lead the design of scalable, performant systems in Angular and React that support rapid product development</p></li><li><p style=\"min-height:1.5em\">Solve complex cross-team technical challenges related to performance, state management, scalability, and developer productivity</p></li><li><p style=\"min-height:1.5em\">Partner with backend and integrations teams to shape end-to-end architecture for major features and systems</p></li><li><p style=\"min-height:1.5em\">Raise the bar for quality, testing, maintainability, and engineering rigor across the frontend organization</p></li><li><p style=\"min-height:1.5em\">Provide technical leadership on the highest-impact initiatives and unblock teams working through ambiguous or difficult problems</p></li><li><p style=\"min-height:1.5em\">Guide teams toward pragmatic decisions that support both speed and long-term product quality</p></li><li><p style=\"min-height:1.5em\">Mentor senior and staff engineers, and help shape frontend engineering culture and standards</p></li><li><p style=\"min-height:1.5em\">Influence roadmap and organizational decisions through strong technical judgment and product partnership</p></li></ul><div style=\"min-height:1.2em;margin-top:0px;margin-bottom:0px\"> </div><h3>Qualifications</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">10+ years of frontend engineering experience, including deep expertise in large-scale web applications</p></li><li><p style=\"min-height:1.5em\">Expert-level experience with Angular, React, TypeScript, RxJS, and NgRx or similar state management systems</p></li><li><p style=\"min-height:1.5em\">Proven track record of architecting complex frontend systems used by large numbers of users</p></li><li><p style=\"min-height:1.5em\">Deep expertise in performance optimization, frontend scalability, maintainable application design, and reusable component architecture</p></li><li><p style=\"min-height:1.5em\">Experience driving technical strategy across multiple teams or product areas</p></li><li><p style=\"min-height:1.5em\">Strong judgment in balancing speed, quality, and long-term architecture in fast-moving environments</p></li><li><p style=\"min-height:1.5em\">Outstanding communication and collaboration skills, with the ability to influence across functions and levels</p></li><li><p style=\"min-height:1.5em\">Strong mentoring background and passion for building high-performing engineering organizations</p></li><li><p style=\"min-height:1.5em\">Experience with testing infrastructure and ability to define testing strategies for large scale features changes.</p></li></ul><p style=\"min-height:1.5em\"><strong>Equal Opportunity Employer </strong></p><p style=\"min-height:1.5em\"><em>ClickUp is an Equal Opportunity Employer, and qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, or national origin.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Privacy Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp collects and processes personal data in accordance with applicable data protection laws. You can find further details by viewing our </em><em>Global Candidate Privacy Notice.</em></p><p style=\"min-height:1.5em\"><em>If you are a Philippine Job Applicant, please also see our </em><em>Philippine Data Privacy Notice</em><em> for further details.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Visa Sponsorship</strong></p><p style=\"min-height:1.5em\"><em>Please note we are unable to sponsor or take over sponsorship of an employment visa for roles outside of engineering and product at this time. Sponsorship for engineering and product roles is not guaranteed, but is instead based on the business needs for that specific role at that time. Please reach out to the recruiter with any questions.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>Fraud Alert</strong></p><p style=\"min-height:1.5em\"><em>ClickUp Talent Acquisition will only initiate contact via an <strong>@</strong></em><em><strong>clickup.com</strong></em><em> email or through our official careers portal on </em><em>clickup.com</em><em>. We will never request fees, payments, or sensitive personal information. Please disregard any offers received outside these channels and report them to removed@example.com.</em></p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>AI Processing Notice</strong></p><p style=\"min-height:1.5em\"><em>ClickUp may use artificial intelligence and machine learning technologies to help review and screen candidates' employment applications against role-related criteria. These tools support, but do not replace, human decision‑making. If you have questions or need an accommodation in the recruitment process, please contact us at removed@example.com.</em></p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 1860602,
+    "name": "ClickUp"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-06T12:24:36+00:00",
+   "updated_at": "2026-12-28T12:34:41+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2167548,
+   "title": "Senior .NET Fullstack Engineer ( with Angular)",
+   "url": "https://happymonday.ua/jobs/2167548",
+   "description": "<p><strong>N-iX</strong> is a software development service company that helps businesses across the globe develop successful software products. During 20 years on the market and by leveraging the capabilities of Easter Europe talents, the company has grown to 2000+ professionals with a broad portfolio of customers in the area of Fortune 500 companies as well as technological start-ups. With its headquarters in Lviv, Ukraine, the company also has multiple development offices in the East European region and representative entities in the United States of America, Sweden, and Malta.</p>\n<p><strong>The Customer<br></strong>Our client provides comprehensive operational support and a range of expert services to the world’s leading insurers, brokers, fleet managers, and automotive manufacturers. The client helps the global insurance market handle millions of claims each year in the most cost-effective and efficient ways possible. The Group is embarking on an exciting and challenging transformation program and our software solutions are a driving force behind this strategy using cloud computing and leading-edge design patterns.&nbsp;</p>\n<p><strong>The role</strong><strong><br></strong>This is a great opportunity for an experienced <strong>Senior Full Stack Engineer</strong>&nbsp;to join our super-motivated Software Development team, being part of one of our existing scrum teams. Each agile team includes technical leadership, development, architecture, quality, product, and project management roles. We are looking for a <strong>Senior Full Stack Engineer</strong>&nbsp;comfortable with <strong>C# and Angular</strong> with a proven history of building high-performance apps.&nbsp;</p>\n<h3><strong>Responsibilities:</strong></h3>\n<ul>\n<li>Provide knowledge/help/mentoring to other developers – team philosophy is important for us.</li>\n<li>Work on business requests and development improvements – proactivity is appreciated.</li>\n<li>Develop, test, document, and maintain our application back-end.</li>\n<li>Build scalable and reusable code.</li>\n<li>Provide realistic estimates for requests, fixes, and new ideas.</li>\n<li>Create unit tests.</li>\n<li>Write clear and precise technical documentation.</li>\n<li>Manage realistic work deadlines.</li>\n<li>Participate in all the Scrum ceremonies and be part of the team's performance and continuous improvement.</li>\n</ul>\n<h3><strong>Requirements:</strong></h3>\n<ul>\n<li>5+ years of experience in Microsoft development, stack including: .NET C#, SQL Server T-SQL.</li>\n<li>Commercial experience with ASP.NET MVC, SQL Server, HTML, CSS, JavaScript, Git.</li>\n<li>Hands-on experience with Angular, at least 2 years.</li>\n<li>Proficiency in Azure, .NET core, SOLID principles, Microservices architecture, Design principles, and Jira.</li>\n<li>Experience working with Scrum methodology in a variety of contexts; different team sizes, organizational cultures, distributed development, etc.</li>\n<li>Proficiency in track record of previous experience, including training, conferences, user groups, and self-study, is desirable.</li>\n<li>Hands-on experience with AI-assisted software development, including AI coding tools, custom AI agents/skills, and AI integrations (e.g., MCP) to improve development productivity and code quality.</li>\n</ul>\n<h3><strong>Personal Qualities:&nbsp;</strong></h3>\n<ul>\n<li>Self-organizing problem solver.</li>\n<li>Able to think outside the box (open thinking).</li>\n<li>Strong ability to work effectively in a team. Collaborating, motivating, and energizing others (Team player).</li>\n<li>Encourage and drive others to deliver high-quality, cutting-edge software.</li>\n<li>You will have attention to detail and have a proactive ethos.</li>\n<li>Always looking for continuous improvement.</li>\n<li>Excellent verbal and written communication skills, in English.</li>\n</ul><div class=\"content-conclusion\"><p><strong>We offer*:</strong></p>\n<ul>\n<li>Flexible working format - remote, office-based or flexible</li>\n<li>A competitive salary and good compensation package</li>\n<li>Personalized career growth</li>\n<li>Professional development tools (mentorship program, tech talks and trainings, centers of excellence, and more)</li>\n<li>Active tech communities with regular knowledge sharing</li>\n<li>Education reimbursement</li>\n<li>Memorable anniversary presents</li>\n<li>Corporate events and team buildings</li>\n<li>Other location-specific benefits</li>\n</ul>\n<p>*not applicable for freelancers</p></div>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 702275,
+    "name": "N-iX"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4557,
+     "name": ".NET розробник",
+     "slug": "dotnet"
+    },
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-18T12:40:21+00:00",
+   "updated_at": "2026-12-28T12:31:44+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2169047,
+   "title": "Senior .NET/React Full Stack Engineer",
+   "url": "https://happymonday.ua/jobs/2169047",
+   "description": "<p>We are looking for a <strong>Senior .NET FullStack Engineer with React (Azure)</strong> to join our team!</p>\n<p><strong>Our client</strong> is a precision mental health company on a mission to make high-quality, evidence-based digital mental health support accessible at scale. Their platform transforms deep clinical expertise into trusted, personalized, and measurable digital experiences that help people improve their mental well-being. Working with digital health partner companies across the US, they combine AI, rigorous clinical science, and human-centered design to deliver meaningful real-world outcomes.</p>\n<p><strong>Project technical stack:</strong></p>\n<ul>\n<li>Backend: .NET/C#, REST APIs, Auth0, third-party integrations&nbsp;</li>\n<li>Frontend: TypeScript, React, react-query, react-hook-form, tailwind, lottie (animation), jest, testing-libraty/react</li>\n<li>Cloud: Azure</li>\n<li>Data &amp; Storage: Azure SQL, Cosmos DB, Blob Storage, Azure Storage&nbsp;</li>\n<li>DevOps, Infrastructure &amp; CI/CD: GitHub, Azure Pipelines, Docker, Kubernetes, Terraform, Grafana</li>\n</ul>\n<p>&nbsp;</p>\n<p><strong>Responsibilities:</strong></p>\n<ul>\n<li>Design, develop, test, document, and maintain solutions across backend and frontend</li>\n<li>Deliver new features end-to-end with strong ownership and accountability, while maintaining and improving existing solutions</li>\n<li>Build secure, scalable, reliable, high-quality, and high-performance applications</li>\n<li>Work effectively in a cross-functional team, collaborating closely with Product, QA, DevOps, Data, AI, and Engineering stakeholders</li>\n<li>Communicate confidently in a multinational environment with business, engineering, marketing, and clinical stakeholders when needed</li>\n<li>Actively apply AI-assisted approaches across solution design, coding, testing, debugging, and delivery workflows</li>\n<li>Participate fully in Agile/Scrum ceremonies</li>\n<li>Troubleshoot complex issues, perform root-cause analysis, and investigate new tools and approaches</li>\n<li>Contribute to technical decisions, architecture discussions, and engineering best practices</li>\n</ul>\n<p><strong>Requirements:</strong></p>\n<ul>\n<li>5+ years of professional software engineering experience</li>\n<li>Strong commercial experience with .NET/C#</li>\n<li>Strong commercial experience with React/TypeScript</li>\n<li>Proven full-stack delivery experience across frontend and backend systems</li>\n<li>Strong experience building and consuming REST APIs</li>\n<li>Solid production experience with Microsoft Azure</li>\n<li>Solid understanding of SOLID principles, design patterns, and microservices architecture</li>\n<li>Strong understanding of version control, security best practices, and Agile methodologies</li>\n<li>Strong Agile delivery experience with a focus on speed and quality</li>\n<li>Startup mindset: adaptable, fast-moving, pragmatic</li>\n<li>Result-oriented mindset with ownership mentality</li>\n<li>Excellent communication and collaboration skills, able to lead conversations and drive alignment</li>\n<li>Able to work independently and as part of a team</li>\n<li>Proactive, responsive, and dependable with a strong ownership mindset</li>\n</ul>\n<p><strong>Nice to have</strong></p>\n<ul>\n<li>Experience in healthcare, mental health, or other regulated industries</li>\n<li>Experience building AI-powered product features</li>\n<li>Practical experience using Anthropic Claude Code to improve SDLC</li>\n<li>Testing and test automation experience</li>\n<li>Python experience</li>\n<li>Data engineering experience</li>\n<li>Strong DevOps &amp; CI/CD practices</li>\n</ul><div class=\"content-conclusion\"><p><strong>We offer*:</strong></p>\n<ul>\n<li>Flexible working format - remote, office-based or flexible</li>\n<li>A competitive salary and good compensation package</li>\n<li>Personalized career growth</li>\n<li>Professional development tools (mentorship program, tech talks and trainings, centers of excellence, and more)</li>\n<li>Active tech communities with regular knowledge sharing</li>\n<li>Education reimbursement</li>\n<li>Memorable anniversary presents</li>\n<li>Corporate events and team buildings</li>\n<li>Other location-specific benefits</li>\n</ul>\n<p>*not applicable for freelancers</p></div>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 702275,
+    "name": "N-iX"
+   },
+   "job_type": [],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4557,
+     "name": ".NET розробник",
+     "slug": "dotnet"
+    },
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-21T12:34:26+00:00",
+   "updated_at": "2026-12-28T12:31:44+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2158712,
+   "title": "Senior Mobile Engineer (React Native) at Helpware",
+   "url": "https://happymonday.ua/jobs/2158712",
+   "description": "<h3><span>We are looking for an experienced </span><b><strong>Senior Mobile Engineer (React Native)</strong></b><span> to join our partner, a US-based healthcare technology company building an AI-native platform for family-led care.</span></h3><p><span>Our client combines clinical expertise with AI-powered technology to support family caregivers in delivering high-quality care at home. Its platform helps improve access to care, enhance care delivery, and create better outcomes for families and patients.</span></p><p><span>As a Senior Mobile Engineer, you will take ownership of mobile product development in a 0-to-1 environment, helping build and shape an AI-native platform that addresses real-world challenges in healthcare. You will work closely with cross-functional teams and contribute to technical decisions, product development, and architecture.</span></p><p><br></p><h3><span>Details</span></h3><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Fully remote, full-time role.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Work Schedule: 11:00–20:00 Kyiv time. The role requires working according to the US time zone.</span></li></ul><h3><span>Responsibilities</span></h3><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Take ownership of the mobile product development lifecycle, from defining project scope to implementation, testing, and release.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Build, scale, and maintain mobile applications using React Native.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Contribute to rebuilding and evolving the mobile experience with an AI-native approach.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Collaborate with product, operations, clinical, compliance, and other teams to develop solutions that meet real user needs.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Contribute to technical architecture and engineering decisions.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Explore and implement modern technologies and AI-driven solutions.</span></li><li value=\"7\" class=\"editor-listitem\" dir=\"ltr\"><span>Help ensure high standards of product quality, performance, and security.</span></li></ul><h3><span>Requirements</span></h3><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>5+ years of professional software development experience.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Strong hands-on experience with React Native.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Proven experience building, scaling, and maintaining complex applications.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Strong engineering fundamentals and architectural thinking.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Product-oriented mindset with a focus on user experience.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Ability to take ownership and work independently in a fast-paced environment.</span></li><li value=\"7\" class=\"editor-listitem\" dir=\"ltr\"><span>Good communication and collaboration skills.</span></li><li value=\"8\" class=\"editor-listitem\" dir=\"ltr\"><span>Bachelor's degree in Computer Science or a related field is preferred.</span></li></ul><h3><span>Nice to Have</span></h3><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience with AI development tools such as Cursor, GitHub Copilot, or Claude.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Backend development experience, particularly with Python.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Familiarity with modern web frameworks.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience with Android and native Android development.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Background in healthtech or healthcare-related projects.</span></li><li value=\"6\" class=\"editor-listitem\" dir=\"ltr\"><span>Experience working in early-stage or fast-growing startup environments.</span></li></ul><h3><span>What We Offer</span></h3><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Opportunity to build an AI-native healthcare product with a meaningful impact on people's lives.</span></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>High ownership and involvement in product and architectural decisions.</span></li><li value=\"3\" class=\"editor-listitem\" dir=\"ltr\"><span>Collaboration with a cross-functional engineering and product team.</span></li><li value=\"4\" class=\"editor-listitem\" dir=\"ltr\"><span>Opportunity to work with modern technologies and AI-driven solutions.</span></li><li value=\"5\" class=\"editor-listitem\" dir=\"ltr\"><span>Long-term, full-time engagement.</span></li></ul>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 700158,
+    "name": "Helpware"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "remote"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [],
+   "cities": [],
+   "categories": [
+    {
+     "id": 4564,
+     "name": "Android-розробник",
+     "slug": "android_dev"
+    },
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-11T14:18:53+00:00",
+   "updated_at": "2026-12-28T12:30:35+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  },
+  {
+   "id": 2158270,
+   "title": "Senior II Full-Stack Engineer (Front-end Heavy)",
+   "url": "https://happymonday.ua/jobs/2158270",
+   "description": "<h3><strong>We power people’s progress.</strong></h3><p style=\"min-height:1.5em\">At Preply, we create life-changing learning experiences. We help people discover the magic of the perfect tutor, build a personalized learning journey, and stay motivated to keep growing.<br /></p><p style=\"min-height:1.5em\">We’ve reached unicorn status with a $150M Series D, accelerating our vision to transform education. Today 150,000+ tutors teach 90+ languages to learners in 180 countries - and we’re only getting started.<br /></p><p style=\"min-height:1.5em\">Our philosophy internally mirrors how we think about our product: human-led and AI-enabled. Our people bring the creativity and judgement to decide which challenges to tackle and what to build, while our AI-native practices help us move faster.<br /></p><p style=\"min-height:1.5em\">Joining Preply means building a platform that connects millions of learners and tutors around the world, so more people can turn learning into progress.</p><h3><strong>Meet the team!</strong></h3><p style=\"min-height:1.5em\">Our team builds scalable, resilient products using Python/Django on the backend and React on the frontend, all with one goal in mind: creating a smooth, meaningful experience for our learners and tutors.</p><p style=\"min-height:1.5em\">We're proudly tech-agnostic, great engineers come from all kinds of backgrounds. Whether you’ve worked with Java/Spring, Node.js, Ruby on Rails, Scala/Play, PHP, or Go, you’ll feel right at home here. Python experience isn’t required.</p><p style=\"min-height:1.5em\"><strong>We make decisions based on data and real user feedback:</strong> running A/B tests, shipping iteratively, and constantly improving. We also put a strong focus on observability, monitoring, and metrics, so we can keep our systems healthy and continue optimizing at scale.</p><p style=\"min-height:1.5em\"><strong>At Preply, we ship</strong> <strong>50–60 times per day</strong>, thanks to a solid CI/CD setup and a culture that values action over ceremony. As a fast-growing company, you’ll find a wide range of technical challenges (we even write about many of them on our Engineering Blog!), the kind of work that keeps you learning, stretching, and growing.</p><p style=\"min-height:1.5em\">We’ve reached 90%+ adoption of AI coding tools across engineering, and we’re now moving towards more autonomous, AI-Augmented development at scale. At Preply, engineers have direct access to the best tools available, with the freedom to use them fully and experiment as they build.</p><h3><strong>What you’ll be doing</strong></h3><p style=\"min-height:1.5em\">As a Senior Full Stack Engineer in a cross-functional team (Product, Design, Data, and Engineering), you'll combine hands-on execution with technical leadership:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Full-Stack Development:</strong> Build user-facing features in React/TypeScript and the Python/Django services behind them, from shaping the UX to launch and A/B validation;</p></li><li><p style=\"min-height:1.5em\"><strong>Ownership:</strong> Lead complex initiatives from discovery to deployment, balancing fast delivery with long-term sustainability;</p></li><li><p style=\"min-height:1.5em\"><strong>Architecture:</strong> Shape the technical direction of our web applications, improving performance, accessibility, and maintainability;</p></li><li><p style=\"min-height:1.5em\"><strong>Data-Driven Product:</strong> Partner with Product, Design, and Data to form hypotheses, run experiments, and iterate based on impact;</p></li><li><p style=\"min-height:1.5em\"><strong>Technical Leadership:</strong> Influence beyond your team, navigate ambiguity and trade-offs, and raise the bar through mentorship and reviews.</p></li></ul><h3><strong>What you need to succeed</strong></h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Full-Stack Expertise:</strong> This role is primarily front-end focused, with approximately 70% of the work dedicated to front-end development and 30% to back-end development, requiring solid front-end expertise and well-rounded full-stack engineering skills;</p></li><li><p style=\"min-height:1.5em\"><strong>AI Expertise:</strong> You're a forefront user of Agentic AI. You're able to bring hands on experience and start influencing the team beyond code generation; reserving judgment for architecture, business logic, and security, using AI as a thought partner and able to set up quality gates and safety nets to enhance existing engineering workflows and propose AI-native alternatives;</p></li><li><p style=\"min-height:1.5em\"><strong>Front-end Expertise:</strong> Strong React, TypeScript, HTML5, and CSS skills, with experience in large-scale web applications (performance, accessibility, testing);</p></li><li><p style=\"min-height:1.5em\"><strong>Back-end Expertise:</strong> Hands-on backend experience. Our stack is Python/Django, but any backend language works;</p></li><li><p style=\"min-height:1.5em\"><strong>Architecture &amp; Leadership:</strong> Sound technical trade-offs and a track record of influencing technical decisions and best practices;</p></li><li><p style=\"min-height:1.5em\"><strong>Product Mindset:</strong> Turn ambiguous problems into solutions using data and experimentation;</p></li><li><p style=\"min-height:1.5em\"><strong>Ownership:</strong> Drive initiatives from concept to measurable outcomes, knowing when to engage others;</p></li><li><p style=\"min-height:1.5em\"><strong>Collaboration:</strong> Clear communication across engineering, product, design, and data. English B2 or higher;</p></li><li><p style=\"min-height:1.5em\"><strong>Operational Excellence:</strong> Familiarity with observability and monitoring, and willingness to join the on-call rotation (1 week every 5 weeks).</p></li></ul><h3><strong>Our Principles</strong></h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Care to change the world</strong> - We are passionate about our work and care deeply about its impact to be life changing.</p></li><li><p style=\"min-height:1.5em\"><strong>We do it for learners</strong> - For both Preply and tutors, learners are why we do what we do. Every day we focus on empowering tutors to deliver an exceptional learning experience.</p></li><li><p style=\"min-height:1.5em\"><strong>Keep perfecting </strong>- To create an outstanding customer experience, we focus on simplicity, smoothness, and enjoyment, continually perfecting it as every detail matters.</p></li><li><p style=\"min-height:1.5em\"><strong>Now is the time</strong> - In a fast-paced world, it matters how quickly we act. Now is the time to make great things happen.</p></li><li><p style=\"min-height:1.5em\"><strong>Disciplined execution</strong> - What makes us disciplined is the excellence in our execution. We set clear goals, focus on what matters, and utilize our resources efficiently.</p></li><li><p style=\"min-height:1.5em\"><strong>Dive deep</strong> - We leverage business acumen and curiosity to investigate disparities between numbers and stories, unlocking meaningful insights to guide our decisions.</p></li><li><p style=\"min-height:1.5em\"><strong>Growth mindset</strong> - We proactively seek growth opportunities and believe today's best performance becomes tomorrow's starting point. We humbly embrace feedback and learn from setbacks.</p></li><li><p style=\"min-height:1.5em\"><strong>Raise the bar</strong> - We raise our performance standards continuously, alongside each new hire and promotion. We build diverse and high-performing teams that can make a real difference.</p></li><li><p style=\"min-height:1.5em\"><strong>Challenge, disagree and commit</strong> - We value open and candid communication, even when we don’t fully agree. We speak our minds, challenge when necessary, and fully commit to decisions once made.</p></li><li><p style=\"min-height:1.5em\"><strong>One Preply </strong>- We prioritize collaboration, inclusion, and the success of our team over personal ambitions. Together, we support and celebrate each other's progress.</p></li></ul><h3><strong>Diversity, Equity, and Inclusion</strong></h3><p style=\"min-height:1.5em\">Preply.com is committed to creating an inclusive environment where people of diverse backgrounds can thrive. We believe that the presence of different opinions and viewpoints is a key ingredient for our success as a multicultural Ed-Tech company. That means that Preply will consider all applications for employment without regard to race, color, religion, gender identity or expression, sexual orientation, national origin, disability, age or veteran status.</p>",
+   "status": "active",
+   "post_status": "publish",
+   "is_anonymous": false,
+   "company": {
+    "id": 700581,
+    "name": "Preply"
+   },
+   "job_type": [
+    "full-time"
+   ],
+   "job_format": [
+    "hybrid"
+   ],
+   "job_level": [
+    "senior"
+   ],
+   "english_level": [
+    "upper"
+   ],
+   "cities": [
+    {
+     "id": 4022,
+     "name": "Barcelona",
+     "slug": "barcelona"
+    },
+    {
+     "id": 4021,
+     "name": "London",
+     "slug": "london"
+    }
+   ],
+   "categories": [
+    {
+     "id": 4556,
+     "name": "Frontend розробник",
+     "slug": "frontend-developer"
+    },
+    {
+     "id": 11592,
+     "name": "Fullstack розробник",
+     "slug": "fullstack-developer"
+    },
+    {
+     "id": 197,
+     "name": "IT-розробка",
+     "slug": "it"
+    }
+   ],
+   "published_at": "2026-12-11T12:34:12+00:00",
+   "updated_at": "2026-12-28T12:17:28+00:00",
+   "expires_at": "2027-01-28T00:00:00+00:00"
+  }
+ ],
+ "meta": {
+  "page": 1,
+  "per_page": 100,
+  "total": 7
+ }
+}

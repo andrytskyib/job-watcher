@@ -102,6 +102,8 @@ def _explain(vacancy_id: int, email: str | None) -> int:
             print(f"no vacancy with id {vacancy_id}", file=sys.stderr)
             return 1
         print(f"#{v.id} {safe_line(v.title)} — {safe_line(v.company)}")
+        if v.expires_at is not None and v.expires_at <= utcnow():
+            print(f"expired {v.expires_at:%Y-%m-%d}: only a user with a status or notes sees it")
         rows = db.execute(
             select(FilterDecision, FilterProfileRow.name)
             .join(FilterProfileRow, FilterProfileRow.id == FilterDecision.profile_id)

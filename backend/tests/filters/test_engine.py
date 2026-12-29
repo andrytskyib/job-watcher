@@ -7,9 +7,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.filters.engine import evaluate
-from app.filters.profile import Decision, FilterProfile, FilterResult
+from app.filters.engine import _CITY_ALIASES, _OBLASTS, _city_countries, evaluate
+from app.filters.enrich import regions_in
+from app.filters.profile import Decision, FilterProfile, FilterResult, WorkFormatPrefs
 from app.scrapers.base import VacancyDTO
+from app.scrapers.dou import _CITIES, _COUNTRIES
 
 NOW = datetime(2026, 12, 12, 12, 0)
 RATES = {"USD": 1.0, "EUR": 1.1, "UAH": 0.024}
@@ -45,7 +47,7 @@ def test_nothing_configured_records_nothing() -> None:
         ({"remote_ok": False}, {"work_format": "remote"}, "MISMATCH", "not accepted"),
         ({}, {"work_format": "remote", "location": "USA"}, "MATCH", "my country not set"),
         (
-            {"my_country": "Atlantis"},
+            {"my_countries": ["Atlantis"]},
             {"work_format": "remote", "location": "USA"},
             "UNKNOWN",
             "can't place Atlantis",
@@ -243,6 +245,23 @@ def test_invalid_or_traversal_tz_is_unknown(tz: str) -> None:
     assert r.verdict == "UNKNOWN"
 
 
+@pytest.mark.parametrize("fmt", ["remote", "office"])
+def test_a_cut_location_never_hides(fmt: str) -> None:
+    # VacancyDTO cuts the list before it gets to Ukraine.
+    where = "Germany, " * 40 + "Ukraine"
+    d = run({"work_format": {"my_countries": ["Ukraine"]}}, work_format=fmt, location=where)
+    assert only(d).verdict == "UNKNOWN"
+
+
+def test_a_hostile_list_of_places_is_bounded() -> None:
+    items = ",".join(f"аб{i}" for i in range(140))
+    text = "".join(f"you based in US or {n}{items}. " for n in range(60))
+    start = time.perf_counter()
+    d = run({"work_format": {"my_countries": ["Ukraine"]}}, work_format="remote", description=text)
+    assert time.perf_counter() - start < 0.5
+    assert only(d).verdict == "UNKNOWN"
+
+
 def test_country_only_location() -> None:
     prefs = {"work_format": {"office_ok": True, "my_locations": ["Kyiv"]}}
     assert only(run(prefs, work_format="office", location="Україна")).verdict == "UNKNOWN"
@@ -359,3 +378,53 @@ def test_first_seen_at_stands_in_for_published_at() -> None:
     assert not d.visible and "10 days old" in d.results[0].reason
     fresh = evaluate(FilterProfile(), v, rates=RATES, now=NOW, first_seen_at=NOW)
     assert fresh.score == 60  # freshness counts from first_seen_at too
+
+
+@pytest.mark.parametrize(
+    ("saved", "countries"),
+    [
+        ({"my_country": "Ukraine"}, ["Ukraine"]),
+        ({"my_country": None}, []),
+        ({"my_country": ""}, []),
+        ({}, []),
+        ({"my_country": "Ukraine", "my_countries": ["Romania"]}, ["Romania"]),  # the new name wins
+    ],
+)
+def test_saved_my_country_is_read_as_a_list(saved: dict[str, Any], countries: list[str]) -> None:
+    prefs = WorkFormatPrefs.model_validate(saved)
+    assert prefs == WorkFormatPrefs(my_countries=countries)
+    assert "my_country" not in prefs.model_dump()
+
+
+@pytest.mark.parametrize(
+    ("countries", "fmt", "location", "verdict"),
+    [
+        (["Europe"], "remote", "Poland", "MATCH"),  # a region selects its countries
+        (["Europe"], "office", "Berlin", "MATCH"),
+        (["Europe"], "office", "US", "MISMATCH"),
+        (["Worldwide"], "office", "Berlin", "MATCH"),
+        (["Romania", "Atlantis"], "remote", "US", "UNKNOWN"),  # Atlantis might be there
+        (["Romania", "Atlantis"], "office", "Berlin", "UNKNOWN"),
+        (["Romania", "Atlantis"], "office", "Cluj", "MATCH"),
+        (["România"], "office", "Cluj", "MATCH"),
+        (["Romania"], "office", "San Francisco, CA", "MISMATCH"),  # a code is not a place name
+        (["Romania"], "office", "Worldwide", "UNKNOWN"),
+        (["Romania"], "office", "за кордоном", "UNKNOWN"),
+        (["Romania"], "remote", "Eastern Europe", "MATCH"),
+        (["Romania"], "remote", "Nordics", "MISMATCH"),
+    ],
+)
+def test_my_countries(countries: list[str], fmt: str, location: str, verdict: str) -> None:
+    prefs = {"work_format": {"my_countries": countries}}
+    assert only(run(prefs, work_format=fmt, location=location)).verdict == verdict
+
+
+def test_place_tables_are_consistent() -> None:
+    for country, names in _CITY_ALIASES:
+        assert regions_in(country) == [country]
+        for name in names:
+            assert _city_countries(name.rstrip("*")) == {country}, name
+    assert set(_OBLASTS) <= {names[0] for _, names in _CITY_ALIASES}
+    # Everything DOU states must be recognised, or a job in Ukraine could look like one abroad.
+    assert {c for c in _CITIES if _city_countries(c) != {"Ukraine"}} == {"за кордоном"}
+    assert [c for c in _COUNTRIES if len(regions_in(c)) != 1] == []

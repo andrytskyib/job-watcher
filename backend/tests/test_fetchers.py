@@ -16,7 +16,7 @@ from app.fetchers import (
     ResponseTooLarge,
     UnexpectedEncoding,
 )
-from app.sources_config import SourcesFile, load_sources
+from app.sources_config import CONFIG_PATH, SourcesFile, load_sources
 
 UA = "job-watcher-test/1.0"
 PAGE = "https://example.com/jobs"
@@ -273,7 +273,7 @@ def test_expired_cache_entries_are_dropped() -> None:
 
 
 def test_from_config_and_aclose() -> None:
-    cfg = load_sources()
+    cfg = load_sources(CONFIG_PATH)
     f = PoliteFetcher.from_config(cfg)
     assert (f.user_agent, f.min_delay) == (
         cfg.defaults.user_agent,
@@ -349,7 +349,7 @@ def test_from_config_fetches_only_configured_origins(url: str) -> None:
 
 
 def test_from_config_lets_every_configured_source_through() -> None:
-    cfg = load_sources()
+    cfg = load_sources(CONFIG_PATH)
     ok = httpx.MockTransport(lambda req: httpx.Response(404 if "robots" in req.url.path else 200))
     f = PoliteFetcher.from_config(cfg, httpx.AsyncClient(transport=ok))
     f.min_delay = 0

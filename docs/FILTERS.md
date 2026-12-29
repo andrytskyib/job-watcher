@@ -71,15 +71,15 @@ Several named profiles can exist (e.g. "Angular remote", "Fullstack Kyiv hybrid"
 - `nice_to_have` hits raise the score; misses return a soft `MISMATCH` that never drops
   [nh-hits-raise-score, nh-miss-is-soft].
 
-### 3. Work format: `work_format {remote_ok, hybrid_ok, office_ok, my_locations, my_country}`
+### 3. Work format: `work_format {remote_ok, hybrid_ok, office_ok, my_locations, my_countries}`
 Classify the vacancy as `remote | hybrid | office | unknown` (explicit field first, then text:
 "remote", "віддалено", "hybrid", "office"…).
 
 | Vacancy | Result |
 |---|---|
 | remote, no restriction | `MATCH` if remote_ok [wf-remote-plain, wf-remote-worldwide] |
-| remote, restricted ("US only") | `MISMATCH` if my_country is excluded [wf-remote-us-only]; `MATCH` if included [wf-remote-europe-or-ukraine] |
-| hybrid | `MISMATCH` if not hybrid_ok [wf-hybrid-not-accepted]; else `MATCH` if my_locations is empty or location ∈ my_locations, `MISMATCH` if location ∉ my_locations [wf-hybrid-kyiv-ok, wf-hybrid-any-city, wf-hybrid-wrong-city] |
+| remote, restricted ("US only") | see *My countries*; with none selected `MATCH` [wfc-none-remote-restricted] |
+| hybrid | `MISMATCH` if not hybrid_ok [wf-hybrid-not-accepted]; else, with my_locations empty, see *My countries* (`MATCH` if none selected); `MATCH` if location ∈ my_locations, `MISMATCH` if location ∉ my_locations [wf-hybrid-kyiv-ok, wf-hybrid-any-city, wf-hybrid-wrong-city] |
 | office | same with office_ok [wf-office-lviv-vs-kyiv, wf-office-alias-kiev, wf-office-not-accepted, wf-office-abroad, wf-office-any-city] |
 | hybrid / office, no location | format not allowed → `MISMATCH` [wf-office-not-allowed-no-location]; allowed and my_locations set → `UNKNOWN` [wf-office-no-location, wf-hybrid-no-location]; my_locations empty → `MATCH` [wf-office-any-city-no-location] |
 | unknown (e.g. only "Kyiv") | `UNKNOWN`: no remote mention is **not** a drop [wf-city-only-remote-profile] |
@@ -90,6 +90,57 @@ A country-only location ("Ukraine") for my Ukrainian city is `UNKNOWN` (city not
 different known city or a foreign country stays `MISMATCH` [wf-office-country-only]. The same
 holds for an oblast of my city ("Київська область") or the country's region ("Europe")
 [wf-office-oblast-only, wf-office-region-only].
+
+**My countries** (`my_countries`): the vacancy has to fit **one** of them; none selected = the
+countries play no part.
+
+| Vacancy, with Romania and Ukraine selected | Result |
+|---|---|
+| remote, no location or "Worldwide" | `MATCH` [wfc-remote-no-location, wfc-remote-worldwide] |
+| remote, a restriction that includes one of them ("Ukraine only", "Europe", "EMEA") | `MATCH` [wfc-remote-ukraine-only, wfc-remote-europe, wfc-remote-emea] |
+| remote, a restriction to other countries or regions | `MISMATCH` [wfc-remote-us-only, wfc-remote-netherlands, wfc-remote-latam] |
+| remote, a location we can't place | `UNKNOWN`, not "no restriction" [wfc-remote-unplaced] |
+| hybrid / office in one of them (country, city or oblast) | `MATCH` [wfc-hybrid-cluj, wfc-office-country, wfc-office-oblast] |
+| hybrid / office in a known other country or city | `MISMATCH` [wfc-office-berlin, wfc-office-other-country] |
+| hybrid / office, place missing, not recognised, or only a region ("Europe") | `UNKNOWN` [wfc-office-no-location, wfc-office-unplaced, wfc-office-region] |
+
+- A restriction is a country or region in the location field, or in the text "located in X"
+  (about the candidate) and "X only". In a description both may be about a benefit, a client or
+  the product: they restrict only when the whole sentence is a phrase like "Remote (X only)",
+  "Candidates from X only" or "You must be based in X" [wfc-only-remote, wfc-only-candidates,
+  wfc-only-located-candidates], without a condition, an alternative or another opening
+  [wfc-only-located-condition, wfc-only-one-track]; otherwise it is
+  `UNKNOWN` [wfc-only-benefit, wfc-only-alone, wfc-only-located-customers,
+  wfc-only-clients], also beside a clear restriction to another country if it names mine
+  [wfc-only-also-welcome]. Lists count whole: "Ukraine, Poland only"
+  [wfc-remote-list-only], and so does every other place in the same sentence or bracket, cities
+  too: "in Poland (Warsaw) or Kyiv" [wfc-remote-list-02, wfc-remote-list-07], but not another
+  sentence [wfc-remote-list-14]. A list that goes on with a place we can't read ("Germany or
+  Narnia") is `UNKNOWN` [wfc-remote-list-12, wfc-remote-list-13], and so is
+  a sentence too long to read whole [wfc-remote-endless-sentence] or a location cut at 300
+  characters. A denied restriction
+  ("not limited to US only") is none [wfc-remote-not-only, wfc-remote-not-located]. A known city next to "remote" is not a restriction [wfc-remote-city];
+  beside another country it still counts as its own ("Київ, Варшава (Польща)")
+  [wfc-remote-city-abroad-too].
+- With `my_locations` set, the cities decide for hybrid/office and the countries only for remote
+  [wfc-cities-decide, wfc-cities-dont-limit-remote].
+- An unrecognised part next to a foreign city ("Berlin, Narnia", "Berlin, Dej") is `UNKNOWN`
+  [wfc-office-berlin-or-unplaced, wfc-office-short-town]; a code of up to 3 capitals is not a
+  place [wfc-office-code]. Only a plain town and country is explained by the country
+  ("Utrecht, Netherlands", in that order) [wfc-office-unplaced-in-country,
+  wfc-office-country-then-town]; with a known city beside it or with
+  alternatives ("Drohobych / Poland") it stays `UNKNOWN` [wfc-office-town-after-country,
+  wfc-office-town-or-country, wfc-remote-town-or-country].
+- A name shared with a US place counts for both countries: "Dublin, CA", "Georgia"
+  [wfc-us-dublin-ca, wfc-us-georgia].
+- With cities but no countries selected nothing is hidden that wasn't before #30
+  [wfc-none-global, wfc-none-england].
+- A selected region ("Europe") stands for all its countries. A selected name we can't place never
+  hides a vacancy.
+- Known places: `_REGIONS` and `REGION_PARENTS` in `enrich.py`, `_CITY_ALIASES` and `_OBLASTS` in
+  `engine.py`. "EU" is the same as "Europe". `US` is case-sensitive [wfc-remote-us-case-sensitive].
+  Latin letters match with or without diacritics [wfc-office-diacritics, wfc-office-cedilla].
+- Profiles saved with the old single `my_country` are read as a list of one.
 
 ### 4. Seniority: `seniority: [intern|junior|middle|senior|lead|principal]`
 - Precedence: explicit field > title > "N+ years" [sen-title-beats-years].
@@ -214,7 +265,7 @@ Weights are tunable; tests only pin `min_score`/`max_score` where a case is abou
 
 ## Related behaviour (not filters; specified in `backend/tests/test_pipeline.py` and `backend/tests/e2e/test_pipeline.py`)
 Dedupe by normalized company + title across sources → one card with all links; repost (same
-content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs; source
+content, new id, original last seen within 30 days) keeps the original `first_seen_at`; "closed" after missing 2+ runs (complete lists only); source
 health warns when a run finds 0 items or parse errors spike.
 
 ## Decisions (user, 2026-12-12; ADR 0005)
@@ -222,7 +273,7 @@ health warns when a run finds 0 items or parse errors spike.
    when nothing is detected, not `UNKNOWN`.
 2. "N+ years" is a lower bound: a senior profile keeps "1+ years" vacancies.
 3. `senior` also accepts lead roles; `principal` must be selected explicitly.
-4. Djinni `datePosted` (no time zone) is treated as UTC.
+4. Djinni `datePosted` (no time zone) is treated as UTC. Replaced by 13.
 5. Unknown salary weighs more than unknown English (−10 vs −2).
 
 ## Decisions (user, 2026-12-13; ADR 0005)
@@ -238,3 +289,12 @@ health warns when a run finds 0 items or parse errors spike.
 
 ## Decisions (user, 2026-12-28; ADR 0005)
 10. Miltech and military vacancies are hidden by default, for every profile and with none (#29).
+11. A profile holds a list of countries, and a vacancy has to fit one of them (#30). This narrows
+    decision 7: with countries selected and no cities, hybrid/office abroad is `MISMATCH` instead
+    of "any city is fine". Without countries nothing changes.
+
+## Decisions (user, 2026-12-29; ADR 0005)
+12. "X only" and "located in X" in a description hide a job only in a phrase that is clearly about
+    the candidate, for every country (#30): "Our clients are in the US only" is `UNKNOWN`.
+13. Djinni `datePosted` is Kyiv time.
+14. Only a source that lists every open job can close a vacancy or link a repost (#31).

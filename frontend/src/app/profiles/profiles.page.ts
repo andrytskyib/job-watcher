@@ -5,7 +5,7 @@ import { FilterProfile, Profile } from '../api.service';
 import { AuthStore } from '../auth/auth.store';
 import { StatePanel } from '../shared/state-panel';
 import { fromProfile, toParams } from '../vacancies/profile-params';
-import { ProfilesStore } from './profiles.store';
+import { ProfilesStore, READY_MADE } from './profiles.store';
 
 const PERIOD: Record<string, string> = { month: 'mo', year: 'yr', hour: 'h' };
 
@@ -18,7 +18,7 @@ export function summary(p: FilterProfile): string[] {
   if (f.must?.length) out.push(`must${f.must_mode === 'all' ? ' all' : ''}: ${list(f.must)}`);
   if (f.nice?.length) out.push(`nice: ${list(f.nice)}`);
   const formats = (['remote', 'hybrid', 'office'] as const).filter((k) => f[`${k}_ok`]);
-  const where = [list(f.locations), f.country].filter(Boolean).join(', ');
+  const where = [list(f.locations), list(f.country)].filter(Boolean).join(', ');
   if (formats.length || where)
     out.push([formats.join(', '), where && `in ${where}`].join(' ').trim());
   if (f.seniority?.length) out.push(list(f.seniority));
@@ -203,6 +203,26 @@ export function summary(p: FilterProfile): string[] {
             </div>
           }
         }
+        <section class="card ready" aria-labelledby="ready-h">
+          <h2 id="ready-h">Ready-made profiles</h2>
+          <p class="small muted">Add one, then change its countries and other rules as you like.</p>
+          @for (r of readyMade; track r.name) {
+            <div class="row">
+              <span class="say"
+                ><strong>{{ r.name }}</strong
+                ><br />{{ r.text }}</span
+              >
+              <button
+                class="btn-tonal"
+                type="button"
+                [attr.aria-label]="'Add ' + r.name"
+                (click)="store.addReadyMade(r)"
+              >
+                <mat-icon aria-hidden="true">add</mat-icon>Add
+              </button>
+            </div>
+          }
+        </section>
       }
     </main>
   `,
@@ -225,6 +245,12 @@ export function summary(p: FilterProfile): string[] {
       align-items: center;
       gap: 12px;
       max-width: 960px;
+    }
+    .ready {
+      max-width: 960px;
+    }
+    .ready p {
+      margin: 0;
     }
     .say {
       flex: 1 1 300px;
@@ -287,6 +313,7 @@ export class ProfilesPage {
     return { text: 'one message per run', warn: false };
   }
   protected readonly summary = summary;
+  protected readonly readyMade = READY_MADE;
 
   /** The profile loaded as the working copy on /vacancies (docs/UI_DESIGN.md, Profiles *Edit*). */
   protected editParams(p: { id: number; profile: FilterProfile }) {
