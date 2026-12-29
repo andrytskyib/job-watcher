@@ -26,7 +26,7 @@ export default defineConfig({
       : []),
   ],
   webServer: {
-    command: './utils/start-server.sh',
+    command: 'bash ./utils/start-server.sh', // `bash`: Windows can't run a .sh path
     url: `${BASE_URL}/api/health`,
     // Never reuse an unknown server on :8100: it could be a non-e2e or stale backend.
     reuseExistingServer: false,

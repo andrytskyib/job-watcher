@@ -1,6 +1,9 @@
+import asyncio
 import socket
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -34,10 +37,28 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never hit the network: use fixtures (CLAUDE.md rule). Postgres is reached through
     libpq's own sockets, so the test database (TEST_DATABASE_URL) stays reachable."""
 
-    def guard(*args: object, **kwargs: object) -> None:
+    connect, pair = socket.socket.connect, socket.socketpair
+    pairing = threading.local()
+
+    def guard(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("Network access in tests is forbidden; use tests/fixtures/")
 
-    monkeypatch.setattr(socket.socket, "connect", guard)
+    def guarded_connect(*args: Any) -> None:
+        return connect(*args) if getattr(pairing, "on", False) else guard()
+
+    def socketpair(*args: Any, **kwargs: Any) -> tuple[socket.socket, socket.socket]:
+        # Windows has no native socketpair: Python connects two loopback sockets instead, and
+        # every asyncio event loop needs a pair. Only that connect is let through.
+        pairing.on = True
+        try:
+            return pair(*args, **kwargs)
+        finally:
+            pairing.on = False
+
+    monkeypatch.setattr(socket, "socketpair", socketpair)
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    # The Windows event loop connects without socket.connect.
+    monkeypatch.setattr(asyncio.BaseEventLoop, "create_connection", guard)
     monkeypatch.setattr(socket, "create_connection", guard)
 
 
