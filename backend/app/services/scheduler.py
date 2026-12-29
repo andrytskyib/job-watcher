@@ -24,6 +24,7 @@ from app.scrapers.base import Fetcher
 from app.sources_config import SourcesFile, load_sources
 
 BUSY_RETRY_SECONDS = 60.0
+MAX_SLEEP_SECONDS = 60.0  # timers stop while the machine sleeps, so re-read the clock often
 _random = random.SystemRandom().random  # SystemRandom: no bandit B311
 
 log = logging.getLogger(__name__)
@@ -143,7 +144,7 @@ class Scheduler:
 
     async def run_forever(self) -> None:
         while True:
-            await self.sleep(await self.tick())
+            await self.sleep(min(await self.tick(), MAX_SLEEP_SECONDS))
 
 
 async def scheduled_run(names: set[str]) -> RunSummary | None:

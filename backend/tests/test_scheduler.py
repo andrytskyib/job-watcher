@@ -136,21 +136,24 @@ def test_no_enabled_sources_idles():
     assert asyncio.run(s.tick()) == 60
 
 
-def test_run_forever_sleeps_what_tick_returns():
-    s, clock, runs = make()
+def test_run_forever_notices_a_due_source_soon_after_the_machine_slept():
+    s, clock, runs = make()  # both due at T0 + 2.5 min
     slept: list[float] = []
 
     async def sleep(seconds: float) -> None:
         slept.append(seconds)
-        if len(slept) == 3:
+        if len(slept) == 5:
             raise asyncio.CancelledError
         clock.t += timedelta(seconds=seconds)
+        if len(slept) == 4:  # suspended mid-wait: the wall clock moves on, the timer does not
+            assert len(runs.calls) == 1
+            clock.t += 90 * MIN
 
     s.sleep = sleep
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(s.run_forever())
-    assert slept == [150, 62.5 * 60, 62.5 * 60]
-    assert len(runs.calls) == 2
+    assert slept == [60, 60, 30, 60, 60]  # short steps, exact when a source is nearly due
+    assert len(runs.calls) == 2  # the overdue run started on the first check after waking
 
 
 def test_exclusive_blocks_second_entry_and_releases_on_exception():
