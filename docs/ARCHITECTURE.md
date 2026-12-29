@@ -49,9 +49,11 @@ the e2e test. `python -m app.cli explain ID` prints a vacancy's stored decision 
   is then rescheduled from the run's finish time. Runs never overlap within the server
   process: the scheduler and the API share a busy guard (`run_sources`; `app.cli` runs in
   another process are not guarded); a scheduled run that finds one going retries in
-  60 s. A failed run is logged and the loop goes on. A manual run pushes its sources' next
-  scheduled run back. The schedule is built at startup: changes to intervals or `enabled`
-  flags in `sources.yaml` take effect on restart. Off in `APP_ENV=e2e` (tests trigger runs).
+  60 s. The loop re-reads the clock at least every 60 s, so a run that came due while the
+  computer slept starts within a minute of waking. A failed run is logged and the loop goes
+  on. A manual run pushes its sources' next scheduled run back. The schedule is built at
+  startup: changes to intervals or `enabled` flags in `sources.yaml` take effect on restart.
+  Off in `APP_ENV=e2e` (tests trigger runs).
 - **Scrapers** (`app/scrapers/`): `BaseScraper.parse(raw, params)` is pure (page text in,
   `VacancyDTO` list out). `fetch` goes through an injected `Fetcher`. `app/fetchers.py`:
   `PoliteFetcher` (robots.txt per host and per same-host redirect hop, clear User-Agent, ≥2 s
